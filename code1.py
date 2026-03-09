@@ -1,6 +1,13 @@
 import re
 import math
 import unicodedata
+
+SURNAME_PREFIXES = {
+    "von", "van", "der", "den", "de", "del", "della", "di", "da",
+    "dos", "das", "du", "la", "le", "el", "al", "bin", "ibn"
+}
+
+AUTHOR_SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
 from collections import Counter, defaultdict
 from itertools import combinations
 
@@ -51,10 +58,25 @@ def normalize_author(author: str) -> str:
     """
     Beispiel:
     'AHMED S', 'Ahmed Sara', 'Ahmed S.' -> 'ahmed|s'
+
+    Zusätzliche Heuristiken:
+    - entfernt Klammern/Sonderzeichen/Mehrfachleerzeichen
+    - ignoriert 'et al'
+    - entfernt Suffixe wie Jr, Sr, II, III
+    - unterstützt mehrteilige Nachnamen mit häufigen Präfixen
     """
     author = normalize_text(author)
-    author = author.replace(".", "")
-    author = re.sub(r"[^a-z0-9\s\-\[\]]", "", author).strip()
+
+    # eckige Klammern für [Anonymous] zunächst erhalten, andere Klammern entfernen
+    author = re.sub(r"[(){}]", " ", author)
+    author = author.replace(".", " ")
+
+    # 'et al' am Ende oder als Token entfernen
+    author = re.sub(r"\bet\s+al\b", " ", author, flags=re.I)
+
+    # nur zulässige Zeichen behalten
+    author = re.sub(r"[^a-z0-9\s\-\[\]]", " ", author)
+    author = re.sub(r"\s+", " ", author).strip()
 
     if author.startswith("[") and author.endswith("]"):
         author = author[1:-1].strip()
@@ -62,9 +84,40 @@ def normalize_author(author: str) -> str:
     if not author:
         return ""
 
-    parts = author.split()
-    surname = parts[0]
-    initials = "".join(p[0] for p in parts[1:] if p)
+    parts = [p for p in author.split() if p]
+    if not parts:
+        return ""
+
+    # Suffixe am Ende entfernen: Jr, Sr, II, III, ...
+    while parts and parts[-1] in AUTHOR_SUFFIXES:
+        parts.pop()
+
+    if not parts:
+        return ""
+
+    # anonyme Autoren verwerfen
+    if len(parts) == 1 and (parts[0].startswith("anonymous") or parts[0].startswith("anon")):
+        return ""
+
+    # mehrteilige Nachnamen mit Präfixen wie 'von Hippel', 'de Vries'
+    surname_parts = [parts[0]]
+    idx = 1
+    while idx < len(parts) and parts[idx - 1] in SURNAME_PREFIXES:
+        surname_parts.append(parts[idx])
+        idx += 1
+
+    # falls das erste Token selbst ein Präfix ist und ein weiteres Token folgt
+    if parts[0] in SURNAME_PREFIXES and len(parts) >= 2:
+        surname_parts = [parts[0], parts[1]]
+        idx = 2
+        while idx < len(parts) and parts[idx - 1] in SURNAME_PREFIXES:
+            surname_parts.append(parts[idx])
+            idx += 1
+
+    surname = "-".join(surname_parts)
+
+    given_parts = parts[idx:]
+    initials = "".join(p[0] for p in given_parts if p)
 
     key = f"{surname}|{initials}".strip("|")
     if key.startswith("anonymous") or key.startswith("anon"):
