@@ -39,13 +39,40 @@ NODE_SIZE_BASE = 40
 
 
 # --------------------------------------------------
-# Normalization (small letters, delete accentuation and spaces)
+# Normalization 
 # --------------------------------------------------
 def normalize_text(text: str) -> str:
-    """Kleinschreibung, Akzententfernung, Leerzeichenbereinigung."""
+    '''small letters, delete accentuation and spaces'''
+    if text is None:
+        return ""
     text = str(text)
     text = unicodedata.normalize("NFD", text)
     text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
     text = text.lower()
     text = re.sub(r"\s+", " ", text).strip()
     return text
+
+def normalize_author(author: str) -> str:
+    """
+    normalize author to "Last Name | (First Letter First Name)":
+    "AHMED S", "Ahmed Sara", "Ahmed S." -> "ahmed|s"
+    """
+
+    author = normalize_text(author)
+    author = author.replace(".", "")
+    author = re.sub(r"[^a-z0-9\s\-\[\]]", "", author).strip()
+
+    if author.startswith("[") and author.endswith("]"):
+        author = author[1:-1].strip()
+
+    if not author:
+        return ""
+
+    parts = author.split()
+    surname = parts[0]
+    initials = "".join(p[0] for p in parts[1:] if p)
+
+    key = f"{surname}|{initials}".strip("|")
+    if key.startswith("anonymous") or key.startswith("anon"):
+        return ""
+    return key
