@@ -28,11 +28,12 @@ PLOT_OUT = "bibliographic_coupling_network.png"
 # --------------------------------------------------
 # network parameter
 # --------------------------------------------------
-MIN_SHARED_REFS = 5            # höherer Schwellwert für Kanten
-MIN_COMPONENT_SIZE = 5         # nur Komponenten ab dieser Größe im Plot zeigen
-MAX_REF_FREQUENCY = 10         # hochfrequente Referenzen entfernen
+MIN_SHARED_REFS = 5            # higher threshhold for min amount of shared references (treat carefully!)
+MIN_COMPONENT_SIZE = 5         # only show components larger than this size in the plot
+MAX_REF_FREQUENCY = 10         # reduce high frequeny among the shared references (treat carefully!)
 FIGSIZE = (16, 12)
 LAYOUT_SEED = 42
-LABEL_TOP_N = 10               # weniger Labels
+LABEL_TOP_N = 10               # less labels for better visability
 EDGE_WIDTH_BASE = 0.2
 NODE_SIZE_BASE = 40
+
