@@ -37,3 +37,15 @@ LABEL_TOP_N = 10               # less labels for better visability
 EDGE_WIDTH_BASE = 0.2
 NODE_SIZE_BASE = 40
 
+
+# --------------------------------------------------
+# Normalization (small letters, delete accentuation and spaces)
+# --------------------------------------------------
+def normalize_text(text: str) -> str:
+    """Kleinschreibung, Akzententfernung, Leerzeichenbereinigung."""
+    text = str(text)
+    text = unicodedata.normalize("NFD", text)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
+    text = text.lower()
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
