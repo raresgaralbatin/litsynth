@@ -25,54 +25,42 @@ GEXF_OUT = "bibliographic_coupling_network.gexf"
 PLOT_OUT = "bibliographic_coupling_network.png"
 
 
-# --------------------------------------------------
-# network parameter
-# --------------------------------------------------
-MIN_SHARED_REFS = 5            # higher threshhold for min amount of shared references (treat carefully!)
-MIN_COMPONENT_SIZE = 5         # only show components larger than this size in the plot
-MAX_REF_FREQUENCY = 10         # reduce high frequeny among the shared references (treat carefully!)
-FIGSIZE = (16, 12)
-LAYOUT_SEED = 42
-LABEL_TOP_N = 10               # less labels for better visability
-EDGE_WIDTH_BASE = 0.2
-NODE_SIZE_BASE = 40
-
 
 # --------------------------------------------------
 # Normalization 
 # --------------------------------------------------
+
 def normalize_text(text: str) -> str:
-    '''small letters, delete accentuation and spaces'''
-    if text is None:
+    if not text:
         return ""
-    text = str(text)
-    text = unicodedata.normalize("NFD", text)
+    # Unicode-Normalization -> delete accentuation e.g. é, ö, á
+    # only lower case
+
+    text = unicodedata.normalize("NFD", str(text))
     text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
     text = text.lower()
-    text = re.sub(r"\s+", " ", text).strip()
-    return text
+
+    # keep only letters, numbers, spaces and -
+    text = re.sub(r"[^a-z0-9\s\-]", " ", text)
+    # collabs multiple spaces
+    return re.sub(r"\s+", " ", text).strip()
+
 
 def normalize_author(author: str) -> str:
-    """
-    normalize author to "Last Name | (First Letter First Name)":
-    "AHMED S", "Ahmed Sara", "Ahmed S." -> "ahmed|s"
-    """
-
     author = normalize_text(author)
-    author = author.replace(".", "")
-    author = re.sub(r"[^a-z0-9\s\-\[\]]", "", author).strip()
-
-    if author.startswith("[") and author.endswith("]"):
-        author = author[1:-1].strip()
-
-    if not author:
-        return ""
-
     parts = author.split()
-    surname = parts[0]
-    initials = "".join(p[0] for p in parts[1:] if p)
-
-    key = f"{surname}|{initials}".strip("|")
-    if key.startswith("anonymous") or key.startswith("anon"):
+    
+    # "et al" und Suffixe filtern
+    parts = [p for p in parts if p not in ("et", "al", "jr", "sr", "ii", "iii")]
+    
+    # Abbruch bei Anonymous oder leeren Daten
+    if not parts or parts[0] in ("anonymous", "anon"):
         return ""
-    return key
+
+    # Der erste Teil ist der Nachname
+    surname = parts[0]
+    # Alle weiteren Teile liefern die Initialen
+    initials = "".join(p[0] for p in parts[1:])
+    
+    # Rückgabe im Format nachname|initialen
+    return f"{surname}|{initials}".strip("|")
