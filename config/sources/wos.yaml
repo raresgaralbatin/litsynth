@@ -1,0 +1,39 @@
+source_db: "wos"
+
+# Maps canonical Paper field names to Web of Science Excel export column headers.
+# All column names verified against "Web of Science_09012026.xls" (Jan 2026 export).
+columns:
+  uid: "UT (Unique WOS ID)"
+  title: "Article Title"
+  abstract: "Abstract"
+  year: "Publication Year"
+  authors: "Authors"
+  keywords_author: "Author Keywords"
+  keywords_index: "Keywords Plus"
+  doi: "DOI"
+  references: "Cited References"
+  citation_count: "Times Cited, WoS Core"
+  research_areas: "Research Areas"
+
+# Delimiter used to split multi-value fields in WoS export.
+delimiters:
+  authors: ";"
+  keywords_author: ";"
+  keywords_index: ";"
+  references: ";"
+  research_areas: ";"
+
+# Fields where NaN/missing → empty list (never raises).
+optional_list_fields:
+  - keywords_author
+  - keywords_index
+  - references
+  - research_areas
+
+# Fields where NaN/missing → None (never raises; logged at WARNING).
+optional_scalar_fields:
+  - title
+  - abstract
+  - year
+  - doi
+  - citation_count

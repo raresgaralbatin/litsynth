@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "research-synthesis"
+version = "0.1.0"
+description = "Reproducible, transparent pipeline for computational literature synthesis"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "pandas>=2.0",
+    "pyarrow>=14.0",
+    "plotly>=5.0",
+    "networkx>=3.0",
+    "xlrd>=2.0",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov",
+    "ipykernel",
+    "nbformat",
+]
+nlp = [
+    "spacy>=3.7",
+    "gensim>=4.3",
+    "sentence-transformers>=2.2",
+]
+topic = [
+    "bertopic>=0.16",
+    "umap-learn>=0.5",
+    "hdbscan>=0.8",
+]
+llm = [
+    "anthropic>=0.25",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]

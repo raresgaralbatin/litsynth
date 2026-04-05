@@ -1,0 +1,24 @@
+paths:
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  data_outputs: "data/outputs"
+  stopwords: "src/preprocessing/stopwords.txt"
+
+preprocessing:
+  min_token_length: 3
+  max_vocab_size: 50000
+  bigram_min_count: 5
+  bigram_threshold: 10.0
+  trigram_min_count: 3
+  trigram_threshold: 8.0
+  spacy_model: "en_core_sci_lg"
+  spacy_fallback_model: "en_core_web_sm"
+  batch_size: 64
+  allowed_pos: ["NOUN", "PROPN", "ADJ"]
+
+ingestion:
+  source: "wos"
+  source_config: "config/sources/wos.yaml"
+
+reproducibility:
+  random_seed: 42

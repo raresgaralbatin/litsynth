@@ -1,0 +1,4 @@
+# Custom academic stopwords for the flow/Csikszentmihalyi corpus.
+# Add one word per line. Lines starting with # are comments.
+# Lowercase only. The preprocessor lowercases tokens before checking.
+# Populate interactively via notebooks/02_preprocessing.ipynb.
