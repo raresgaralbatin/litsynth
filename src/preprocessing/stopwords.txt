@@ -2,3 +2,59 @@
 # Add one word per line. Lines starting with # are comments.
 # Lowercase only. The preprocessor lowercases tokens before checking.
 # Populate interactively via notebooks/02_preprocessing.ipynb.
+
+# --- Academic boilerplate (Leximancer methodology: Wilden 2018 appendix) ---
+# These terms appear frequently in academic writing but carry no thematic value.
+# Based on Wilden's note that Leximancer deleted "concepts that often occur in
+# academic writing (e.g., 'respondent', 'literature', 'significant')".
+study
+result
+finding
+analysis
+method
+approach
+datum
+sample
+measure
+variable
+hypothesis
+conclusion
+literature
+paper
+article
+author
+figure
+table
+section
+note
+respondent
+questionnaire
+number
+type
+form
+level
+factor
+item
+group
+effect
+difference
+relationship
+association
+score
+value
+mean
+rate
+term
+review
+aim
+purpose
+implication
+contribution
+limitation
+future
+research
+
+# --- Corpus-specific: focal author name ---
+# "csikszentmihalyi" appears in nearly every abstract (citations, attribution)
+# and dominates the vocabulary without contributing thematic signal.
+csikszentmihalyi

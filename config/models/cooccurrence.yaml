@@ -1,0 +1,38 @@
+# Co-occurrence analysis configuration.
+# Replicates the Leximancer methodology from Wilden et al. (2018).
+# Every parameter has an inline comment explaining its role and why the default was chosen.
+
+# Number of tokens on each side of a focal token that form the co-occurrence window.
+# Leximancer default is a sentence-level window; 5 is a standard NLP choice that captures
+# tight semantic relationships without adding too much noise from distant tokens.
+window_size: 5
+
+# Minimum number of documents a concept must appear in to enter the vocabulary.
+# Filters hapax legomena and near-hapax: concepts too rare to have stable PMI estimates.
+# 3 is conservative for a 544-paper corpus (~0.6% prevalence floor).
+min_concept_freq: 3
+
+# PMI threshold below which edges are dropped from the graph.
+# 0.0 keeps all edges where co-occurrence is above chance (positive PMI only).
+# Negative PMI means the pair co-occurs less often than expected by chance.
+min_pmi: 0.0
+
+# Minimum raw co-occurrence count required to even compute PMI for a pair.
+# Prevents PMI from inflating for pairs seen together only once (PMI is unreliable
+# at very low counts due to sampling noise).
+min_edge_weight: 2
+
+# Maximum number of concepts in the vocabulary (top-N by document frequency).
+# 300 balances coverage with graph readability. Leximancer typically uses 80–200 concepts;
+# we use 300 to preserve more long-tail academic concepts for Gephi exploration.
+max_concepts: 300
+
+# How many top concepts to surface per Louvain community in the summary output.
+# 10 gives a readable cluster label without becoming a word list.
+top_n_per_community: 10
+
+# Louvain resolution parameter: higher values produce more (smaller) communities.
+# 1.0 is the standard modularity objective (Newman–Girvan). Wilden et al. used
+# Gephi's default Louvain which also defaults to resolution=1.0.
+louvain_resolution: 1.0
+# louvain_seed is taken from settings.reproducibility.random_seed at runtime

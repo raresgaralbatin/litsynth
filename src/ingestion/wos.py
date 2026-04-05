@@ -4,7 +4,7 @@ Loads a WoS Excel export file into canonical Paper objects.
 All column name mappings are read from config/sources/wos.yaml — no hard-coded
 column names anywhere in this file.
 
-Column names confirmed against "Web of Science_09012026.xls" (January 2026 export):
+Column names confirmed against "wos.xls" (January 2026 export):
   - Authors:             semicolon-separated, e.g. "Smith, J; Jones, M"
   - Publication Year:    stored as float (e.g. 2025.0) — cast via int(float(val))
   - Times Cited, WoS Core: stored as float — same cast

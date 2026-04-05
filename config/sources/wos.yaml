@@ -1,7 +1,7 @@
 source_db: "wos"
 
 # Maps canonical Paper field names to Web of Science Excel export column headers.
-# All column names verified against "Web of Science_09012026.xls" (Jan 2026 export).
+# All column names verified against "wos.xls" (Jan 2026 export).
 columns:
   uid: "UT (Unique WOS ID)"
   title: "Article Title"

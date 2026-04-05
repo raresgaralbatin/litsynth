@@ -38,6 +38,11 @@ topic = [
 llm = [
     "anthropic>=0.25",
 ]
+viz = [
+    "matplotlib>=3.7",
+    "pyvis>=0.3",
+    "python-louvain>=0.16",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src"]
