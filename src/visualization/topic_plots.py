@@ -1,0 +1,729 @@
+"""Visualization functions for BERTopic (Track B) and classical LDA/NMF (Track C).
+
+All functions return Plotly figures or matplotlib figures. None of them modify
+their input result objects — they only read from them. Interactive figures are
+saved as HTML; static figures as PNG at 200 DPI.
+
+The qualitative color palette is shared across all tracks for visual consistency.
+
+Track B functions (BERTopic):
+  plot_topic_scatter, plot_topic_barchart, plot_topic_heatmap,
+  plot_topic_wordcloud_grid, plot_intertopic_distance, save_topic_plots
+
+Track C functions (LDA + NMF):
+  plot_coherence_grid, plot_comparison_table, plot_jaccard_heatmap,
+  plot_classical_wordcloud_grid, save_classical_plots
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+
+if TYPE_CHECKING:
+    from src.ingestion.base import ProcessedCorpus
+    from src.text_mining.bertopic_model import BERTopicResult
+    from src.text_mining.classical import ClassicalResult, ComparisonResult
+
+logger = logging.getLogger(__name__)
+
+# Shared qualitative palette — same as Phase 2 for cross-track consistency.
+PALETTE = [
+    "#8dd3c7", "#ffffb3", "#bebada", "#fb8072", "#80b1d3",
+    "#fdb462", "#b3de69", "#fccde5", "#d9d9d9", "#bc80bd",
+    "#ccebc5", "#ffed6f", "#a6cee3", "#1f78b4", "#b2df8a",
+    "#33a02c", "#fb9a99", "#e31a1c", "#fdbf6f", "#ff7f00",
+]
+
+OUTLIER_COLOR = "#888888"
+
+
+def _get_label(result: "BERTopicResult", topic_id: int) -> str:
+    """Get the best available label for a topic (LLM > auto)."""
+    kw = result.topic_keywords.get(topic_id, {})
+    llm = kw.get("label_llm", "")
+    if llm:
+        return llm
+    auto = kw.get("label_auto", "")
+    if auto:
+        return auto
+    return f"Topic {topic_id}"
+
+
+def _topic_color_map(result: "BERTopicResult") -> dict[int, str]:
+    """Build topic_id → hex color mapping."""
+    topic_ids = sorted(
+        tid for tid in result.topic_keywords if tid != -1
+    )
+    cmap = {-1: OUTLIER_COLOR}
+    for i, tid in enumerate(topic_ids):
+        cmap[tid] = PALETTE[i % len(PALETTE)]
+    return cmap
+
+
+# ---------------------------------------------------------------------------
+# 1. Topic scatter plot (interactive Plotly)
+# ---------------------------------------------------------------------------
+
+
+def plot_topic_scatter(result: "BERTopicResult") -> go.Figure:
+    """Interactive scatter plot of all papers in 2D UMAP embedding space.
+
+    Point color: topic assignment. Size: 6px (4px for outliers).
+    Hover: paper title, year, topic label, probability.
+    """
+    df = result.doc_topics.copy()
+    df["x"] = result.embeddings_2d[:, 0]
+    df["y"] = result.embeddings_2d[:, 1]
+    df["label"] = df["topic_id"].map(lambda tid: _get_label(result, tid))
+    df["title_short"] = df["uid"].str[:60]  # truncate
+
+    color_map = _topic_color_map(result)
+    n_topics = len([t for t in result.topic_keywords if t != -1])
+
+    # Sort so outliers are drawn first (behind topic points)
+    df = df.sort_values("is_outlier", ascending=False)
+
+    fig = go.Figure()
+
+    # Plot each topic as a separate trace for legend control
+    topic_ids = sorted(df["topic_id"].unique())
+    for tid in topic_ids:
+        sub = df[df["topic_id"] == tid]
+        is_outlier = tid == -1
+        label = "Outliers" if is_outlier else _get_label(result, tid)
+        fig.add_trace(go.Scatter(
+            x=sub["x"],
+            y=sub["y"],
+            mode="markers",
+            name=label,
+            marker=dict(
+                size=4 if is_outlier else 6,
+                color=color_map.get(tid, OUTLIER_COLOR),
+                opacity=0.4 if is_outlier else 0.8,
+            ),
+            hovertemplate=(
+                "<b>%{customdata[0]}</b><br>"
+                "Year: %{customdata[1]}<br>"
+                "Topic: %{customdata[2]}<br>"
+                "Prob: %{customdata[3]:.3f}<extra></extra>"
+            ),
+            customdata=sub[["uid", "year", "label", "topic_probability"]].values,
+        ))
+
+    fig.update_layout(
+        title=f"BERTopic — {len(df)} papers, {n_topics} topics",
+        xaxis_title="UMAP 1",
+        yaxis_title="UMAP 2",
+        template="plotly_white",
+        legend_title="Topic",
+        width=1000,
+        height=700,
+    )
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# 2. Topic bar chart (interactive Plotly)
+# ---------------------------------------------------------------------------
+
+
+def plot_topic_barchart(result: "BERTopicResult") -> go.Figure:
+    """Horizontal bar chart of topic sizes with labels and keyword previews."""
+    color_map = _topic_color_map(result)
+
+    rows = []
+    for tid, info in result.topic_keywords.items():
+        if tid == -1:
+            continue
+        label = _get_label(result, tid)
+        kw_preview = ", ".join(info.get("keywords", [])[:3])
+        rows.append({
+            "topic_id": tid,
+            "label": f"{label} ({kw_preview})",
+            "size": info.get("size", 0),
+            "color": color_map.get(tid, OUTLIER_COLOR),
+        })
+
+    df = pd.DataFrame(rows).sort_values("size", ascending=True)
+
+    fig = go.Figure(go.Bar(
+        y=df["label"],
+        x=df["size"],
+        orientation="h",
+        marker_color=df["color"],
+        text=df["size"],
+        textposition="outside",
+    ))
+    fig.update_layout(
+        title=f"Topic Sizes ({len(df)} topics)",
+        xaxis_title="Number of papers",
+        yaxis_title="",
+        template="plotly_white",
+        height=max(400, len(df) * 40),
+        width=900,
+        margin=dict(l=300),
+    )
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# 3. Topic × year heatmap (interactive Plotly)
+# ---------------------------------------------------------------------------
+
+
+def plot_topic_heatmap(
+    result: "BERTopicResult",
+    corpus: "ProcessedCorpus",
+) -> go.Figure:
+    """Year × topic heatmap showing percentage of papers per year per topic.
+
+    Same visual structure as Phase 2 connectivity heatmap for side-by-side
+    comparison.
+    """
+    df = result.doc_topics[result.doc_topics["topic_id"] != -1].copy()
+    if df.empty:
+        return go.Figure()
+
+    # Compute % of each year's papers in each topic
+    years = sorted(df["year"].dropna().unique())
+    topic_ids = sorted(df["topic_id"].unique())
+    labels = [_get_label(result, tid) for tid in topic_ids]
+
+    matrix = []
+    for year in years:
+        year_docs = df[df["year"] == year]
+        total = len(year_docs)
+        row = []
+        for tid in topic_ids:
+            count = len(year_docs[year_docs["topic_id"] == tid])
+            pct = round(100 * count / total, 1) if total > 0 else 0.0
+            row.append(pct)
+        matrix.append(row)
+
+    z = np.array(matrix)
+
+    fig = go.Figure(data=go.Heatmap(
+        z=z,
+        x=labels,
+        y=[str(y) for y in years],
+        colorscale="Blues",
+        zmin=0,
+        zmax=100,
+        text=z.astype(int).astype(str),
+        texttemplate="%{text}%",
+        textfont=dict(size=8),
+        colorbar=dict(title="% papers"),
+    ))
+    fig.update_layout(
+        title="Topic Distribution by Year (% of year's papers)",
+        xaxis_title="Topic",
+        yaxis_title="Year",
+        template="plotly_white",
+        height=max(600, len(years) * 18),
+        width=max(800, len(topic_ids) * 100),
+        xaxis=dict(tickangle=45),
+    )
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# 4. Word cloud grid (static matplotlib)
+# ---------------------------------------------------------------------------
+
+
+def plot_topic_wordcloud_grid(result: "BERTopicResult") -> Any:
+    """Grid of word clouds, one per topic. Word size proportional to c-TF-IDF score.
+
+    Returns matplotlib Figure. Excludes the outlier topic (-1).
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from wordcloud import WordCloud
+
+    topic_ids = sorted(tid for tid in result.topic_keywords if tid != -1)
+    n = len(topic_ids)
+    if n == 0:
+        fig, ax = plt.subplots()
+        ax.text(0.5, 0.5, "No topics found", ha="center", va="center")
+        return fig
+
+    ncols = max(2, math.ceil(math.sqrt(n)))
+    nrows = math.ceil(n / ncols)
+    fig, axes = plt.subplots(nrows, ncols, figsize=(ncols * 4, nrows * 3))
+    if nrows == 1 and ncols == 1:
+        axes = np.array([[axes]])
+    elif nrows == 1:
+        axes = axes[np.newaxis, :]
+    elif ncols == 1:
+        axes = axes[:, np.newaxis]
+
+    color_map = _topic_color_map(result)
+
+    for idx, tid in enumerate(topic_ids):
+        row, col = divmod(idx, ncols)
+        ax = axes[row, col]
+
+        # c-TF-IDF scores as word frequencies for the word cloud
+        topic_words = result.model.get_topic(tid)
+        if not topic_words:
+            ax.set_visible(False)
+            continue
+
+        word_freq = {w: max(score, 0.01) for w, score in topic_words[:20]}
+        color = color_map.get(tid, "#888888")
+
+        wc = WordCloud(
+            width=400, height=300,
+            background_color="white",
+            color_func=lambda *args, **kwargs: color,
+            max_words=20,
+            prefer_horizontal=0.7,
+        ).generate_from_frequencies(word_freq)
+
+        ax.imshow(wc, interpolation="bilinear")
+        ax.set_title(_get_label(result, tid), fontsize=10, pad=4)
+        ax.axis("off")
+
+    # Hide empty subplots
+    for idx in range(n, nrows * ncols):
+        row, col = divmod(idx, ncols)
+        axes[row, col].set_visible(False)
+
+    fig.suptitle(f"Topic Word Clouds ({n} topics)", fontsize=14, y=1.02)
+    plt.tight_layout()
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# 5. Inter-topic distance map (interactive Plotly)
+# ---------------------------------------------------------------------------
+
+
+def plot_intertopic_distance(result: "BERTopicResult") -> go.Figure:
+    """Bubble chart showing inter-topic distances in 2D space.
+
+    Bubble size = topic size. Label = best available label.
+    This shows how semantically distinct the topics are from each other.
+    """
+    topic_ids = sorted(tid for tid in result.topic_keywords if tid != -1)
+    if not topic_ids:
+        return go.Figure()
+
+    # Compute topic centroids in 2D embedding space
+    df = result.doc_topics.copy()
+    df["x"] = result.embeddings_2d[:, 0]
+    df["y"] = result.embeddings_2d[:, 1]
+
+    centroids = []
+    for tid in topic_ids:
+        sub = df[df["topic_id"] == tid]
+        centroids.append({
+            "topic_id": tid,
+            "x": sub["x"].mean(),
+            "y": sub["y"].mean(),
+            "size": len(sub),
+            "label": _get_label(result, tid),
+        })
+    cdf = pd.DataFrame(centroids)
+    color_map = _topic_color_map(result)
+
+    # Scale bubble size: min 20, max 60
+    size_min, size_max = cdf["size"].min(), cdf["size"].max()
+    size_range = max(size_max - size_min, 1)
+    cdf["bubble_size"] = 20 + 40 * (cdf["size"] - size_min) / size_range
+
+    fig = go.Figure()
+    for _, row in cdf.iterrows():
+        fig.add_trace(go.Scatter(
+            x=[row["x"]],
+            y=[row["y"]],
+            mode="markers+text",
+            marker=dict(
+                size=row["bubble_size"],
+                color=color_map.get(row["topic_id"], OUTLIER_COLOR),
+                line=dict(width=1, color="white"),
+                opacity=0.8,
+            ),
+            text=[row["label"]],
+            textposition="top center",
+            textfont=dict(size=9),
+            name=row["label"],
+            hovertemplate=(
+                f"<b>{row['label']}</b><br>"
+                f"Papers: {row['size']}<br>"
+                f"<extra></extra>"
+            ),
+        ))
+
+    fig.update_layout(
+        title=f"Inter-topic Distance Map ({len(topic_ids)} topics)",
+        xaxis_title="UMAP 1 (centroid)",
+        yaxis_title="UMAP 2 (centroid)",
+        template="plotly_white",
+        showlegend=False,
+        width=900,
+        height=700,
+    )
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# Save all visualizations
+# ---------------------------------------------------------------------------
+
+
+def save_topic_plots(
+    result: "BERTopicResult",
+    corpus: "ProcessedCorpus",
+) -> None:
+    """Save all 5 visualization outputs to result.output_dir."""
+    out_dir = result.output_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Interactive Plotly figures → HTML
+    scatter_fig = plot_topic_scatter(result)
+    scatter_fig.write_html(str(out_dir / "topic_scatter.html"))
+    logger.info("Saved topic_scatter.html")
+
+    bar_fig = plot_topic_barchart(result)
+    bar_fig.write_html(str(out_dir / "topic_barchart.html"))
+    logger.info("Saved topic_barchart.html")
+
+    heatmap_fig = plot_topic_heatmap(result, corpus)
+    heatmap_fig.write_html(str(out_dir / "topic_heatmap.html"))
+    logger.info("Saved topic_heatmap.html")
+
+    distance_fig = plot_intertopic_distance(result)
+    distance_fig.write_html(str(out_dir / "intertopic_distance.html"))
+    logger.info("Saved intertopic_distance.html")
+
+    # Static matplotlib figure → PNG
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    wc_fig = plot_topic_wordcloud_grid(result)
+    wc_fig.savefig(str(out_dir / "topic_wordclouds.png"), dpi=200, bbox_inches="tight")
+    plt.close(wc_fig)
+    logger.info("Saved topic_wordclouds.png")
+
+
+# ---------------------------------------------------------------------------
+# Track C — Classical model visualizations (LDA + NMF)
+# ---------------------------------------------------------------------------
+
+
+def plot_coherence_grid(
+    lda_scores: dict[int, list[float]],
+    nmf_scores: dict[int, list[float]],
+    lda_optimal: int | None = None,
+    nmf_optimal: int | None = None,
+) -> go.Figure:
+    """Line chart of c_v coherence vs n_topics for LDA and NMF.
+
+    Each line shows the mean coherence over seeds; shaded band = ±1 std.
+    Vertical dashed lines mark each model's optimal n_topics.
+    """
+    fig = go.Figure()
+
+    def _add_trace(
+        scores: dict[int, list[float]],
+        name: str,
+        color: str,
+        dash: str,
+        optimal: int | None,
+    ) -> None:
+        ns = sorted(scores)
+        means = [float(np.mean(scores[n])) for n in ns]
+        stds = [float(np.std(scores[n])) for n in ns]
+        upper = [m + s for m, s in zip(means, stds)]
+        lower = [m - s for m, s in zip(means, stds)]
+
+        # Shaded band (fill between upper and lower)
+        fig.add_trace(
+            go.Scatter(
+                x=ns + ns[::-1],
+                y=upper + lower[::-1],
+                fill="toself",
+                fillcolor=color.replace("rgb", "rgba").replace(")", ", 0.15)"),
+                line=dict(color="rgba(255,255,255,0)"),
+                showlegend=False,
+                name=f"{name} ±1 std",
+            )
+        )
+        # Mean line
+        opt_coherence = float(np.mean(scores[optimal])) if optimal else None
+        annotation_text = (
+            f"Optimal {name}: {optimal} topics (c_v={opt_coherence:.3f})"
+            if optimal
+            else ""
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=ns,
+                y=means,
+                mode="lines+markers",
+                name=name,
+                line=dict(color=color, dash=dash, width=2),
+                marker=dict(size=5),
+            )
+        )
+        if optimal is not None and opt_coherence is not None:
+            fig.add_vline(
+                x=optimal,
+                line_dash="dash",
+                line_color=color,
+                annotation_text=annotation_text,
+                annotation_position="top right",
+                annotation_font_size=10,
+            )
+
+    _add_trace(lda_scores, "LDA", "rgb(31, 119, 180)", "solid", lda_optimal)
+    _add_trace(nmf_scores, "NMF", "rgb(255, 127, 14)", "dash", nmf_optimal)
+
+    fig.update_layout(
+        title="Topic count optimization — coherence grid search",
+        xaxis_title="Number of topics",
+        yaxis_title="c_v coherence (mean ± 1 std over seeds)",
+        template="plotly_white",
+        legend=dict(x=0.01, y=0.99),
+        width=900,
+        height=500,
+    )
+    return fig
+
+
+def plot_comparison_table(comparison: "ComparisonResult") -> go.Figure:
+    """Styled Plotly table comparing LDA, NMF, and BERTopic coherence.
+
+    Color-codes the coherence column: best = green tint, worst = red tint.
+    """
+    df = comparison.coherence_table.copy()
+    df = df.sort_values("coherence_mean", ascending=False).reset_index(drop=True)
+    df["rank"] = range(1, len(df) + 1)
+    df["coherence_display"] = df.apply(
+        lambda r: f"{r['coherence_mean']:.4f} ± {r['coherence_std']:.4f}", axis=1
+    )
+
+    # Color gradient for coherence column (green best, red worst)
+    n = len(df)
+    cell_colors_coherence = []
+    palette = ["#d4edda", "#fff3cd", "#f8d7da"]  # green, yellow, red
+    for rank in range(n):
+        cell_colors_coherence.append(palette[min(rank, len(palette) - 1)])
+
+    # Build column-oriented color matrix
+    col_colors = [
+        ["#f2f2f2"] * n,          # method
+        ["#f2f2f2"] * n,          # n_topics
+        cell_colors_coherence,     # coherence (ranked)
+        ["#f2f2f2"] * n,          # rank
+        ["#f2f2f2"] * n,          # notes
+    ]
+
+    fig = go.Figure(
+        data=[
+            go.Table(
+                header=dict(
+                    values=["<b>Method</b>", "<b>N topics</b>",
+                            "<b>Coherence (mean ± std)</b>",
+                            "<b>Rank</b>", "<b>Notes</b>"],
+                    fill_color="#4472c4",
+                    font=dict(color="white", size=12),
+                    align="left",
+                ),
+                cells=dict(
+                    values=[
+                        df["method"].str.upper(),
+                        df["n_topics"],
+                        df["coherence_display"],
+                        df["rank"].astype(str) + " / " + str(n),
+                        df["notes"],
+                    ],
+                    fill_color=col_colors,
+                    align="left",
+                    font=dict(size=11),
+                    height=30,
+                ),
+            )
+        ]
+    )
+    fig.update_layout(
+        title="Topic model comparison — c_v coherence",
+        width=950,
+        height=200 + 40 * n,
+    )
+    return fig
+
+
+def plot_jaccard_heatmap(comparison: "ComparisonResult") -> go.Figure:
+    """Heatmap of Jaccard similarity between LDA and BERTopic topic vocabularies.
+
+    Rows = LDA topics (top-3 word label).
+    Columns = BERTopic topics (LLM or top-3 word label).
+    Annotates cells with Jaccard > 0.3 (meaningful overlaps).
+    """
+    matrix = comparison.overlap_matrix
+    z = matrix.values
+    row_labels = list(matrix.index)
+    col_labels = list(matrix.columns)
+
+    # Build annotation text: show value only where Jaccard > 0.3
+    annotations = []
+    for i in range(z.shape[0]):
+        row_annot = []
+        for j in range(z.shape[1]):
+            row_annot.append(f"{z[i,j]:.2f}" if z[i, j] > 0.3 else "")
+        annotations.append(row_annot)
+
+    fig = go.Figure(
+        data=go.Heatmap(
+            z=z,
+            x=col_labels,
+            y=row_labels,
+            colorscale="Blues",
+            zmin=0,
+            zmax=1,
+            text=annotations,
+            texttemplate="%{text}",
+            textfont=dict(size=9),
+            colorbar=dict(title="Jaccard"),
+        )
+    )
+    fig.update_layout(
+        title="Topic overlap — LDA vs BERTopic (Jaccard similarity of top-10 words)",
+        xaxis=dict(title="BERTopic topics", tickfont=dict(size=9), tickangle=-35),
+        yaxis=dict(title="LDA topics", tickfont=dict(size=9)),
+        template="plotly_white",
+        width=1100,
+        height=max(400, 35 * len(row_labels) + 150),
+    )
+    return fig
+
+
+def plot_classical_wordcloud_grid(
+    result: "ClassicalResult",
+    max_words: int = 30,
+) -> "Any":
+    """Matplotlib word cloud grid for LDA or NMF topics.
+
+    Word size is proportional to topic-word weight from topic_word_matrix.
+    Same layout as Phase 3 (BERTopic) word cloud grid for visual comparability.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from wordcloud import WordCloud
+
+    n_topics = result.n_topics
+    cols = min(4, n_topics)
+    rows = math.ceil(n_topics / cols)
+
+    fig, axes = plt.subplots(rows, cols, figsize=(cols * 4, rows * 3))
+    axes_flat = np.array(axes).flatten() if n_topics > 1 else [axes]
+
+    for topic_idx in range(n_topics):
+        ax = axes_flat[topic_idx]
+        weights = result.topic_word_matrix[topic_idx]
+        # Build {word: weight} dict for WordCloud
+        word_weights = {
+            word: float(weights[i])
+            for i, word in enumerate(
+                np.argsort(weights)[::-1][:max_words]
+            )
+            if weights[i] > 0
+        }
+        # Map indices back to words using top_words list
+        top_word_list = result.top_words[topic_idx][:max_words]
+        top_weight_list = sorted(weights, reverse=True)[:max_words]
+        word_freq = {
+            w: float(top_weight_list[i]) + 1e-6
+            for i, w in enumerate(top_word_list)
+        }
+
+        label = " / ".join(top_word_list[:3])
+        color = PALETTE[topic_idx % len(PALETTE)]
+
+        wc = WordCloud(
+            width=320,
+            height=220,
+            background_color="white",
+            max_words=max_words,
+            color_func=lambda *args, **kwargs: color,
+        ).generate_from_frequencies(word_freq)
+
+        ax.imshow(wc, interpolation="bilinear")
+        ax.set_title(
+            f"Topic {topic_idx}: {label}",
+            fontsize=8,
+            fontweight="bold",
+            pad=3,
+        )
+        ax.axis("off")
+
+    # Hide unused axes
+    for i in range(n_topics, len(axes_flat)):
+        axes_flat[i].set_visible(False)
+
+    method_upper = result.method.upper()
+    fig.suptitle(
+        f"{method_upper} Topic Word Clouds (n={n_topics})",
+        fontsize=13,
+        fontweight="bold",
+        y=1.01,
+    )
+    plt.tight_layout()
+    return fig
+
+
+def save_classical_plots(
+    lda: "ClassicalResult",
+    nmf: "ClassicalResult",
+    comparison: "ComparisonResult",
+    output_dir: Path,
+) -> None:
+    """Save all Track C visualization outputs to output_dir."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Coherence grid: LDA and NMF on one chart
+    lda_opt = lda.n_topics
+    nmf_opt = nmf.n_topics
+    coh_fig = plot_coherence_grid(
+        lda.coherence_scores, nmf.coherence_scores, lda_opt, nmf_opt
+    )
+    coh_fig.write_html(str(output_dir / "coherence_grid.html"))
+    logger.info("Saved coherence_grid.html")
+
+    # Comparison table
+    cmp_fig = plot_comparison_table(comparison)
+    cmp_fig.write_html(str(output_dir / "comparison_table.html"))
+    logger.info("Saved comparison_table.html")
+
+    # Jaccard heatmap
+    jac_fig = plot_jaccard_heatmap(comparison)
+    jac_fig.write_html(str(output_dir / "jaccard_heatmap.html"))
+    logger.info("Saved jaccard_heatmap.html")
+
+    # Word cloud grids
+    for result in (lda, nmf):
+        wc_fig = plot_classical_wordcloud_grid(result)
+        wc_fig.savefig(
+            str(output_dir / f"{result.method}_wordclouds.png"),
+            dpi=200,
+            bbox_inches="tight",
+        )
+        plt.close(wc_fig)
+        logger.info("Saved %s_wordclouds.png", result.method)

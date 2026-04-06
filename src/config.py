@@ -42,7 +42,7 @@ class PreprocessingSettings(BaseModel):
     trigram_min_count: int = 3
     trigram_threshold: float = 8.0
     spacy_model: str = "en_core_sci_lg"
-    spacy_fallback_model: str = "en_core_web_sm"
+    spacy_fallback_models: list[str] = ["en_core_web_lg", "en_core_web_md", "en_core_web_sm"]
     batch_size: int = 64
     allowed_pos: list[str] = ["NOUN", "PROPN", "ADJ"]
 

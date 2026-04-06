@@ -270,30 +270,36 @@ class Preprocessor:
         return self._nlp
 
     def _load_nlp(self) -> Any:
-        """Load preferred spaCy model with fallback. Raises if neither is available."""
+        """Load preferred spaCy model, falling back through the configured chain.
+
+        Tries spacy_model first, then each entry in spacy_fallback_models in order.
+        Parser and NER are disabled — only the tagger and lemmatizer are needed here.
+        """
         import spacy
 
         primary = self.settings.preprocessing.spacy_model
-        fallback = self.settings.preprocessing.spacy_fallback_model
+        fallbacks = self.settings.preprocessing.spacy_fallback_models
         disabled = ["parser", "ner"]
 
-        try:
-            model = spacy.load(primary, disable=disabled)
-            logger.info("Loaded spaCy model: %s", primary)
-            return model
-        except OSError:
-            logger.warning(
-                "spaCy model %r not found, falling back to %r.", primary, fallback
-            )
-        try:
-            model = spacy.load(fallback, disable=disabled)
-            logger.info("Loaded spaCy model (fallback): %s", fallback)
-            return model
-        except OSError as exc:
-            raise RuntimeError(
-                f"Neither spaCy model {primary!r} nor fallback {fallback!r} is installed.\n"
-                f"Install with:  python -m spacy download {fallback}"
-            ) from exc
+        for name in [primary, *fallbacks]:
+            try:
+                model = spacy.load(name, disable=disabled)
+                if name == primary:
+                    logger.info("Loaded spaCy model: %s", name)
+                else:
+                    logger.warning(
+                        "spaCy model %r not found, using fallback: %s", primary, name
+                    )
+                return model
+            except OSError:
+                continue
+
+        # All candidates exhausted
+        all_candidates = [primary, *fallbacks]
+        raise RuntimeError(
+            f"No spaCy model available. Tried: {all_candidates}\n"
+            f"Install the fallback with: python -m spacy download {fallbacks[-1]}"
+        )
 
     def _load_stopwords(self) -> set[str]:
         """Load custom academic stopwords from the configured path."""

@@ -154,7 +154,7 @@ def test_settings(tmp_path: Path, wos_source_config: dict) -> Settings:
             "trigram_min_count": 2,
             "trigram_threshold": 5.0,
             "spacy_model": "en_core_sci_lg",
-            "spacy_fallback_model": "en_core_web_sm",
+            "spacy_fallback_models": ["en_core_web_lg", "en_core_web_md", "en_core_web_sm"],
             "batch_size": 4,
             "allowed_pos": ["NOUN", "PROPN", "ADJ"],
         },

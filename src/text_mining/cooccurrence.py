@@ -453,35 +453,37 @@ class ConceptExtractor:
         return self._nlp
 
     def _load_nlp(self) -> Any:
-        """Load preferred spaCy model with fallback.
+        """Load preferred spaCy model, falling back through the configured chain.
 
-        Noun chunks in spaCy require the dependency parser, so only NER is
-        disabled here — the parser must remain enabled.
+        Tries spacy_model first, then each entry in spacy_fallback_models in order.
+        Parser is kept enabled — spaCy requires the dep parser for noun_chunks.
+        Only NER is disabled (unused here and expensive to run).
         """
         import spacy
 
         primary = self.settings.preprocessing.spacy_model
-        fallback = self.settings.preprocessing.spacy_fallback_model
-        # Disable NER only — parser must be enabled for noun_chunks to work.
+        fallbacks = self.settings.preprocessing.spacy_fallback_models
+        # Parser must stay enabled: noun_chunks depends on dependency parse.
         disabled = ["ner"]
 
-        try:
-            model = spacy.load(primary, disable=disabled)
-            logger.info("Loaded spaCy model: %s", primary)
-            return model
-        except OSError:
-            logger.warning(
-                "spaCy model %r not found, falling back to %r.", primary, fallback
-            )
+        for name in [primary, *fallbacks]:
+            try:
+                model = spacy.load(name, disable=disabled)
+                if name == primary:
+                    logger.info("Loaded spaCy model: %s", name)
+                else:
+                    logger.warning(
+                        "spaCy model %r not found, using fallback: %s", primary, name
+                    )
+                return model
+            except OSError:
+                continue
 
-        try:
-            model = spacy.load(fallback, disable=disabled)
-            logger.info("Loaded spaCy model (fallback): %s", fallback)
-            return model
-        except OSError as exc:
-            raise RuntimeError(
-                f"Neither spaCy model {primary!r} nor fallback {fallback!r} is installed."
-            ) from exc
+        all_candidates = [primary, *fallbacks]
+        raise RuntimeError(
+            f"No spaCy model available. Tried: {all_candidates}\n"
+            f"Install the fallback with: python -m spacy download {fallbacks[-1]}"
+        )
 
 
 # ---------------------------------------------------------------------------

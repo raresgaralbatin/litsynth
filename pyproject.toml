@@ -3,45 +3,63 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "research-synthesis"
+name = "computational-research-synthesis"
 version = "0.1.0"
 description = "Reproducible, transparent pipeline for computational literature synthesis"
-requires-python = ">=3.11"
+# Python 3.12 is the required version.
+# Constraints:
+#   - spaCy 3.7.x is required for en_core_sci_lg compatibility (model trained on 3.7.4).
+#   - thinc 8.2.x (spaCy 3.7 dependency) requires numpy<2.0 at the C extension level.
+#   - scispacy 0.6.2 (GitHub) and nmslib-metabrainz require Python >=3.9, <3.13.
+#   - Python 3.13/3.14 are not supported due to the scispacy/nmslib build chain.
+#   - Apple Silicon GPU acceleration (thinc-apple-ops) is incompatible with thinc 8.2.x
+#     and is therefore excluded. spaCy still uses vectorized CPU ops via blis.
+#     When AllenAI releases en_core_sci_lg v0.6.x (for spaCy 3.8+), this restriction lifts.
+requires-python = ">=3.12,<3.13"
 dependencies = [
-    "pydantic>=2.0",
-    "pydantic-settings>=2.0",
-    "pandas>=2.0",
-    "pyarrow>=14.0",
-    "plotly>=5.0",
-    "networkx>=3.0",
+    "pydantic>=2.12",
+    "pydantic-settings>=2.13",
+    "pandas>=3.0",
+    "pyarrow>=23.0",
+    "plotly>=6.0",
+    "networkx>=3.6",
     "xlrd>=2.0",
     "PyYAML>=6.0",
+    # numpy pinned to <2.0: thinc 8.2.x (spaCy 3.7 dependency) was compiled
+    # against numpy 1.x ABI. numpy 2.x causes a binary incompatibility at import time.
+    "numpy>=1.23,<2.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.0",
-    "pytest-cov",
-    "ipykernel",
-    "nbformat",
+    "pytest>=9.0",
+    "pytest-cov>=7.0",
+    "ipykernel>=7.0",
+    "nbformat>=5.10",
 ]
 nlp = [
-    "spacy>=3.7",
-    "gensim>=4.3",
-    "sentence-transformers>=2.2",
+    # spaCy pinned to 3.7.x: required for en_core_sci_lg 0.5.4 compatibility.
+    # Model install: pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_core_sci_lg-0.5.4.tar.gz
+    "spacy>=3.7,<3.8",
+    "gensim>=4.4",
+    "sentence-transformers>=5.0",
+    # scispacy not on PyPI at 0.6.x; install from GitHub:
+    # pip install git+https://github.com/allenai/scispacy.git@v0.6.2
+    "scikit-learn>=1.8",
 ]
 topic = [
-    "bertopic>=0.16",
+    "bertopic>=0.17",
     "umap-learn>=0.5",
     "hdbscan>=0.8",
 ]
 llm = [
-    "anthropic>=0.25",
+    "anthropic>=0.89",
 ]
 viz = [
-    "matplotlib>=3.7",
+    "matplotlib>=3.10",
     "pyvis>=0.3",
     "python-louvain>=0.16",
+    "wordcloud>=1.9",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -53,7 +71,7 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]

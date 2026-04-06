@@ -11,8 +11,18 @@ preprocessing:
   bigram_threshold: 10.0
   trigram_min_count: 3
   trigram_threshold: 8.0
+  # Primary model: en_core_sci_lg is the preferred choice for academic text
+  # (biomedical/scientific NLP, ~785k vocab). Install via scispacy — see README.
+  # Alternative primary for transformer accuracy: "en_core_web_trf"
+  # (Note: trf has no word vectors and is ~10x slower; use spacy[apple] on M-series
+  # Macs to mitigate the slowdown — see Apple Silicon note in pyproject.toml.)
   spacy_model: "en_core_sci_lg"
-  spacy_fallback_model: "en_core_web_sm"
+  # Fallback chain: tried in order when spacy_model is not installed.
+  # en_core_web_lg → en_core_web_md → en_core_web_sm (guaranteed fallback).
+  spacy_fallback_models:
+    - "en_core_web_lg"
+    - "en_core_web_md"
+    - "en_core_web_sm"
   batch_size: 64
   allowed_pos: ["NOUN", "PROPN", "ADJ"]
 

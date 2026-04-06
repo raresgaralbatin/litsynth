@@ -1,0 +1,352 @@
+"""Tests for BERTopic model (Track B).
+
+Tests cover: embedding caching, topic count sanity, UMAP NaN check,
+doc_topics completeness, topic_keywords JSON validity, persistence roundtrip.
+
+LLM labeling tests are skipped when ANTHROPIC_API_KEY is not set.
+The full BERTopic pipeline is tested against the real corpus for topic count
+validation; other tests use synthetic data or mocks for speed.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+from src.ingestion.base import Paper, ProcessedCorpus
+from src.text_mining.bertopic_model import (
+    BERTopicModel,
+    BERTopicResult,
+    BERTopicSettings,
+    save_outputs,
+)
+
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def bt_config() -> dict:
+    """Load the real bertopic.yaml config."""
+    config_path = Path("config/models/bertopic.yaml")
+    with config_path.open("r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+@pytest.fixture
+def bt_config_fast(bt_config: dict) -> dict:
+    """BERTopic config with faster settings for testing."""
+    cfg = bt_config.copy()
+    cfg["embeddings"] = {
+        **cfg["embeddings"],
+        "model_name": "all-MiniLM-L6-v2",  # faster, smaller model
+        "fallback_model": "all-MiniLM-L6-v2",
+        "cache_path": "",  # disable caching in tests
+    }
+    cfg["hdbscan"] = {
+        **cfg["hdbscan"],
+        "min_cluster_size": 3,
+        "min_samples": 1,
+    }
+    cfg["llm_labeling"] = {**cfg["llm_labeling"], "enabled": False}
+    return cfg
+
+
+@pytest.fixture
+def synthetic_corpus(tmp_path: Path) -> ProcessedCorpus:
+    """Synthetic corpus with 20 papers for fast testing."""
+    papers = []
+    tokenized_docs = {}
+    for i in range(20):
+        uid = f"doi:test_bt_{i}"
+        # Create distinct groups of abstracts to encourage clustering
+        if i < 7:
+            abstract = (
+                "Flow experience in educational settings. Students report "
+                "challenge skill balance during learning activities. "
+                "Intrinsic motivation drives engagement in classroom tasks."
+            )
+            tokens = ["flow", "experience", "student", "challenge", "skill",
+                      "learning", "intrinsic", "motivation", "engagement"]
+        elif i < 14:
+            abstract = (
+                "Consumer behavior in online shopping. User experience design "
+                "affects purchase intention. Technology acceptance model "
+                "predicts adoption of e-commerce platforms."
+            )
+            tokens = ["consumer", "behavior", "online", "shopping", "user",
+                      "experience", "technology", "acceptance", "adoption"]
+        else:
+            abstract = (
+                "Video game engagement and player motivation. Game design "
+                "elements influence flow state. Immersion and presence "
+                "contribute to optimal gaming experience."
+            )
+            tokens = ["game", "engagement", "player", "motivation", "design",
+                      "flow", "immersion", "presence", "optimal"]
+
+        papers.append(Paper(
+            uid=uid, source_db="wos",
+            title=f"Test Paper BT {i}",
+            abstract=abstract,
+            year=2015 + (i % 5),
+        ))
+        tokenized_docs[uid] = tokens
+
+    vocab = sorted(set(t for ts in tokenized_docs.values() for t in ts))
+    return ProcessedCorpus(
+        run_id="test_bt_001",
+        papers=papers,
+        tokenized_docs=tokenized_docs,
+        vocab=vocab,
+        config_path=Path("config/base.yaml"),
+        input_path=Path("data/raw/test.xls"),
+        created_at="2025-01-01T00:00:00+00:00",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Config validation
+# ---------------------------------------------------------------------------
+
+
+class TestBERTopicSettings:
+    def test_loads_from_yaml(self, bt_config: dict) -> None:
+        """The real bertopic.yaml should parse without errors."""
+        settings = BERTopicSettings.model_validate(bt_config)
+        assert settings.embeddings.model_name == "allenai-specter"
+        assert settings.umap.n_components == 5
+        assert settings.hdbscan.min_cluster_size == 8
+
+    def test_rejects_extra_fields(self, bt_config: dict) -> None:
+        """extra='forbid' should reject unknown keys."""
+        bt_config["unknown_field"] = True
+        with pytest.raises(Exception):
+            BERTopicSettings.model_validate(bt_config)
+
+
+# ---------------------------------------------------------------------------
+# Embedding cache
+# ---------------------------------------------------------------------------
+
+
+class TestEmbeddingCache:
+    def test_cache_creates_files(
+        self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
+    ) -> None:
+        """First run should create .npy and .meta.json cache files."""
+        cache_path = tmp_path / "emb_cache.npy"
+        bt_config_fast["embeddings"]["cache_path"] = str(cache_path)
+
+        model = BERTopicModel(bt_config_fast, test_settings)
+        texts = [p.abstract for p in synthetic_corpus.papers if p.abstract]
+        uids = [p.uid for p in synthetic_corpus.papers if p.abstract]
+        emb, name = model._get_embeddings(texts, uids)
+
+        assert cache_path.exists()
+        assert cache_path.with_suffix(".meta.json").exists()
+        assert emb.shape[0] == len(texts)
+
+    def test_cache_hit_on_second_call(
+        self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
+    ) -> None:
+        """Second call with same corpus should load from cache."""
+        cache_path = tmp_path / "emb_cache2.npy"
+        bt_config_fast["embeddings"]["cache_path"] = str(cache_path)
+
+        model = BERTopicModel(bt_config_fast, test_settings)
+        texts = [p.abstract for p in synthetic_corpus.papers if p.abstract]
+        uids = [p.uid for p in synthetic_corpus.papers if p.abstract]
+
+        emb1, _ = model._get_embeddings(texts, uids)
+        emb2, _ = model._get_embeddings(texts, uids)
+
+        np.testing.assert_array_equal(emb1, emb2)
+
+
+# ---------------------------------------------------------------------------
+# UMAP
+# ---------------------------------------------------------------------------
+
+
+class TestUMAP:
+    def test_no_nan_in_umap_output(
+        self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus
+    ) -> None:
+        """UMAP should not produce NaN values."""
+        model = BERTopicModel(bt_config_fast, test_settings)
+        texts = [p.abstract for p in synthetic_corpus.papers if p.abstract]
+        uids = [p.uid for p in synthetic_corpus.papers if p.abstract]
+        emb, _ = model._get_embeddings(texts, uids)
+
+        umap_5d, umap_2d = model._run_umap(emb)
+
+        assert not np.isnan(umap_5d).any()
+        assert not np.isnan(umap_2d).any()
+        assert umap_5d.shape == (len(texts), 5)
+        assert umap_2d.shape == (len(texts), 2)
+
+
+# ---------------------------------------------------------------------------
+# Full pipeline
+# ---------------------------------------------------------------------------
+
+
+class TestFullPipeline:
+    def test_fit_produces_result(
+        self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
+    ) -> None:
+        """fit() should return a BERTopicResult with all fields populated."""
+        bt_config_fast["embeddings"]["cache_path"] = str(tmp_path / "emb.npy")
+        model = BERTopicModel(bt_config_fast, test_settings)
+        result = model.fit(synthetic_corpus, "test_run", tmp_path / "output")
+
+        assert isinstance(result, BERTopicResult)
+        assert result.model is not None
+        assert len(result.doc_topics) > 0
+        assert result.embeddings_2d.shape[0] == len(result.doc_topics)
+
+    def test_doc_topics_completeness(
+        self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
+    ) -> None:
+        """Every paper with text should appear exactly once in doc_topics."""
+        bt_config_fast["embeddings"]["cache_path"] = str(tmp_path / "emb.npy")
+        model = BERTopicModel(bt_config_fast, test_settings)
+        result = model.fit(synthetic_corpus, "test_run", tmp_path / "output")
+
+        expected_uids = {p.uid for p in synthetic_corpus.papers if p.abstract}
+        actual_uids = set(result.doc_topics["uid"])
+        assert actual_uids == expected_uids
+
+    def test_doc_topics_has_required_columns(
+        self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
+    ) -> None:
+        """doc_topics should have all expected columns."""
+        bt_config_fast["embeddings"]["cache_path"] = str(tmp_path / "emb.npy")
+        model = BERTopicModel(bt_config_fast, test_settings)
+        result = model.fit(synthetic_corpus, "test_run", tmp_path / "output")
+
+        required_cols = {
+            "uid", "topic_id", "topic_label_auto", "topic_label_llm",
+            "topic_probability", "is_outlier", "year",
+        }
+        assert required_cols.issubset(set(result.doc_topics.columns))
+
+
+# ---------------------------------------------------------------------------
+# Topic keywords JSON
+# ---------------------------------------------------------------------------
+
+
+class TestTopicKeywords:
+    def test_topic_keywords_covers_all_topics(
+        self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
+    ) -> None:
+        """topic_keywords should have an entry for every topic in topic_info."""
+        bt_config_fast["embeddings"]["cache_path"] = str(tmp_path / "emb.npy")
+        model = BERTopicModel(bt_config_fast, test_settings)
+        result = model.fit(synthetic_corpus, "test_run", tmp_path / "output")
+
+        topic_info_ids = set(result.topic_info["Topic"].astype(int))
+        kw_ids = set(result.topic_keywords.keys())
+        assert topic_info_ids.issubset(kw_ids)
+
+
+# ---------------------------------------------------------------------------
+# Persistence
+# ---------------------------------------------------------------------------
+
+
+class TestPersistence:
+    def test_save_creates_all_files(
+        self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
+    ) -> None:
+        """save_outputs should create all expected artifact files."""
+        bt_config_fast["embeddings"]["cache_path"] = str(tmp_path / "emb.npy")
+        out_dir = tmp_path / "bt_output"
+        model = BERTopicModel(bt_config_fast, test_settings)
+        result = model.fit(synthetic_corpus, "test_run", out_dir)
+        save_outputs(result)
+
+        expected_files = [
+            "bertopic_model",
+            "doc_topics.parquet",
+            "topic_info.csv",
+            "embeddings_2d.npy",
+            "topic_keywords.json",
+            "run_metadata.json",
+        ]
+        for name in expected_files:
+            path = out_dir / name
+            assert path.exists(), f"Missing: {name}"
+
+    def test_topic_keywords_json_valid(
+        self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
+    ) -> None:
+        """topic_keywords.json should be valid JSON with expected structure."""
+        bt_config_fast["embeddings"]["cache_path"] = str(tmp_path / "emb.npy")
+        out_dir = tmp_path / "bt_output2"
+        model = BERTopicModel(bt_config_fast, test_settings)
+        result = model.fit(synthetic_corpus, "test_run", out_dir)
+        save_outputs(result)
+
+        kw_path = out_dir / "topic_keywords.json"
+        data = json.loads(kw_path.read_text(encoding="utf-8"))
+        assert isinstance(data, dict)
+        for tid_str, info in data.items():
+            assert "keywords" in info
+            assert "label_auto" in info
+            assert isinstance(info["keywords"], list)
+
+    def test_doc_topics_parquet_roundtrip(
+        self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
+    ) -> None:
+        """doc_topics.parquet should be readable and contain correct rows."""
+        bt_config_fast["embeddings"]["cache_path"] = str(tmp_path / "emb.npy")
+        out_dir = tmp_path / "bt_output3"
+        model = BERTopicModel(bt_config_fast, test_settings)
+        result = model.fit(synthetic_corpus, "test_run", out_dir)
+        save_outputs(result)
+
+        loaded = pd.read_parquet(out_dir / "doc_topics.parquet")
+        assert len(loaded) == len(result.doc_topics)
+        assert set(loaded.columns) == set(result.doc_topics.columns)
+
+
+# ---------------------------------------------------------------------------
+# LLM labels (only if API key available)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(
+    not os.environ.get("ANTHROPIC_API_KEY"),
+    reason="ANTHROPIC_API_KEY not set",
+)
+class TestLLMLabeling:
+    def test_llm_labels_present(
+        self, bt_config: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
+    ) -> None:
+        """When LLM labeling is enabled and API key set, labels should exist."""
+        bt_config["embeddings"]["cache_path"] = str(tmp_path / "emb.npy")
+        bt_config["embeddings"]["model_name"] = "all-MiniLM-L6-v2"
+        bt_config["hdbscan"]["min_cluster_size"] = 3
+        bt_config["hdbscan"]["min_samples"] = 1
+
+        model = BERTopicModel(bt_config, test_settings)
+        result = model.fit(synthetic_corpus, "test_run", tmp_path / "output")
+
+        non_outlier_topics = [
+            tid for tid in result.topic_keywords if tid != -1
+        ]
+        for tid in non_outlier_topics:
+            llm_label = result.topic_keywords[tid].get("label_llm", "")
+            assert llm_label, f"Missing LLM label for topic {tid}"

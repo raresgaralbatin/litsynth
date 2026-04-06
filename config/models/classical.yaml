@@ -1,0 +1,63 @@
+# Classical topic modeling configuration (Track C — LDA + NMF baseline).
+#
+# Methodology note: this track exists for three reasons:
+#   1. Academic credibility — LDA/NMF are the methods reviewers recognize.
+#   2. Quantitative comparison — coherence scores across LDA, NMF, BERTopic
+#      provide an empirical argument for why BERTopic is the better choice.
+#   3. Robustness check — themes appearing in all three models are robust findings.
+#
+# Vocabulary consistency: all models in this track use the same tokenized_docs
+# from ProcessedCorpus. Tokens are joined to space-separated strings and passed
+# to sklearn with a whitespace tokenizer — this is identical to using the token
+# lists directly, since tokens are already lowercase, lemmatized, and filtered.
+
+tfidf:
+  max_df: 0.95        # ignore terms in >95% of docs (only ultra-common function words)
+  min_df: 3           # ignore terms in <3 docs (too rare to be meaningful)
+  max_features: 3000  # vocabulary cap (ProcessedCorpus vocab is ~4966)
+  ngram_range: [1, 1] # unigrams only: phrase bigrams are already in the token stream
+                       # as underscore-joined tokens ("flow_experience", "intrinsic_motivation").
+                       # Using ngram_range=(1,2) would create spurious cross-token bigrams
+                       # like "flow_experience student" that have no linguistic meaning.
+  sublinear_tf: true  # log(1+tf) normalization — standard for short academic abstracts
+  # Tokenizer: str.split() — tokens already preprocessed; whitespace split is a passthrough
+
+lda:
+  n_topics_min: 5      # grid search lower bound (below 5 topics is too coarse)
+  n_topics_max: 20     # grid search upper bound (matches BERTopic max_topics for comparability)
+  n_topics_step: 1     # evaluate every integer in [min, max]
+  max_iter: 200        # increased: better convergence on this focused corpus
+  learning_method: "online"   # online VB: better for small corpora than full-batch EM
+  learning_offset: 50.0       # downweights early iterations (standard for online VB)
+  doc_topic_prior: 0.1        # explicit symmetric Dirichlet α=0.1 (sparse doc-topic mixing)
+                               # null = 1/n_topics which on a focused corpus encourages one
+                               # dominant topic per doc; 0.1 produces richer mixed memberships
+  topic_word_prior: 0.01      # sparse topic-word distribution — sharper, more distinct topics
+  # random_state: injected from global seed at runtime
+  n_jobs: -1                  # use all available CPUs for grid search
+
+nmf:
+  n_topics_min: 5
+  n_topics_max: 20
+  n_topics_step: 1
+  max_iter: 500        # NMF converges more slowly than LDA; 500 is conservative
+  init: "nndsvda"      # non-negative double SVD with zero fill: deterministic init,
+                       # avoids random seed dependency. Works correctly WITHOUT regularization.
+  solver: "mu"         # multiplicative update: more robust than cd (coordinate descent)
+                       # for NMF topic modeling; cd can get stuck with zero updates
+  l1_ratio: 0.0        # no L1 regularization
+  alpha_W: 0.0         # NO regularization: any alpha > 0 pushes W→0 on TF-IDF scale (~0.01–0.5)
+  alpha_H: 0.0         # NO regularization: NMF topic models use regularization-free objective
+                       # Standard topic modeling NMF minimizes ||X - WH||_F only
+  tol: 0.0001          # convergence tolerance
+  # random_state: injected from global seed at runtime
+
+coherence:
+  metric: "c_v"        # sliding-window + cosine similarity; best correlates with human judgment
+  topn: 10             # top N words per topic used in coherence calculation
+  processes: 1         # gensim multiprocessing: keep at 1 to avoid spawn issues on macOS
+
+comparison:
+  n_seeds: 3           # run each (n_topics, model) combination n_seeds times with
+                       # seeds [base_seed, base_seed+1, ..., base_seed+n_seeds-1]
+                       # report mean ± std coherence — quantifies model stability
