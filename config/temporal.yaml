@@ -1,0 +1,64 @@
+# Phase 6: Temporal Analysis Configuration
+# ============================================================================
+# Controls how the TemporalAnalyzer builds connectivity tables, how years are
+# filtered and flagged, and how visualizations are produced and exported.
+# All numeric thresholds are exposed here; no magic numbers live in the code.
+# ============================================================================
+
+temporal:
+  # Years with fewer than this many papers produce noisy percentages
+  # (1 paper = 0 % or 100 %). They appear in the table but are flagged
+  # as low-confidence (asterisk in Wilden table, italic in xlsx, gray band
+  # in trend plots).
+  min_papers_per_year: 3
+
+  # Window for optional rolling-average smoothing overlaid on trend lines.
+  rolling_window: 5
+
+  # Whether to overlay the rolling mean as a dashed line on topic trend charts.
+  show_rolling_average: true
+
+  # Derive year range dynamically from data (recommended). Set to false and
+  # provide year_start / year_end to hard-clip the range.
+  year_range_auto: true
+  year_start: 1975          # used only if year_range_auto: false
+  year_end: 2025            # used only if year_range_auto: false
+
+connectivity:
+  # Topics/communities with connectivity below this % in a year are rendered
+  # as "—" in the Wilden table (not "0") to match Wilden et al. presentation.
+  # They still appear in CSV/parquet as 0.0 so downstream aggregations are
+  # not affected.
+  min_connectivity_pct: 5.0
+
+  # Maximum themes to display before truncating (chooses by sort_by order).
+  top_n_themes_display: 10
+
+  # How to order theme columns in the Wilden table and heatmap:
+  #   peak_year          — theme that peaked most recently appears first
+  #   total_prevalence   — theme with highest mean connectivity across years
+  #   first_appearance   — theme that appeared earliest appears first
+  sort_by: "total_prevalence"
+
+wilden_replication:
+  # Wilden Appendix A5 shows integer percentages with no decimal places.
+  connectivity_decimal_places: 0
+
+  # If true: show rank of theme per year instead of raw percentage.
+  # Default false to match Wilden's raw connectivity format.
+  show_rank_not_pct: false
+
+export:
+  # Data formats to write for each connectivity table.
+  # xlsx is included for supervisor sharing; openpyxl provides formatting.
+  formats:
+    - "csv"
+    - "parquet"
+    - "xlsx"
+
+dynamic_bertopic:
+  # Number of time bins for BERTopic's topics_over_time().
+  # With a 50-year corpus, 10 bins ≈ 5 years each.
+  nr_bins: 10
+  global_tuning: true      # smooth topics globally across time
+  evolution_tuning: true   # allow topic representations to evolve
