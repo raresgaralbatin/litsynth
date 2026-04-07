@@ -142,12 +142,35 @@ class NMFSettings(BaseModel):
     tol: float = 0.0001
 
 
+class LSASettings(BaseModel):
+    """Latent Semantic Analysis (TruncatedSVD) grid-search hyperparameters.
+
+    LSA is the oldest matrix-factorization approach for text (Deerwester et al.,
+    1990). Unlike NMF it permits negative component weights (bipolar topics),
+    and unlike LDA it has no probabilistic generative story. Its presence in the
+    comparison completes the historical progression: LSA → LDA/NMF → BERTopic.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    n_topics_min: int = 5
+    n_topics_max: int = 20
+    n_topics_step: int = 1
+    # sklearn TruncatedSVD parameters
+    n_iter: int = 10          # power-iteration steps for randomized SVD
+    algorithm: str = "randomized"  # "randomized" (fast) or "arpack" (exact)
+
+
 class CoherenceSettings(BaseModel):
     """Gensim coherence scorer configuration."""
 
     model_config = ConfigDict(extra="forbid")
 
     metric: str = "c_v"
+    # Additional metrics computed in compare_all() for multi-dimensional comparison.
+    # c_umass: document co-occurrence log-likelihood (Mimno et al., 2011); negative, higher better.
+    # c_npmi:  pairwise normalised PMI (Aletras & Stevenson, 2013); in [-1,1], higher better.
+    extra_metrics: list[str] = ["c_umass", "c_npmi"]
     topn: int = 10
     processes: int = 1
 
@@ -158,6 +181,11 @@ class ComparisonSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     n_seeds: int = 3
+    # Jaccard threshold for "meaningful" cross-model topic agreement.
+    jaccard_threshold: float = 0.20
+    # IRBO rank-weight decay parameter (p in Webber et al., 2010).
+    # p=0.9 weights top-3 words ~50%, top-5 words ~70% of the total weight.
+    irbo_p: float = 0.9
 
 
 class ClassicalSettings(BaseModel):
@@ -166,6 +194,7 @@ class ClassicalSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     tfidf: TFIDFSettings = TFIDFSettings()
+    lsa: LSASettings = LSASettings()
     lda: LDASettings = LDASettings()
     nmf: NMFSettings = NMFSettings()
     coherence: CoherenceSettings = CoherenceSettings()
@@ -190,9 +219,9 @@ class TFIDFResult:
 
 @dataclass
 class ClassicalResult:
-    """Output of fit_lda() or fit_nmf()."""
+    """Output of fit_lsa(), fit_lda(), or fit_nmf()."""
 
-    method: str                          # "lda" or "nmf"
+    method: str                          # "lsa", "lda", or "nmf"
     model: Any                           # fitted sklearn model
     n_topics: int                        # optimal n_topics selected by grid search
     topic_word_matrix: np.ndarray        # shape (n_topics, n_features)
@@ -204,6 +233,13 @@ class ClassicalResult:
     # top_words[topic_id] = [word1, word2, ...]  (length = topn)
     top_words: dict[int, list[str]] = field(default_factory=dict)
     doc_topics_df: pd.DataFrame = field(default_factory=pd.DataFrame)
+    # Additional metrics populated by _enrich_result() in compare_all().
+    # extra_coherence: {metric_name: score} for c_umass, c_npmi, etc.
+    extra_coherence: dict[str, float] = field(default_factory=dict)
+    # Topic diversity = |unique top-N words| / (n_topics × topN) — Dieng et al. (2020).
+    diversity: float = 0.0
+    # Stability = 1 − (coherence_std / |coherence_mean| + ε). In [0, 1], higher = more stable.
+    stability: float = 0.0
 
 
 @dataclass
@@ -216,6 +252,12 @@ class ComparisonResult:
     overlap_matrix: pd.DataFrame
     # Programmatically generated plain-text summary
     agreement_summary: str
+    # Multi-dimensional comparison: method, n_topics, c_v, c_umass, c_npmi,
+    # diversity, stability. Populated only when compare_all() has LSA available.
+    multi_metric_table: pd.DataFrame = field(default_factory=pd.DataFrame)
+    # IRBO matrix (rank-sensitive): rows = NMF topics, columns = BERTopic topics.
+    # Supplements Jaccard in overlap_matrix (which uses LDA rows).
+    irbo_matrix: pd.DataFrame = field(default_factory=pd.DataFrame)
 
 
 # ---------------------------------------------------------------------------
@@ -295,6 +337,132 @@ class ClassicalTopicModel:
             feature_names=feature_names,
             uid_order=uid_order,
             vectorizer=vectorizer,
+        )
+
+    # ------------------------------------------------------------------
+    # LSA
+    # ------------------------------------------------------------------
+
+    def fit_lsa(
+        self, tfidf: TFIDFResult, corpus: "ProcessedCorpus"
+    ) -> ClassicalResult:
+        """Fit LSA (TruncatedSVD) with coherence-optimized n_topics via grid search.
+
+        LSA decomposes the TF-IDF matrix X ≈ U Σ Vᵀ. The rows of Vᵀ are the
+        topic-word vectors (can have negative weights, unlike NMF). Document-topic
+        weights are U × Σ, then row-normalised to [0,1] for comparability.
+
+        For coherence scoring, top words are selected by absolute component value:
+        large negative weights indicate words strongly anti-associated with the
+        topic direction and are equally informative as large positive weights in a
+        bipolar SVD component. Words are then filtered to their actual TF-IDF sign
+        so only positively associated words appear in the reported top-word lists.
+        This matches the convention in LSA literature.
+
+        No probabilistic equivalent of perplexity exists for LSA. The explained
+        variance ratio (sum of squared singular values / total) is logged instead.
+        """
+        from sklearn.decomposition import TruncatedSVD
+
+        cfg_lsa = self.config.lsa
+        cfg_coh = self.config.coherence
+        n_seeds = self.config.comparison.n_seeds
+
+        n_topics_range = range(
+            cfg_lsa.n_topics_min,
+            cfg_lsa.n_topics_max + 1,
+            cfg_lsa.n_topics_step,
+        )
+
+        tokenized_docs = list(corpus.tokenized_docs.values())
+        coherence_scores: dict[int, list[float]] = {}
+
+        logger.info(
+            "LSA grid search: n_topics=%d–%d, n_seeds=%d, metric=%s",
+            cfg_lsa.n_topics_min, cfg_lsa.n_topics_max, n_seeds, cfg_coh.metric,
+        )
+
+        for n_topics in n_topics_range:
+            scores: list[float] = []
+            for seed_offset in range(n_seeds):
+                seed = self.seed + seed_offset
+                model = TruncatedSVD(
+                    n_components=n_topics,
+                    algorithm=cfg_lsa.algorithm,
+                    n_iter=cfg_lsa.n_iter,
+                    random_state=seed,
+                )
+                model.fit(tfidf.matrix)
+                # Top words by absolute component value — consistent with LSA
+                # convention (bipolar components; sign indicates direction).
+                top_words = self._get_top_words_lsa(
+                    model.components_, tfidf.feature_names, cfg_coh.topn
+                )
+                score = self._compute_coherence(top_words, tokenized_docs)
+                scores.append(score)
+
+            coherence_scores[n_topics] = scores
+            mean_score = float(np.mean(scores))
+            std_score = float(np.std(scores))
+            logger.info(
+                "  n_topics=%2d: coherence=%.4f ± %.4f",
+                n_topics, mean_score, std_score,
+            )
+
+        # Select optimal n_topics = argmax(mean coherence)
+        means = {k: float(np.mean(v)) for k, v in coherence_scores.items()}
+        optimal_n = max(means, key=means.__getitem__)
+        optimal_mean = means[optimal_n]
+        optimal_std = float(np.std(coherence_scores[optimal_n]))
+
+        logger.info(
+            "LSA optimal: n_topics=%d, coherence=%.4f ± %.4f",
+            optimal_n, optimal_mean, optimal_std,
+        )
+
+        # Refit final model at optimal n_topics with base seed
+        final_model = TruncatedSVD(
+            n_components=optimal_n,
+            algorithm=cfg_lsa.algorithm,
+            n_iter=cfg_lsa.n_iter,
+            random_state=self.seed,
+        )
+        doc_lsa = final_model.fit_transform(tfidf.matrix)  # shape (n_docs, n_topics)
+
+        # Explained variance diagnostic (not a substitute for coherence, but standard)
+        explained_var = float(np.sum(final_model.explained_variance_ratio_))
+        logger.info(
+            "LSA final model: explained variance ratio sum = %.3f "
+            "(n_topics=%d of vocab=%d)",
+            explained_var, optimal_n, tfidf.matrix.shape[1],
+        )
+
+        top_words = self._get_top_words_lsa(
+            final_model.components_, tfidf.feature_names, cfg_coh.topn
+        )
+
+        # Normalise document-topic matrix to [0,1] per row for comparability.
+        # LSA weights can be negative; shift + normalise: shift each row so min=0,
+        # then divide by row max. This preserves relative magnitudes.
+        doc_shifted = doc_lsa - doc_lsa.min(axis=1, keepdims=True)
+        row_max = doc_shifted.max(axis=1, keepdims=True)
+        doc_norm = doc_shifted / (row_max + 1e-10)
+
+        doc_topics_df = self._build_doc_topics_df(
+            doc_norm, tfidf.uid_order, top_words, corpus
+        )
+
+        return ClassicalResult(
+            method="lsa",
+            model=final_model,
+            n_topics=optimal_n,
+            topic_word_matrix=final_model.components_,
+            doc_topic_matrix=doc_norm,
+            coherence_scores=coherence_scores,
+            optimal_coherence_mean=optimal_mean,
+            optimal_coherence_std=optimal_std,
+            top_words=top_words,
+            doc_topics_df=doc_topics_df,
         )
 
     # ------------------------------------------------------------------
@@ -533,18 +701,31 @@ class ClassicalTopicModel:
         nmf: ClassicalResult,
         bertopic_result: "BERTopicResult",
         corpus: "ProcessedCorpus",
+        lsa: ClassicalResult | None = None,
     ) -> ComparisonResult:
-        """Compare LDA, NMF, and BERTopic using the same coherence scorer.
+        """Compare LSA, LDA, NMF, and BERTopic using the same coherence scorer.
 
-        BERTopic coherence is computed here using the same gensim c_v scorer
-        and the same tokenized_docs reference — this is what makes the
-        comparison valid. BERTopic keywords are normalized from space-separated
-        to underscore-joined format (matching the tokenized_docs vocabulary)
-        before scoring.
+        All four models are scored against ProcessedCorpus.tokenized_docs as the
+        reference corpus — the same tokenized text, the same gensim Dictionary.
+        This is the critical condition for valid cross-model comparison.
+
+        Produces three outputs:
+        1. coherence_table: c_v scores (backward-compatible; used by existing viz).
+        2. multi_metric_table: c_v + c_umass + c_npmi + diversity + stability per model.
+        3. overlap_matrix: Jaccard similarity (LDA × BERTopic, unordered set metric).
+        4. irbo_matrix: IRBO similarity (NMF × BERTopic, rank-sensitive metric).
+        5. agreement_summary: plain-text narrative.
+
+        BERTopic keywords are normalized from space-separated to underscore-joined
+        format before scoring (matching the preprocessed vocabulary space).
         """
         tokenized_docs = list(corpus.tokenized_docs.values())
+        cfg_coh = self.config.coherence
+        cfg_cmp = self.config.comparison
 
+        # ------------------------------------------------------------------
         # BERTopic top words — normalize "social media" → "social_media"
+        # ------------------------------------------------------------------
         bt_top_words: dict[int, list[str]] = {}
         for tid, info in bertopic_result.topic_keywords.items():
             if tid == -1:
@@ -553,16 +734,57 @@ class ClassicalTopicModel:
             bt_top_words[tid] = words
 
         bt_topics_list = [bt_top_words[tid] for tid in sorted(bt_top_words)]
+        bt_topic_ids = sorted(bt_top_words)
 
-        # Compute BERTopic coherence with same scorer
-        bt_coherence = self._compute_coherence(bt_topics_list, tokenized_docs)
-        logger.info(
-            "BERTopic coherence (c_v, %d topics): %.4f",
-            len(bt_topics_list), bt_coherence,
+        # ------------------------------------------------------------------
+        # Enrich each classical result with extra_coherence, diversity, stability
+        # ------------------------------------------------------------------
+        classical_results = []
+        if lsa is not None:
+            classical_results.append(lsa)
+        classical_results.extend([lda, nmf])
+
+        for result in classical_results:
+            topics_list = [result.top_words[k] for k in sorted(result.top_words)]
+            result.extra_coherence = self._compute_all_coherence_metrics(
+                topics_list, tokenized_docs
+            )
+            result.diversity = self._compute_topic_diversity(
+                result.top_words, cfg_coh.topn
+            )
+            denom = abs(result.optimal_coherence_mean) + 1e-10
+            result.stability = float(
+                max(0.0, min(1.0, 1.0 - result.optimal_coherence_std / denom))
+            )
+            logger.info(
+                "%s: c_v=%.4f, c_umass=%.4f, c_npmi=%.4f, diversity=%.3f, stability=%.3f",
+                result.method.upper(),
+                result.extra_coherence.get("c_v", result.optimal_coherence_mean),
+                result.extra_coherence.get("c_umass", float("nan")),
+                result.extra_coherence.get("c_npmi", float("nan")),
+                result.diversity,
+                result.stability,
+            )
+
+        # BERTopic extra metrics and diversity (no stability — single run)
+        bt_extra = self._compute_all_coherence_metrics(bt_topics_list, tokenized_docs)
+        bt_diversity = self._compute_topic_diversity(
+            {i: w for i, w in enumerate(bt_topics_list)}, cfg_coh.topn
         )
 
-        # Coherence table
-        coherence_rows = [
+        # ------------------------------------------------------------------
+        # Backward-compatible c_v coherence table
+        # ------------------------------------------------------------------
+        coherence_rows = []
+        if lsa is not None:
+            coherence_rows.append({
+                "method": "lsa",
+                "n_topics": lsa.n_topics,
+                "coherence_mean": round(lsa.optimal_coherence_mean, 4),
+                "coherence_std": round(lsa.optimal_coherence_std, 4),
+                "notes": f"Optimal from grid search [{self.config.lsa.n_topics_min}–{self.config.lsa.n_topics_max}]",
+            })
+        coherence_rows.extend([
             {
                 "method": "lda",
                 "n_topics": lda.n_topics,
@@ -580,20 +802,48 @@ class ClassicalTopicModel:
             {
                 "method": "bertopic",
                 "n_topics": len(bt_topics_list),
-                "coherence_mean": round(bt_coherence, 4),
+                "coherence_mean": round(bt_extra.get("c_v", 0.0), 4),
                 "coherence_std": 0.0,
                 "notes": "Single run; no grid search (HDBSCAN determines n_topics)",
             },
-        ]
+        ])
         coherence_table = pd.DataFrame(coherence_rows)
 
-        # Jaccard overlap matrix: LDA topics × BERTopic topics
-        # Both vocabularies normalized to underscore-joined tokens
+        # ------------------------------------------------------------------
+        # Multi-metric comparison table
+        # ------------------------------------------------------------------
+        multi_rows = []
+        for result in classical_results:
+            ec = result.extra_coherence
+            multi_rows.append({
+                "method": result.method,
+                "n_topics": result.n_topics,
+                "c_v": round(ec.get("c_v", result.optimal_coherence_mean), 4),
+                "c_umass": round(ec.get("c_umass", float("nan")), 4),
+                "c_npmi": round(ec.get("c_npmi", float("nan")), 4),
+                "diversity": round(result.diversity, 4),
+                "stability": round(result.stability, 4),
+                "notes": f"Grid search [{getattr(self.config, result.method).n_topics_min}–{getattr(self.config, result.method).n_topics_max}]",
+            })
+        multi_rows.append({
+            "method": "bertopic",
+            "n_topics": len(bt_topics_list),
+            "c_v": round(bt_extra.get("c_v", 0.0), 4),
+            "c_umass": round(bt_extra.get("c_umass", float("nan")), 4),
+            "c_npmi": round(bt_extra.get("c_npmi", float("nan")), 4),
+            "diversity": round(bt_diversity, 4),
+            "stability": float("nan"),  # single run; stability undefined
+            "notes": "HDBSCAN topology; no grid search",
+        })
+        multi_metric_table = pd.DataFrame(multi_rows)
+
+        # ------------------------------------------------------------------
+        # Jaccard overlap matrix: LDA topics × BERTopic topics (unordered)
+        # ------------------------------------------------------------------
         lda_top_words_norm = {
             i: [w.replace(" ", "_") for w in words]
             for i, words in lda.top_words.items()
         }
-        bt_topic_ids = sorted(bt_top_words)
         n_lda = lda.n_topics
         n_bt = len(bt_topic_ids)
 
@@ -606,30 +856,48 @@ class ClassicalTopicModel:
                 union = len(lda_set | bt_set)
                 jaccard_values[i, j] = inter / union if union > 0 else 0.0
 
-        # Row labels: LDA top-3 words
-        row_labels = [
-            " / ".join(lda.top_words[i][:3]) for i in range(n_lda)
-        ]
-        # Column labels: BERTopic top-3 keywords (or LLM label if available)
-        col_labels = []
+        row_labels_lda = [" / ".join(lda.top_words[i][:3]) for i in range(n_lda)]
+        col_labels_bt = []
         for bt_id in bt_topic_ids:
             info = bertopic_result.topic_keywords.get(bt_id, {})
             llm_label = info.get("label_llm", "")
-            if llm_label:
-                col_labels.append(llm_label)
-            else:
-                col_labels.append(" / ".join(info.get("keywords", [])[:3]))
+            col_labels_bt.append(llm_label if llm_label else " / ".join(info.get("keywords", [])[:3]))
 
         overlap_matrix = pd.DataFrame(
-            jaccard_values,
-            index=row_labels,
-            columns=col_labels,
+            jaccard_values, index=row_labels_lda, columns=col_labels_bt
         )
 
+        # ------------------------------------------------------------------
+        # IRBO matrix: NMF topics × BERTopic topics (rank-sensitive)
+        # Supplements Jaccard: accounts for word ordering within topic word lists.
+        # Using NMF (best c_v model) × BERTopic as the primary rank-aware comparison.
+        # ------------------------------------------------------------------
+        nmf_top_words_norm = {
+            i: [w.replace(" ", "_") for w in words]
+            for i, words in nmf.top_words.items()
+        }
+        n_nmf = nmf.n_topics
+        irbo_values = np.zeros((n_nmf, n_bt))
+        for i in range(n_nmf):
+            for j, bt_id in enumerate(bt_topic_ids):
+                irbo_values[i, j] = self._irbo(
+                    nmf_top_words_norm[i],
+                    bt_top_words[bt_id],
+                    topn=cfg_coh.topn,
+                    p=cfg_cmp.irbo_p,
+                )
+
+        row_labels_nmf = [" / ".join(nmf.top_words[i][:3]) for i in range(n_nmf)]
+        irbo_matrix = pd.DataFrame(
+            irbo_values, index=row_labels_nmf, columns=col_labels_bt
+        )
+
+        # ------------------------------------------------------------------
         # Agreement summary
+        # ------------------------------------------------------------------
         agreement_summary = self._build_agreement_summary(
             lda, nmf, bt_top_words, bt_topic_ids, jaccard_values,
-            coherence_table,
+            coherence_table, lsa=lsa,
         )
         logger.info("Agreement summary: %s", agreement_summary)
 
@@ -637,6 +905,8 @@ class ClassicalTopicModel:
             coherence_table=coherence_table,
             overlap_matrix=overlap_matrix,
             agreement_summary=agreement_summary,
+            multi_metric_table=multi_metric_table,
+            irbo_matrix=irbo_matrix,
         )
 
     # ------------------------------------------------------------------
@@ -655,6 +925,117 @@ class ClassicalTopicModel:
             top_indices = np.argsort(component_matrix[topic_idx])[::-1][:topn]
             top_words[topic_idx] = [feature_names[i] for i in top_indices]
         return top_words
+
+    def _get_top_words_lsa(
+        self,
+        component_matrix: np.ndarray,
+        feature_names: list[str],
+        topn: int,
+    ) -> dict[int, list[str]]:
+        """Extract top-N words per LSA topic by absolute component value.
+
+        LSA components are bipolar (negative weights are valid and informative).
+        Words are ranked by |weight|. Only positive-weight words appear in the
+        reported list — negative-weight words represent the opposing pole of the
+        semantic dimension and are not semantically grouped with the topic label.
+        """
+        top_words: dict[int, list[str]] = {}
+        for topic_idx in range(component_matrix.shape[0]):
+            row = component_matrix[topic_idx]
+            # Rank by absolute value, then keep only those with positive weight
+            abs_sorted_idx = np.argsort(np.abs(row))[::-1]
+            positive_idx = [i for i in abs_sorted_idx if row[i] > 0][:topn]
+            # Fallback: if all weights are negative (rare), use absolute value ranking
+            if not positive_idx:
+                positive_idx = abs_sorted_idx[:topn].tolist()
+            top_words[topic_idx] = [feature_names[i] for i in positive_idx]
+        return top_words
+
+    def _compute_all_coherence_metrics(
+        self,
+        topics_list: list[list[str]],
+        tokenized_docs: list[list[str]],
+    ) -> dict[str, float]:
+        """Compute c_v and all extra_metrics coherence scores for a topic set.
+
+        Returns a dict keyed by metric name. c_v is always included.
+        Failed metrics are stored as float('nan') rather than raising.
+        """
+        from gensim.corpora import Dictionary
+        from gensim.models.coherencemodel import CoherenceModel
+
+        cfg = self.config.coherence
+
+        if self._gensim_dictionary is None:
+            self._gensim_dictionary = Dictionary(tokenized_docs)
+
+        topics_trimmed = [words[: cfg.topn] for words in topics_list]
+        if not topics_trimmed:
+            all_metrics = [cfg.metric] + list(cfg.extra_metrics)
+            return {m: float("nan") for m in all_metrics}
+
+        results: dict[str, float] = {}
+        for metric in [cfg.metric] + list(cfg.extra_metrics):
+            try:
+                cm = CoherenceModel(
+                    topics=topics_trimmed,
+                    texts=tokenized_docs,
+                    dictionary=self._gensim_dictionary,
+                    coherence=metric,
+                    topn=cfg.topn,
+                    processes=cfg.processes,
+                )
+                results[metric] = float(cm.get_coherence())
+            except Exception as exc:
+                logger.warning("Coherence metric %s failed: %s", metric, exc)
+                results[metric] = float("nan")
+        return results
+
+    @staticmethod
+    def _compute_topic_diversity(
+        top_words: dict[int, list[str]], topn: int
+    ) -> float:
+        """Topic diversity = unique words / (n_topics × topN) — Dieng et al. (2020).
+
+        In [0, 1]. High diversity means topics use distinct vocabularies.
+        Low diversity indicates redundant or overlapping topics.
+        """
+        all_words = [w for words in top_words.values() for w in words[:topn]]
+        total = len(top_words) * topn
+        return len(set(all_words)) / total if total > 0 else 0.0
+
+    @staticmethod
+    def _irbo(
+        words_a: list[str],
+        words_b: list[str],
+        topn: int = 10,
+        p: float = 0.9,
+    ) -> float:
+        """Rank-Biased Overlap (RBO) between two ordered topic word lists.
+
+        Adapted from Webber et al. (2010), "A similarity measure for indefinite
+        rankings." Measures agreement at successive top-k depths, weighting
+        shallow depths more heavily (geometric series with base p).
+
+        p=0.9 gives ~86% weight to top-10 words, ~50% to top-3.
+        Returns a value in [0, 1]; higher = more similar topic word rankings.
+        """
+        set_a: set[str] = set()
+        set_b: set[str] = set()
+        depth = min(topn, len(words_a), len(words_b))
+        if depth == 0:
+            return 0.0
+        rbo_sum = 0.0
+        weight_sum = 0.0
+        for k in range(1, depth + 1):
+            set_a.add(words_a[k - 1])
+            set_b.add(words_b[k - 1])
+            overlap_at_k = len(set_a & set_b) / k
+            weight = (1 - p) * (p ** (k - 1))
+            rbo_sum += weight * overlap_at_k
+            weight_sum += weight
+        # Normalise by weight_sum so result is in [0,1] regardless of depth
+        return rbo_sum / weight_sum if weight_sum > 0 else 0.0
 
     def _compute_coherence(
         self,
@@ -742,6 +1123,7 @@ class ClassicalTopicModel:
         bt_topic_ids: list[int],
         jaccard_values: np.ndarray,
         coherence_table: pd.DataFrame,
+        lsa: ClassicalResult | None = None,
     ) -> str:
         """Generate a plain-text agreement summary from the comparison data.
 
@@ -789,6 +1171,15 @@ class ClassicalTopicModel:
         # Topics in LDA that have NO BERTopic match (potential LDA artifacts)
         lda_unmatched = int(np.sum(jaccard_values.max(axis=1) <= 0.10))
 
+        # LSA note (if available)
+        lsa_note = ""
+        if lsa is not None:
+            lsa_note = (
+                f"LSA produces {lsa.n_topics} topics "
+                f"(c_v={lsa.optimal_coherence_mean:.3f}, "
+                f"diversity={lsa.diversity:.3f}). "
+            )
+
         summary = (
             f"LDA and BERTopic agree on {lda_matched} of {n_lda} themes "
             f"(Jaccard > {threshold}). "
@@ -799,6 +1190,7 @@ class ClassicalTopicModel:
             f"{lda_unmatched} LDA topic(s) have no clear BERTopic counterpart "
             f"(Jaccard ≤ 0.10) — these may reflect LDA's tendency to create "
             f"catch-all topics driven by document-length normalization. "
+            f"{lsa_note}"
             f"Overall coherence ranking: {ranking}."
         )
         return summary
@@ -815,36 +1207,48 @@ def save_classical_outputs(
     tfidf: TFIDFResult,
     comparison: ComparisonResult,
     output_dir: Path,
+    lsa: ClassicalResult | None = None,
 ) -> None:
     """Write all Track C artifacts to output_dir.
 
     Files written:
+      lsa_doc_topics.parquet          — uid, topic_id, topic_prob, topic_label, year (if lsa provided)
       lda_doc_topics.parquet          — uid, topic_id, topic_prob, topic_label, year
       nmf_doc_topics.parquet          — same structure
+      lsa_topic_words.json            — {topic_id: {label, top_words}} (if lsa provided)
       lda_topic_words.json            — {topic_id: {label, top_words}}
       nmf_topic_words.json            — same
       tfidf_matrix.npz                — scipy sparse matrix
       tfidf_feature_names.json        — vocabulary list
+      coherence_grid_lsa.csv          — full grid search (if lsa provided)
       coherence_grid_lda.csv          — full grid search (n_topics × mean coherence)
       coherence_grid_nmf.csv          — same
       comparison_report.json          — ComparisonResult serialized
-      comparison_table.csv            — coherence table as CSV
+      comparison_table.csv            — c_v coherence table as CSV
+      multi_metric_table.csv          — c_v + c_umass + c_npmi + diversity + stability
+      irbo_matrix.csv                 — rank-sensitive NMF × BERTopic overlap
     """
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Doc-topic parquets
-    lda.doc_topics_df.to_parquet(output_dir / "lda_doc_topics.parquet", index=False)
-    logger.info("Saved lda_doc_topics.parquet")
+    # Doc-topic parquets and topic-word JSONs for all classical models
+    results_to_save = []
+    if lsa is not None:
+        results_to_save.append(lsa)
+    results_to_save.extend([lda, nmf])
 
-    nmf.doc_topics_df.to_parquet(output_dir / "nmf_doc_topics.parquet", index=False)
-    logger.info("Saved nmf_doc_topics.parquet")
+    for result in results_to_save:
+        result.doc_topics_df.to_parquet(
+            output_dir / f"{result.method}_doc_topics.parquet", index=False
+        )
+        logger.info("Saved %s_doc_topics.parquet", result.method)
 
-    # Topic-word JSON files
-    for result in (lda, nmf):
         topic_words_data = {
             str(tid): {
                 "label": " / ".join(words[:3]),
                 "top_words": words,
+                "extra_coherence": result.extra_coherence,
+                "diversity": result.diversity,
+                "stability": result.stability,
             }
             for tid, words in result.top_words.items()
         }
@@ -861,8 +1265,8 @@ def save_classical_outputs(
     )
     logger.info("Saved tfidf_feature_names.json")
 
-    # Coherence grid CSVs
-    for result in (lda, nmf):
+    # Coherence grid CSVs for all classical models
+    for result in results_to_save:
         rows = []
         for n_topics, scores in sorted(result.coherence_scores.items()):
             for seed_idx, score in enumerate(scores):
@@ -872,7 +1276,14 @@ def save_classical_outputs(
         )
         logger.info("Saved coherence_grid_%s.csv", result.method)
 
-    # Comparison report JSON
+    # Comparison report JSON (backward-compatible + extended)
+    irbo_dict: dict[str, object] = {}
+    if not comparison.irbo_matrix.empty:
+        irbo_dict = {
+            "index": list(comparison.irbo_matrix.index),
+            "columns": list(comparison.irbo_matrix.columns),
+            "values": comparison.irbo_matrix.values.tolist(),
+        }
     report = {
         "coherence_table": comparison.coherence_table.to_dict(orient="records"),
         "agreement_summary": comparison.agreement_summary,
@@ -881,12 +1292,28 @@ def save_classical_outputs(
             "columns": list(comparison.overlap_matrix.columns),
             "values": comparison.overlap_matrix.values.tolist(),
         },
+        "irbo_matrix": irbo_dict,
+        "multi_metric_table": (
+            comparison.multi_metric_table.to_dict(orient="records")
+            if not comparison.multi_metric_table.empty
+            else []
+        ),
     }
     (output_dir / "comparison_report.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False)
     )
     logger.info("Saved comparison_report.json")
 
-    # Comparison table CSV
+    # Tabular outputs
     comparison.coherence_table.to_csv(output_dir / "comparison_table.csv", index=False)
     logger.info("Saved comparison_table.csv")
+
+    if not comparison.multi_metric_table.empty:
+        comparison.multi_metric_table.to_csv(
+            output_dir / "multi_metric_table.csv", index=False
+        )
+        logger.info("Saved multi_metric_table.csv")
+
+    if not comparison.irbo_matrix.empty:
+        comparison.irbo_matrix.to_csv(output_dir / "irbo_matrix.csv")
+        logger.info("Saved irbo_matrix.csv")

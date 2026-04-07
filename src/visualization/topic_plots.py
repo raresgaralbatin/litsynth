@@ -1,4 +1,4 @@
-"""Visualization functions for BERTopic (Track B) and classical LDA/NMF (Track C).
+"""Visualization functions for BERTopic (Track B) and classical LSA/LDA/NMF (Track C).
 
 All functions return Plotly figures or matplotlib figures. None of them modify
 their input result objects — they only read from them. Interactive figures are
@@ -10,9 +10,10 @@ Track B functions (BERTopic):
   plot_topic_scatter, plot_topic_barchart, plot_topic_heatmap,
   plot_topic_wordcloud_grid, plot_intertopic_distance, save_topic_plots
 
-Track C functions (LDA + NMF):
-  plot_coherence_grid, plot_comparison_table, plot_jaccard_heatmap,
-  plot_classical_wordcloud_grid, save_classical_plots
+Track C functions (LSA + LDA + NMF):
+  plot_coherence_grid, plot_comparison_table, plot_multi_metric_radar,
+  plot_jaccard_heatmap, plot_irbo_heatmap, plot_classical_wordcloud_grid,
+  save_classical_plots
 """
 
 from __future__ import annotations
@@ -503,10 +504,17 @@ def plot_coherence_grid(
 
 
 def plot_comparison_table(comparison: "ComparisonResult") -> go.Figure:
-    """Styled Plotly table comparing LDA, NMF, and BERTopic coherence.
+    """Styled Plotly table comparing LSA, LDA, NMF, and BERTopic coherence.
 
-    Color-codes the coherence column: best = green tint, worst = red tint.
+    Uses multi_metric_table when available (c_v, c_umass, c_npmi, diversity,
+    stability). Falls back to the basic coherence_table (c_v only).
+    Color-codes each metric column: green = best, red = worst within column.
     """
+    # Prefer the richer multi_metric_table if populated
+    if not comparison.multi_metric_table.empty:
+        return _plot_multi_metric_table(comparison)
+
+    # Fallback: simple c_v-only table (backward-compatible)
     df = comparison.coherence_table.copy()
     df = df.sort_values("coherence_mean", ascending=False).reset_index(drop=True)
     df["rank"] = range(1, len(df) + 1)
@@ -514,53 +522,136 @@ def plot_comparison_table(comparison: "ComparisonResult") -> go.Figure:
         lambda r: f"{r['coherence_mean']:.4f} ± {r['coherence_std']:.4f}", axis=1
     )
 
-    # Color gradient for coherence column (green best, red worst)
     n = len(df)
-    cell_colors_coherence = []
-    palette = ["#d4edda", "#fff3cd", "#f8d7da"]  # green, yellow, red
-    for rank in range(n):
-        cell_colors_coherence.append(palette[min(rank, len(palette) - 1)])
+    palette = ["#d4edda", "#fff3cd", "#f8d7da"]
+    cell_colors_coherence = [palette[min(i, len(palette) - 1)] for i in range(n)]
 
-    # Build column-oriented color matrix
     col_colors = [
-        ["#f2f2f2"] * n,          # method
-        ["#f2f2f2"] * n,          # n_topics
-        cell_colors_coherence,     # coherence (ranked)
-        ["#f2f2f2"] * n,          # rank
-        ["#f2f2f2"] * n,          # notes
+        ["#f2f2f2"] * n,
+        ["#f2f2f2"] * n,
+        cell_colors_coherence,
+        ["#f2f2f2"] * n,
+        ["#f2f2f2"] * n,
+    ]
+    fig = go.Figure(
+        data=[go.Table(
+            header=dict(
+                values=["<b>Method</b>", "<b>N topics</b>",
+                        "<b>c_v coherence (mean ± std)</b>",
+                        "<b>Rank</b>", "<b>Notes</b>"],
+                fill_color="#4472c4",
+                font=dict(color="white", size=12),
+                align="left",
+            ),
+            cells=dict(
+                values=[
+                    df["method"].str.upper(),
+                    df["n_topics"],
+                    df["coherence_display"],
+                    df["rank"].astype(str) + " / " + str(n),
+                    df["notes"],
+                ],
+                fill_color=col_colors,
+                align="left",
+                font=dict(size=11),
+                height=30,
+            ),
+        )]
+    )
+    fig.update_layout(title="Topic model comparison — c_v coherence", width=950, height=200 + 40 * n)
+    return fig
+
+
+def _plot_multi_metric_table(comparison: "ComparisonResult") -> go.Figure:
+    """Internal: render the multi_metric_table as a ranked Plotly table.
+
+    Columns: method, n_topics, c_v, c_umass, c_npmi, diversity, stability.
+    Each numeric column is independently color-coded (green = best in column).
+    NaN cells (e.g., stability for BERTopic) are rendered as "–".
+    """
+    import math
+
+    df = comparison.multi_metric_table.copy()
+
+    def _col_colors(series: pd.Series, higher_better: bool = True) -> list[str]:
+        """Return per-row hex color from green (best) to red (worst)."""
+        palette = ["#d4edda", "#e8f4f8", "#fff3cd", "#fde8d8", "#f8d7da"]
+        vals = pd.to_numeric(series, errors="coerce")
+        finite = vals.dropna()
+        if finite.empty:
+            return ["#f2f2f2"] * len(series)
+        rank = finite.rank(ascending=not higher_better, method="min")
+        n_finite = len(finite)
+        colors = []
+        for v in vals:
+            if pd.isna(v):
+                colors.append("#f2f2f2")
+            else:
+                r = int(rank[vals == v].iloc[0]) - 1  # 0-based
+                idx = round(r / max(n_finite - 1, 1) * (len(palette) - 1))
+                colors.append(palette[idx])
+        return colors
+
+    def _fmt(val: object, fmt: str = ".4f") -> str:
+        if val is None:
+            return "–"
+        try:
+            f = float(val)  # type: ignore[arg-type]
+            if math.isnan(f):
+                return "–"
+            return format(f, fmt)
+        except (TypeError, ValueError):
+            return str(val)
+
+    n = len(df)
+    col_colors_matrix = [
+        ["#f2f2f2"] * n,                              # method
+        ["#f2f2f2"] * n,                              # n_topics
+        _col_colors(df["c_v"], higher_better=True),   # c_v: higher better
+        _col_colors(df["c_umass"], higher_better=True),  # c_umass: higher (less negative) better
+        _col_colors(df["c_npmi"], higher_better=True),   # c_npmi: higher better
+        _col_colors(df["diversity"], higher_better=True), # diversity: higher better
+        _col_colors(df["stability"], higher_better=True), # stability: higher better
     ]
 
     fig = go.Figure(
-        data=[
-            go.Table(
-                header=dict(
-                    values=["<b>Method</b>", "<b>N topics</b>",
-                            "<b>Coherence (mean ± std)</b>",
-                            "<b>Rank</b>", "<b>Notes</b>"],
-                    fill_color="#4472c4",
-                    font=dict(color="white", size=12),
-                    align="left",
-                ),
-                cells=dict(
-                    values=[
-                        df["method"].str.upper(),
-                        df["n_topics"],
-                        df["coherence_display"],
-                        df["rank"].astype(str) + " / " + str(n),
-                        df["notes"],
-                    ],
-                    fill_color=col_colors,
-                    align="left",
-                    font=dict(size=11),
-                    height=30,
-                ),
-            )
-        ]
+        data=[go.Table(
+            header=dict(
+                values=[
+                    "<b>Method</b>", "<b>N topics</b>",
+                    "<b>c_v ↑</b>", "<b>c_umass ↑</b>", "<b>c_npmi ↑</b>",
+                    "<b>Diversity ↑</b>", "<b>Stability ↑</b>",
+                ],
+                fill_color="#4472c4",
+                font=dict(color="white", size=11),
+                align="center",
+            ),
+            cells=dict(
+                values=[
+                    df["method"].str.upper(),
+                    df["n_topics"],
+                    [_fmt(v) for v in df["c_v"]],
+                    [_fmt(v) for v in df["c_umass"]],
+                    [_fmt(v) for v in df["c_npmi"]],
+                    [_fmt(v) for v in df["diversity"]],
+                    [_fmt(v) for v in df["stability"]],
+                ],
+                fill_color=col_colors_matrix,
+                align="center",
+                font=dict(size=11),
+                height=32,
+            ),
+        )]
     )
     fig.update_layout(
-        title="Topic model comparison — c_v coherence",
-        width=950,
-        height=200 + 40 * n,
+        title=(
+            "Topic model comparison — multi-metric evaluation<br>"
+            "<sub>↑ = higher is better for all metrics. "
+            "c_umass values are negative (closer to 0 = better). "
+            "Stability = N/A for BERTopic (single run).</sub>"
+        ),
+        width=1050,
+        height=220 + 42 * n,
     )
     return fig
 
@@ -685,11 +776,133 @@ def plot_classical_wordcloud_grid(
     return fig
 
 
+def plot_multi_metric_radar(comparison: "ComparisonResult") -> go.Figure:
+    """Radar (spider) chart comparing topic models across all metrics.
+
+    Each spoke = one evaluation dimension:
+      c_v, c_npmi (both normalized to [0,1] within the comparison set),
+      diversity, stability.
+    c_umass is excluded from the radar because its negative scale makes
+    normalization misleading — it is shown in the table instead.
+    Each model = one colored polygon. A model dominating all spokes is the
+    empirically strongest choice.
+    """
+    if comparison.multi_metric_table.empty:
+        # Return an empty placeholder if metrics not yet computed
+        fig = go.Figure()
+        fig.update_layout(title="Multi-metric radar (no data — run compare_all first)")
+        return fig
+
+    df = comparison.multi_metric_table.copy()
+
+    # Dimensions for radar (all "higher is better" after normalisation)
+    dimensions = ["c_v", "c_npmi", "diversity", "stability"]
+    labels = ["c_v coherence", "c_npmi coherence", "Topic diversity", "Topic stability"]
+
+    # Min-max normalise each dimension across models (NaN → 0 for radar)
+    df_norm = df.copy()
+    for dim in dimensions:
+        col = pd.to_numeric(df_norm[dim], errors="coerce")
+        col_min, col_max = col.min(), col.max()
+        span = col_max - col_min if col_max != col_min else 1.0
+        df_norm[dim] = ((col - col_min) / span).fillna(0.0)
+
+    colors = ["#1f78b4", "#33a02c", "#ff7f00", "#e31a1c", "#6a3d9a"]
+    fig = go.Figure()
+
+    for idx, row in df_norm.iterrows():
+        method = df.loc[idx, "method"].upper()  # type: ignore[index]
+        values = [float(row[d]) for d in dimensions]
+        values_closed = values + [values[0]]  # close the polygon
+        labels_closed = labels + [labels[0]]
+
+        fig.add_trace(go.Scatterpolar(
+            r=values_closed,
+            theta=labels_closed,
+            fill="toself",
+            opacity=0.25,
+            name=method,
+            line=dict(color=colors[int(idx) % len(colors)], width=2),  # type: ignore[arg-type]
+        ))
+
+    fig.update_layout(
+        polar=dict(
+            radialaxis=dict(
+                visible=True,
+                range=[0, 1],
+                tickvals=[0.25, 0.5, 0.75, 1.0],
+                tickfont=dict(size=9),
+            )
+        ),
+        title=(
+            "Multi-metric topic model comparison (normalised per dimension)<br>"
+            "<sub>Each axis normalised to [0,1] within comparison set. "
+            "c_umass excluded (negative scale). Larger area = better overall.</sub>"
+        ),
+        showlegend=True,
+        legend=dict(x=1.1, y=1.0),
+        width=700,
+        height=600,
+        template="plotly_white",
+    )
+    return fig
+
+
+def plot_irbo_heatmap(comparison: "ComparisonResult") -> go.Figure:
+    """Heatmap of IRBO (rank-sensitive) similarity: NMF topics × BERTopic topics.
+
+    Complements the Jaccard heatmap by accounting for word ordering within
+    topic word lists — high IRBO means not only the same words appear, but
+    they appear at the same rank positions. Annotates cells with IRBO > 0.25.
+    """
+    if comparison.irbo_matrix.empty:
+        fig = go.Figure()
+        fig.update_layout(title="IRBO heatmap (no data — run compare_all with LSA/NMF first)")
+        return fig
+
+    matrix = comparison.irbo_matrix
+    z = matrix.values
+    row_labels = list(matrix.index)
+    col_labels = list(matrix.columns)
+
+    annotations = [
+        [f"{z[i, j]:.2f}" if z[i, j] > 0.25 else "" for j in range(z.shape[1])]
+        for i in range(z.shape[0])
+    ]
+
+    fig = go.Figure(data=go.Heatmap(
+        z=z,
+        x=col_labels,
+        y=row_labels,
+        colorscale="Greens",
+        zmin=0,
+        zmax=1,
+        text=annotations,
+        texttemplate="%{text}",
+        textfont=dict(size=9),
+        colorbar=dict(title="IRBO"),
+    ))
+    fig.update_layout(
+        title=(
+            "Topic overlap — NMF vs BERTopic (IRBO, rank-sensitive)<br>"
+            "<sub>IRBO weights agreement at shallower ranks more heavily (p=0.9). "
+            "Cells > 0.25 annotated. Compare with Jaccard heatmap for unordered overlap.</sub>"
+        ),
+        xaxis=dict(title="BERTopic topics", tickfont=dict(size=9), tickangle=-35),
+        yaxis=dict(title="NMF topics", tickfont=dict(size=9)),
+        template="plotly_white",
+        width=1100,
+        height=max(400, 35 * len(row_labels) + 150),
+    )
+    return fig
+
+
 def save_classical_plots(
     lda: "ClassicalResult",
     nmf: "ClassicalResult",
     comparison: "ComparisonResult",
     output_dir: Path,
+    lsa: "ClassicalResult | None" = None,
 ) -> None:
     """Save all Track C visualization outputs to output_dir."""
     import matplotlib
@@ -698,7 +911,7 @@ def save_classical_plots(
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Coherence grid: LDA and NMF on one chart
+    # Coherence grid: LDA and NMF on one chart (LSA excluded — different scale/units)
     lda_opt = lda.n_topics
     nmf_opt = nmf.n_topics
     coh_fig = plot_coherence_grid(
@@ -707,18 +920,35 @@ def save_classical_plots(
     coh_fig.write_html(str(output_dir / "coherence_grid.html"))
     logger.info("Saved coherence_grid.html")
 
-    # Comparison table
+    # Multi-metric comparison table (uses multi_metric_table if available)
     cmp_fig = plot_comparison_table(comparison)
     cmp_fig.write_html(str(output_dir / "comparison_table.html"))
     logger.info("Saved comparison_table.html")
 
-    # Jaccard heatmap
+    # Multi-metric radar chart
+    if not comparison.multi_metric_table.empty:
+        radar_fig = plot_multi_metric_radar(comparison)
+        radar_fig.write_html(str(output_dir / "multi_metric_radar.html"))
+        logger.info("Saved multi_metric_radar.html")
+
+    # Jaccard heatmap (LDA × BERTopic, unordered)
     jac_fig = plot_jaccard_heatmap(comparison)
     jac_fig.write_html(str(output_dir / "jaccard_heatmap.html"))
     logger.info("Saved jaccard_heatmap.html")
 
-    # Word cloud grids
-    for result in (lda, nmf):
+    # IRBO heatmap (NMF × BERTopic, rank-sensitive)
+    if not comparison.irbo_matrix.empty:
+        irbo_fig = plot_irbo_heatmap(comparison)
+        irbo_fig.write_html(str(output_dir / "irbo_heatmap.html"))
+        logger.info("Saved irbo_heatmap.html")
+
+    # Word cloud grids — LSA, LDA, NMF
+    results_for_wc = []
+    if lsa is not None:
+        results_for_wc.append(lsa)
+    results_for_wc.extend([lda, nmf])
+
+    for result in results_for_wc:
         wc_fig = plot_classical_wordcloud_grid(result)
         wc_fig.savefig(
             str(output_dir / f"{result.method}_wordclouds.png"),

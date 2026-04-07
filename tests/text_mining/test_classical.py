@@ -1,18 +1,19 @@
-"""Tests for Track C — classical topic modeling (LDA + NMF).
+"""Tests for Track C — classical topic modeling (LSA + LDA + NMF).
 
 Tests are designed to run quickly on a small synthetic corpus (the same
 sample_corpus fixture used in Phase 2 tests). A cc_config_fast fixture
-provides a narrow grid search (n_topics 5–7, n_seeds=1) so tests complete
+provides a narrow grid search (n_topics 3–5, n_seeds=1) so tests complete
 in seconds without the full grid search penalty.
 
-All 7 tests match the spec requirements:
-  1. test_tfidf_vocabulary_subset
-  2. test_lda_coherence_improves
-  3. test_nmf_reconstruction_finite
-  4. test_doc_topic_rows_sum_to_one
-  5. test_comparison_all_methods_present
-  6. test_jaccard_matrix_shape
-  7. test_outputs_written
+Test coverage:
+  TF-IDF:     vocabulary subset, matrix shape, uid order
+  LSA:        top words per topic, doc-topic shape, explained variance
+  LDA:        coherence grid, row-sum probability, n_topics in range, top words, df structure
+  NMF:        reconstruction finite, non-negativity, n_topics in range
+  Metrics:    topic diversity in [0,1], IRBO in [0,1], multi_metric_table structure
+  Comparison: all methods present (3 and 4 models), Jaccard shape and range,
+              IRBO matrix shape and range, agreement summary nonempty
+  Persistence: outputs written, parquet roundtrip
 """
 
 from __future__ import annotations
@@ -22,7 +23,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.text_mining.classical import ClassicalTopicModel, save_classical_outputs
+from src.text_mining.classical import (
+    ClassicalTopicModel,
+    ClassicalResult,
+    save_classical_outputs,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -40,6 +45,13 @@ def cc_config_fast() -> dict:
             "max_features": 500,
             "ngram_range": [1, 1],
             "sublinear_tf": True,
+        },
+        "lsa": {
+            "n_topics_min": 3,
+            "n_topics_max": 5,
+            "n_topics_step": 1,
+            "n_iter": 5,
+            "algorithm": "randomized",
         },
         "lda": {
             "n_topics_min": 3,
@@ -66,11 +78,14 @@ def cc_config_fast() -> dict:
         },
         "coherence": {
             "metric": "c_v",
+            "extra_metrics": ["c_umass", "c_npmi"],
             "topn": 5,
             "processes": 1,
         },
         "comparison": {
             "n_seeds": 1,
+            "jaccard_threshold": 0.20,
+            "irbo_p": 0.9,
         },
     }
 
@@ -99,6 +114,12 @@ def tfidf_result(cc_model, sample_corpus):
 def lda_result(cc_model, tfidf_result, sample_corpus):
     """Pre-fit LDA ClassicalResult."""
     return cc_model.fit_lda(tfidf_result, sample_corpus)
+
+
+@pytest.fixture
+def lsa_result(cc_model, tfidf_result, sample_corpus):
+    """Pre-fit LSA ClassicalResult."""
+    return cc_model.fit_lsa(tfidf_result, sample_corpus)
 
 
 @pytest.fixture
@@ -251,13 +272,109 @@ class TestNMF:
         assert n_min <= nmf_result.n_topics <= n_max
 
 
+class TestLSA:
+    """Tests for fit_lsa()."""
+
+    def test_lsa_top_words_per_topic(self, lsa_result):
+        """Every LSA topic must have a non-empty top_words list."""
+        for tid in range(lsa_result.n_topics):
+            assert tid in lsa_result.top_words
+            assert len(lsa_result.top_words[tid]) > 0, f"LSA topic {tid} has no top words"
+
+    def test_lsa_doc_topic_shape(self, lsa_result, sample_corpus):
+        """doc_topic_matrix must have shape (n_docs, n_topics)."""
+        n_docs = len(sample_corpus.tokenized_docs)
+        assert lsa_result.doc_topic_matrix.shape == (n_docs, lsa_result.n_topics)
+
+    def test_lsa_doc_topic_nonnegative_after_norm(self, lsa_result):
+        """After shift-normalisation, doc_topic_matrix must be in [0, 1]."""
+        m = lsa_result.doc_topic_matrix
+        assert m.min() >= -1e-9, f"doc_topic_matrix has negative values after norm: {m.min()}"
+        assert m.max() <= 1.0 + 1e-9, f"doc_topic_matrix exceeds 1.0 after norm: {m.max()}"
+
+    def test_lsa_n_topics_in_range(self, lsa_result, cc_config_fast):
+        """Optimal n_topics must be within configured bounds."""
+        n_min = cc_config_fast["lsa"]["n_topics_min"]
+        n_max = cc_config_fast["lsa"]["n_topics_max"]
+        assert n_min <= lsa_result.n_topics <= n_max
+
+    def test_lsa_method_label(self, lsa_result):
+        """ClassicalResult.method must be 'lsa'."""
+        assert lsa_result.method == "lsa"
+
+
+class TestMetrics:
+    """Tests for _compute_topic_diversity, _irbo, and compare_all multi-metric output."""
+
+    def test_topic_diversity_in_0_1(self, cc_model, lda_result):
+        """Topic diversity must be in [0, 1]."""
+        div = cc_model._compute_topic_diversity(lda_result.top_words, topn=5)
+        assert 0.0 <= div <= 1.0, f"Diversity out of [0, 1]: {div}"
+
+    def test_topic_diversity_max_with_unique_words(self, cc_model):
+        """Diversity should be 1.0 when all topics use completely distinct words."""
+        top_words = {0: ["a", "b", "c"], 1: ["d", "e", "f"], 2: ["g", "h", "i"]}
+        div = cc_model._compute_topic_diversity(top_words, topn=3)
+        assert abs(div - 1.0) < 1e-9, f"Expected diversity=1.0 for fully distinct words, got {div}"
+
+    def test_irbo_identical_lists(self, cc_model):
+        """IRBO of identical lists must be 1.0."""
+        words = ["flow", "experience", "game", "challenge", "skill"]
+        score = cc_model._irbo(words, words, topn=5)
+        assert abs(score - 1.0) < 1e-9, f"IRBO of identical lists: expected 1.0, got {score}"
+
+    def test_irbo_disjoint_lists(self, cc_model):
+        """IRBO of completely disjoint lists must be 0.0."""
+        a = ["flow", "experience", "game"]
+        b = ["motivation", "reward", "intrinsic"]
+        score = cc_model._irbo(a, b, topn=3)
+        assert abs(score) < 1e-9, f"IRBO of disjoint lists: expected 0.0, got {score}"
+
+    def test_irbo_in_0_1(self, cc_model, lda_result, nmf_result):
+        """IRBO between any two topic word lists must be in [0, 1]."""
+        for i in range(lda_result.n_topics):
+            for j in range(nmf_result.n_topics):
+                score = cc_model._irbo(
+                    lda_result.top_words[i], nmf_result.top_words[j], topn=5
+                )
+                assert 0.0 <= score <= 1.0, (
+                    f"IRBO({i},{j}) = {score} is outside [0, 1]"
+                )
+
+    def test_multi_metric_table_present(
+        self, cc_model, lda_result, nmf_result, synthetic_bertopic_result,
+        sample_corpus, lsa_result
+    ):
+        """compare_all with lsa= should populate multi_metric_table with 4 rows."""
+        comparison = cc_model.compare_all(
+            lda_result, nmf_result, synthetic_bertopic_result, sample_corpus,
+            lsa=lsa_result
+        )
+        assert not comparison.multi_metric_table.empty, "multi_metric_table is empty"
+        methods = set(comparison.multi_metric_table["method"].str.lower())
+        assert methods == {"lsa", "lda", "nmf", "bertopic"}
+        assert len(comparison.multi_metric_table) == 4
+
+    def test_multi_metric_columns(
+        self, cc_model, lda_result, nmf_result, synthetic_bertopic_result,
+        sample_corpus, lsa_result
+    ):
+        """multi_metric_table must include all expected metric columns."""
+        comparison = cc_model.compare_all(
+            lda_result, nmf_result, synthetic_bertopic_result, sample_corpus,
+            lsa=lsa_result
+        )
+        expected_cols = {"method", "n_topics", "c_v", "c_umass", "c_npmi", "diversity", "stability"}
+        assert expected_cols.issubset(set(comparison.multi_metric_table.columns))
+
+
 class TestComparison:
     """Tests for compare_all()."""
 
-    def test_comparison_all_methods_present(
+    def test_comparison_3_methods_without_lsa(
         self, cc_model, lda_result, nmf_result, synthetic_bertopic_result, sample_corpus
     ):
-        """ComparisonResult.coherence_table must have exactly 3 rows: lda, nmf, bertopic."""
+        """Without lsa=, coherence_table must have exactly 3 rows: lda, nmf, bertopic."""
         comparison = cc_model.compare_all(
             lda_result, nmf_result, synthetic_bertopic_result, sample_corpus
         )
@@ -266,6 +383,19 @@ class TestComparison:
             f"Expected methods {{'lda', 'nmf', 'bertopic'}}, got {methods}."
         )
         assert len(comparison.coherence_table) == 3
+
+    def test_comparison_4_methods_with_lsa(
+        self, cc_model, lda_result, nmf_result, lsa_result,
+        synthetic_bertopic_result, sample_corpus
+    ):
+        """With lsa= provided, coherence_table must have 4 rows including 'lsa'."""
+        comparison = cc_model.compare_all(
+            lda_result, nmf_result, synthetic_bertopic_result, sample_corpus,
+            lsa=lsa_result
+        )
+        methods = set(comparison.coherence_table["method"].str.lower())
+        assert "lsa" in methods, f"Expected 'lsa' in methods, got {methods}"
+        assert len(comparison.coherence_table) == 4
 
     def test_jaccard_matrix_shape(
         self, cc_model, lda_result, nmf_result, synthetic_bertopic_result, sample_corpus
@@ -292,6 +422,21 @@ class TestComparison:
             f"Jaccard values out of [0, 1] range: min={vals.min()}, max={vals.max()}"
         )
 
+    def test_irbo_matrix_shape_and_range(
+        self, cc_model, lda_result, nmf_result, synthetic_bertopic_result, sample_corpus
+    ):
+        """IRBO matrix shape must be (nmf.n_topics, n_bertopic) and values in [0, 1]."""
+        comparison = cc_model.compare_all(
+            lda_result, nmf_result, synthetic_bertopic_result, sample_corpus
+        )
+        assert not comparison.irbo_matrix.empty, "irbo_matrix is empty"
+        n_bt = len([t for t in synthetic_bertopic_result.topic_keywords if t != -1])
+        assert comparison.irbo_matrix.shape == (nmf_result.n_topics, n_bt)
+        vals = comparison.irbo_matrix.values
+        assert (vals >= 0).all() and (vals <= 1).all(), (
+            f"IRBO values out of [0, 1]: min={vals.min()}, max={vals.max()}"
+        )
+
     def test_agreement_summary_is_nonempty_string(
         self, cc_model, lda_result, nmf_result, synthetic_bertopic_result, sample_corpus
     ):
@@ -306,7 +451,7 @@ class TestComparison:
 class TestPersistence:
     """Tests for save_classical_outputs()."""
 
-    def test_outputs_written(
+    def test_outputs_written_without_lsa(
         self,
         cc_model,
         tfidf_result,
@@ -316,11 +461,11 @@ class TestPersistence:
         sample_corpus,
         tmp_path,
     ):
-        """All expected output files must exist after save_classical_outputs()."""
+        """Core output files must exist after save_classical_outputs() without LSA."""
         comparison = cc_model.compare_all(
             lda_result, nmf_result, synthetic_bertopic_result, sample_corpus
         )
-        output_dir = tmp_path / "classical"
+        output_dir = tmp_path / "classical_no_lsa"
         save_classical_outputs(lda_result, nmf_result, tfidf_result, comparison, output_dir)
 
         expected_files = [
@@ -339,6 +484,41 @@ class TestPersistence:
             fpath = output_dir / fname
             assert fpath.exists(), f"Expected output file missing: {fname}"
             assert fpath.stat().st_size > 0, f"Output file is empty: {fname}"
+
+    def test_outputs_written_with_lsa(
+        self,
+        cc_model,
+        tfidf_result,
+        lda_result,
+        nmf_result,
+        lsa_result,
+        synthetic_bertopic_result,
+        sample_corpus,
+        tmp_path,
+    ):
+        """LSA files and multi-metric outputs must be written when lsa= is provided."""
+        comparison = cc_model.compare_all(
+            lda_result, nmf_result, synthetic_bertopic_result, sample_corpus,
+            lsa=lsa_result
+        )
+        output_dir = tmp_path / "classical_with_lsa"
+        save_classical_outputs(
+            lda_result, nmf_result, tfidf_result, comparison, output_dir, lsa=lsa_result
+        )
+
+        lsa_files = [
+            "lsa_doc_topics.parquet",
+            "lsa_topic_words.json",
+            "coherence_grid_lsa.csv",
+        ]
+        metric_files = [
+            "multi_metric_table.csv",
+            "irbo_matrix.csv",
+        ]
+        for fname in lsa_files + metric_files:
+            fpath = output_dir / fname
+            assert fpath.exists(), f"Expected file missing with lsa=: {fname}"
+            assert fpath.stat().st_size > 0, f"File is empty: {fname}"
 
     def test_parquet_roundtrip(
         self,

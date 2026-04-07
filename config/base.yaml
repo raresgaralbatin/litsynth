@@ -11,15 +11,36 @@ preprocessing:
   bigram_threshold: 10.0
   trigram_min_count: 3
   trigram_threshold: 8.0
-  # Primary model: en_core_sci_lg is the preferred choice for academic text
-  # (biomedical/scientific NLP, ~785k vocab). Install via scispacy — see README.
-  # Alternative primary for transformer accuracy: "en_core_web_trf"
-  # (Note: trf has no word vectors and is ~10x slower; use spacy[apple] on M-series
-  # Macs to mitigate the slowdown — see Apple Silicon note in pyproject.toml.)
+  # -------------------------------------------------------------------------
+  # spaCy model selection — accuracy matters, not speed (544 papers, run once)
+  # -------------------------------------------------------------------------
+  # Option A — CURRENT (recommended): en_core_sci_lg
+  #   ScispaCy large model: 785k-token scientific vocabulary, lemmatizer trained
+  #   on biomedical/scientific text, NER for genes/diseases/chemicals.
+  #   Best balance of scientific accuracy and runtime for this corpus size.
+  #   Install: pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_core_sci_lg-0.5.4.tar.gz
+  #
+  # Option B — HIGHEST ACCURACY: en_core_sci_scibert
+  #   ScispaCy + SciBERT (BERT pretrained on 18M scientific papers, Lo et al. 2020).
+  #   Contextual embeddings → superior lemmatization for ambiguous scientific terms
+  #   (e.g., "play" as noun vs verb correctly resolved by context).
+  #   ~30× slower than en_core_sci_lg (context-dependent BERT inference).
+  #   For 544 abstracts this is ~10–20 min on CPU vs ~30s for en_core_sci_lg.
+  #   Requires: pip install spacy-transformers
+  #             pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_core_sci_scibert-0.5.4.tar.gz
+  #   Then change spacy_model below to "en_core_sci_scibert".
+  #   Note: uses "parser" component — remove "parser" from pipeline.py disabled list
+  #         or keep disabled (parser not used in preprocessing, just tagger+lemmatizer).
+  #
+  # Option C — FALLBACK: en_core_web_* (non-scientific, general English)
+  #   en_core_web_lg/md/sm: general English vocabulary, not trained on scientific text.
+  #   Scientific terms (e.g., "autotelic", "csikszentmihalyi") may lemmatize incorrectly.
+  #   Use only when scispacy models are unavailable.
+  # -------------------------------------------------------------------------
   spacy_model: "en_core_sci_lg"
   # Fallback chain: tried in order when spacy_model is not installed.
-  # en_core_web_lg → en_core_web_md → en_core_web_sm (guaranteed fallback).
   spacy_fallback_models:
+    - "en_core_sci_scibert"   # transformer accuracy (slower; needs spacy-transformers)
     - "en_core_web_lg"
     - "en_core_web_md"
     - "en_core_web_sm"

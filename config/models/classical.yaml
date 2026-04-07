@@ -1,10 +1,16 @@
-# Classical topic modeling configuration (Track C — LDA + NMF baseline).
+# Classical topic modeling configuration (Track C — LSA + LDA + NMF baseline).
 #
 # Methodology note: this track exists for three reasons:
-#   1. Academic credibility — LDA/NMF are the methods reviewers recognize.
-#   2. Quantitative comparison — coherence scores across LDA, NMF, BERTopic
-#      provide an empirical argument for why BERTopic is the better choice.
-#   3. Robustness check — themes appearing in all three models are robust findings.
+#   1. Academic credibility — LSA, LDA, NMF are the methods reviewers recognize.
+#   2. Quantitative comparison — multiple coherence metrics (c_v, c_umass, c_npmi),
+#      topic diversity, and stability scores across all models provide a multi-
+#      dimensional empirical argument for the methodological choice.
+#   3. Robustness check — themes appearing in all models (including BERTopic) are
+#      methodologically robust; themes in only one model reflect that model's biases.
+#
+# Historical progression captured:
+#   LSA (Deerwester et al., 1990) → LDA (Blei et al., 2003) → NMF (for text,
+#   Pauca et al., 2004) → BERTopic (Grootendorst, 2022).
 #
 # Vocabulary consistency: all models in this track use the same tokenized_docs
 # from ProcessedCorpus. Tokens are joined to space-separated strings and passed
@@ -21,6 +27,18 @@ tfidf:
                        # like "flow_experience student" that have no linguistic meaning.
   sublinear_tf: true  # log(1+tf) normalization — standard for short academic abstracts
   # Tokenizer: str.split() — tokens already preprocessed; whitespace split is a passthrough
+
+lsa:
+  # Latent Semantic Analysis via TruncatedSVD (Deerwester et al., 1990).
+  # Decomposes TF-IDF matrix X ≈ U Σ Vᵀ. Unlike NMF, components are bipolar
+  # (negative weights are valid). Unlike LDA, there is no generative story.
+  # Top words ranked by absolute component value; only positive-weight words reported.
+  n_topics_min: 5
+  n_topics_max: 20
+  n_topics_step: 1
+  n_iter: 10          # power-iteration steps for randomized SVD (sklearn default)
+  algorithm: "randomized"  # "randomized" (fast, good for large matrices) or "arpack" (exact)
+  # random_state: injected from global seed at runtime
 
 lda:
   n_topics_min: 5      # grid search lower bound (below 5 topics is too coarse)
@@ -53,7 +71,13 @@ nmf:
   # random_state: injected from global seed at runtime
 
 coherence:
-  metric: "c_v"        # sliding-window + cosine similarity; best correlates with human judgment
+  metric: "c_v"        # primary grid-search metric: sliding-window + cosine similarity
+                       # (Röder et al., 2015). Best correlates with human judgment in benchmarks.
+  extra_metrics:       # computed in compare_all() for multi-dimensional model comparison:
+    - "c_umass"        #   Mimno et al. (2011): document co-occurrence log-likelihood.
+                       #   Values in (-∞, 0]; higher (closer to 0) is better.
+    - "c_npmi"         #   Aletras & Stevenson (2013): pairwise normalised PMI.
+                       #   Values in [-1, 1]; higher is better.
   topn: 10             # top N words per topic used in coherence calculation
   processes: 1         # gensim multiprocessing: keep at 1 to avoid spawn issues on macOS
 
@@ -61,3 +85,7 @@ comparison:
   n_seeds: 3           # run each (n_topics, model) combination n_seeds times with
                        # seeds [base_seed, base_seed+1, ..., base_seed+n_seeds-1]
                        # report mean ± std coherence — quantifies model stability
+  jaccard_threshold: 0.20   # minimum Jaccard for "meaningful" cross-model topic agreement
+  irbo_p: 0.9               # RBO rank-weight decay (Webber et al., 2010).
+                             # p=0.9 → ~50% weight on top-3, ~86% on top-10 words.
+                             # Higher p = more weight on lower-ranked words.

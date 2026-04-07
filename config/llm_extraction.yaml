@@ -1,0 +1,54 @@
+# LLM Extraction Track (Phase 5)
+# -----------------------------------------------------------------------------
+# Config for the structured extraction track that augments the canonical Paper
+# schema with LLM-derived metadata (flow engagement, dimensions, methodology,
+# level of analysis, etc.). See src/llm/schemas.py for the field rationale.
+#
+# IMPORTANT: API key is read from the ANTHROPIC_API_KEY environment variable at
+# call time — it is NEVER stored here. If the key is unset, the extractor still
+# runs in mock mode (deterministic synthetic outputs) so the full pipeline can
+# be tested, costed, and inspected without incurring charges.
+# -----------------------------------------------------------------------------
+
+api:
+  # Standard messages API (one request per paper, looped). We deliberately do
+  # NOT use the Batch API in this phase — see src/llm/extractor.py module
+  # docstring for the decision rationale. The Batch API is reserved for a
+  # future production run once schemas, prompts, and validation are frozen.
+  provider: "anthropic"
+  model: "claude-sonnet-4-5"       # default model for extraction
+  max_tokens: 2048                  # output cap per paper
+  temperature: 0.0                  # deterministic extraction
+  timeout_seconds: 60
+  max_retries: 3
+  retry_backoff_seconds: 2.0
+
+extraction:
+  prompt_version: "v1"              # matches SYSTEM_PROMPT_V1 in prompts.py
+  # Only send papers with at least this many characters of abstract to the API.
+  # Title-only papers are skipped (marked as extraction_confidence=0 in mock).
+  min_abstract_chars: 100
+  # Hard cap on the number of papers sent to the live API in a single run.
+  # Acts as a safety rail against accidental full-corpus runs during iteration.
+  max_papers_per_run: 600
+  # Whether to re-extract papers already present in the cache. Default False:
+  # cached extractions are the source of truth; deletion is explicit.
+  force_refresh: false
+
+cache:
+  # Per-run output dir is created under data/outputs/{run_id}/llm/. The cache
+  # below is the cross-run, uid-keyed store that survives re-runs.
+  dir: "data/processed/llm_cache"
+  filename: "extractions.jsonl"     # one PaperExtraction per line
+
+cost_estimation:
+  # Published Anthropic pricing for claude-sonnet-4-5 (USD per 1M tokens).
+  # Used by LLMExtractor.estimate_cost() — update when pricing changes.
+  input_price_per_mtok: 3.00
+  output_price_per_mtok: 15.00
+  # Rough token accounting assumptions used when only char counts are available.
+  # Anthropic counts ~3.5 chars per token for English scientific prose.
+  chars_per_token: 3.5
+  # Typical output size per paper in tokens (empirical: schema has ~12 fields,
+  # JSON envelope + enums + short strings ~ 350 tokens on average).
+  expected_output_tokens_per_paper: 400
