@@ -1,0 +1,57 @@
+# Part 5 — Evaluation configuration
+#
+# Models are NOT listed here. The evaluator discovers them dynamically by
+# scanning data/outputs/{run_id}/ for known output patterns. Adding a new
+# model in a future part requires only producing its outputs in the correct
+# location — no change to this file.
+
+coherence:
+  # Metrics computed for every model.
+  # c_v    (Röder et al., 2015): sliding-window + cosine. Best correlation
+  #         with human judgment across benchmarks. Primary ranking metric.
+  # c_npmi (Aletras & Stevenson, 2013): pairwise normalised PMI; in [-1,1].
+  #         Good for short texts (academic abstracts). Higher is better.
+  # u_mass (Mimno et al., 2011): document co-occurrence log-likelihood.
+  #         Negative values normal (log-based). Higher (closer to 0) is better.
+  metrics: ["c_v", "c_npmi", "u_mass"]
+  topn: 10          # top-N words per topic used for scoring
+  processes: 1      # gensim worker processes (1 = deterministic, no race conditions)
+  reference_corpus: "processed"   # use ProcessedCorpus.tokenized_docs
+
+stability:
+  n_seeds: 3        # number of random seeds used during grid search in Part 3
+  seeds: [42, 43, 44]   # seed_offset 0, 1, 2 added to base seed (42) → 42, 43, 44
+  # Co-occurrence and LLM extraction are deterministic — stability CV = 0.0 by
+  # definition (single run, no stochastic element). BERTopic uses HDBSCAN which
+  # is also run once with a fixed seed.
+  # refit_models: false — stability is estimated from the per-seed coherence
+  # scores stored in coherence_grid_*.csv files produced during Part 3 grid search.
+
+diversity:
+  topn_for_diversity: 25   # top-N words per topic used in diversity metrics
+  # Pairwise Jaccard diversity: mean(1 - Jaccard(topic_i, topic_j)) for all pairs.
+  # Range [0, 1]. Higher = more distinct topic vocabularies (less redundancy).
+  # Proportion unique words: |unique words across all topics| / (n_topics × topN).
+  # Range [0, 1]. Higher = less word repetition across topics.
+
+interpretability:
+  # Human-in-the-loop rating — interactive terminal session.
+  # Disabled by default; set enabled: true to run a rating session.
+  enabled: false
+  rater_id: "researcher_1"
+
+comparison:
+  primary_metric: "c_v"    # metric used for main ranking in summary table
+  rank_ascending: false     # false = higher score ranks first (correct for c_v)
+  highlight_threshold: 0.5  # c_v ≥ this value is highlighted "good" in table
+  # Composite score weights (must sum to 1.0 when human ratings are available):
+  #   coherence   0.40 — primary quality signal, most validated externally
+  #   stability   0.25 — penalises high-variance models (lower CV = better)
+  #   diversity   0.25 — penalises topic redundancy (higher Jaccard div = better)
+  #   human       0.10 — drops to 0.0 when no ratings exist; weights NOT renormed
+  #                       so composite is slightly deflated when ratings absent,
+  #                       but inter-model ranking remains valid.
+  weight_coherence: 0.40
+  weight_stability: 0.25
+  weight_diversity: 0.25
+  weight_human: 0.10
