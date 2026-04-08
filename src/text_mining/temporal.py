@@ -178,7 +178,7 @@ def _gini(arr: np.ndarray) -> float:
 
 def _papers_per_year(df: pd.DataFrame, year_col: str = "year") -> pd.Series:
     """Count papers per year from any DataFrame with a year column."""
-    return df.dropna(subset=[year_col]).groupby(year_col)[year_col].count()
+    return df.dropna(subset=[year_col]).groupby(year_col).size()
 
 
 def _year_range(
@@ -532,12 +532,21 @@ class TemporalAnalyzer:
 
         def _list_field_pct_by_year(df: pd.DataFrame, col: str, all_cats: list[str]) -> pd.DataFrame:
             """For list-valued columns (e.g. flow_dimensions), compute % per year."""
+
+            def _safe_list(v: Any) -> list:
+                """Convert cell value to list, handling None, NaN, and numpy arrays."""
+                if v is None:
+                    return []
+                if isinstance(v, float) and pd.isna(v):
+                    return []
+                return list(v)
+
             rows = []
             for yr, grp in df.groupby("year"):
                 n = len(grp)
                 row: dict[str, Any] = {"year": yr}
                 for cat in all_cats:
-                    count = sum(cat in (v or []) for v in grp[col])
+                    count = sum(cat in _safe_list(v) for v in grp[col])
                     row[cat] = round(100 * count / n, 2)
                 rows.append(row)
             return pd.DataFrame(rows).set_index("year").sort_index()
