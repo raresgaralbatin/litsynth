@@ -1,6 +1,19 @@
-# Data
+# Data — raw inputs and reference docs (proprietary/large, not for VCS)
 data/raw/*
 docs/reference/*
+
+# Processed data: derived from raw via pipeline, reproducible — not for VCS
+data/processed/*
+!data/processed/.gitkeep
+
+# Run outputs: derived artifacts per run_id — not for VCS
+data/outputs/*/
+
+# Jupyter shadow data directory: written when kernel CWD=notebooks/ instead of project root
+notebooks/data/
+
+# macOS metadata
+**/.DS_Store
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -142,6 +155,7 @@ celerybeat.pid
 .env
 .envrc
 .venv
+.venv312/
 env/
 venv/
 ENV/
