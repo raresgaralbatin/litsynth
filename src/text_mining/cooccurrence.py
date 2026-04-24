@@ -848,21 +848,27 @@ def save_outputs(result: CooccurrenceResult) -> None:
     logger.info("Saved heatmap PNG: %s", heatmap_path)
 
 
-def _build_pyvis_html(result: CooccurrenceResult, output_path: Path) -> None:
+def _build_pyvis_html(
+    result: CooccurrenceResult,
+    output_path: Path,
+    min_community_size: int = 5,
+    max_visible_nodes: int = 120,
+    edge_pmi_quantile: float = 0.50,
+) -> None:
     """Build an interactive pyvis HTML visualization of the concept network.
 
-    Spec:
-      - Node size: proportional to document_frequency (min 10, max 40 px)
-      - Node color: community membership, qualitatively distinct palette (up to 12)
-      - Edge width: proportional to pmi_score, clamped to [0.5, 6]
-      - Edge color: same as source node community, 60% opacity
-      - Physics: ForceAtlas2Based, gravitational_constant=-80, spring_length=200
-      - Show top 150 nodes by document_frequency (performance limit)
-      - Title: "Concept co-occurrence network — {N} concepts, {K} communities"
-
-    Args:
-        result: CooccurrenceResult.
-        output_path: Where to write the HTML file.
+    Visual design:
+      - Drops Louvain micro-communities (size < ``min_community_size``) — they
+        are usually publisher boilerplate or POS-filter slip-throughs and create
+        visual noise without thematic content.
+      - Caps to top ``max_visible_nodes`` by document frequency so dense
+        graphs stay readable.
+      - Drops the bottom ``edge_pmi_quantile`` fraction of edges so only the
+        most informative co-occurrence links are drawn.
+      - Sqrt scaling on node size — large nodes don't dominate the view.
+      - Bigger, anti-collision repulsion so communities visually separate.
+      - White background and black labels (more readable on a screen and prints
+        cleanly for slides).
     """
     try:
         from pyvis.network import Network
@@ -874,108 +880,131 @@ def _build_pyvis_html(result: CooccurrenceResult, output_path: Path) -> None:
     graph = result.graph
     partition = result.partition
     community_names = result.community_names
-    K = len(community_names)
-    N_full = graph.number_of_nodes()
 
-    # Qualitatively distinct palette (ColorBrewer Set3 + extras, up to 12)
-    PALETTE = [
-        "#8dd3c7", "#ffffb3", "#bebada", "#fb8072", "#80b1d3",
-        "#fdb462", "#b3de69", "#fccde5", "#d9d9d9", "#bc80bd",
-        "#ccebc5", "#ffed6f",
-    ]
+    # ---- Drop tiny "noise" communities (1–4 nodes) ----------------------
+    sizes = Counter(partition.values())
+    keep_communities = {cid for cid, sz in sizes.items() if sz >= min_community_size}
+    keep_nodes = {n for n, cid in partition.items() if cid in keep_communities}
 
-    # community_id → hex color
-    comm_color: dict[int, str] = {
-        cid: PALETTE[i % len(PALETTE)]
-        for i, cid in enumerate(sorted(community_names.keys()))
-    }
-
-    # Limit to top-150 by document_frequency
-    all_nodes = sorted(
-        graph.nodes(data=True),
+    # ---- Cap to top-N nodes by document frequency -----------------------
+    candidates = sorted(
+        ((n, d) for n, d in graph.nodes(data=True) if n in keep_nodes),
         key=lambda x: x[1].get("document_frequency", 0),
         reverse=True,
-    )[:150]
-    visible_nodes = {n for n, _ in all_nodes}
+    )[:max_visible_nodes]
+    visible_nodes = {n for n, _ in candidates}
 
-    # doc_freq range for size scaling
-    doc_freqs = [d.get("document_frequency", 1) for _, d in all_nodes]
+    if not visible_nodes:
+        logger.warning("No visible nodes after filtering; skipping pyvis output.")
+        return
+
+    K_visible = len({partition[n] for n in visible_nodes})
+    N_full = graph.number_of_nodes()
+
+    # ---- Color palette (ColorBrewer-like, distinct hues for slides) -----
+    PALETTE = [
+        "#1f78b4", "#33a02c", "#e31a1c", "#ff7f00", "#6a3d9a",
+        "#b15928", "#a6cee3", "#b2df8a", "#fb9a99", "#fdbf6f",
+        "#cab2d6", "#ffff99",
+    ]
+    sorted_keep = sorted(keep_communities)
+    comm_color = {cid: PALETTE[i % len(PALETTE)] for i, cid in enumerate(sorted_keep)}
+
+    # ---- Node size scaling (sqrt of doc_freq → less dominance by big nodes) ----
+    doc_freqs = [d.get("document_frequency", 1) for _, d in candidates]
     min_freq = max(min(doc_freqs), 1)
     max_freq = max(doc_freqs)
-    freq_range = max(max_freq - min_freq, 1)
+    sqrt_min, sqrt_max = math.sqrt(min_freq), math.sqrt(max_freq)
+    sqrt_range = max(sqrt_max - sqrt_min, 1.0)
 
-    # PMI range for edge width scaling
-    pmi_scores = [
-        d.get("pmi_score", 0.0)
-        for u, v, d in graph.edges(data=True)
+    # ---- Edge filter: keep only top (1 - edge_pmi_quantile) PMI edges ---
+    visible_edges = [
+        (u, v, d) for u, v, d in graph.edges(data=True)
         if u in visible_nodes and v in visible_nodes
     ]
-    max_pmi = max(pmi_scores) if pmi_scores else 1.0
+    if visible_edges:
+        all_pmi = sorted(d.get("pmi_score", 0.0) for _, _, d in visible_edges)
+        cutoff = all_pmi[int(len(all_pmi) * edge_pmi_quantile)] if all_pmi else 0.0
+        visible_edges = [(u, v, d) for u, v, d in visible_edges
+                         if d.get("pmi_score", 0.0) >= cutoff]
+    max_pmi = max((d.get("pmi_score", 0.0) for _, _, d in visible_edges), default=1.0)
 
-    title = f"Concept co-occurrence network — {N_full} concepts, {K} communities"
+    title = (
+        f"Concept co-occurrence network — {len(visible_nodes)} of {N_full} concepts, "
+        f"{K_visible} thematic communities"
+    )
     net = Network(
         height="800px",
         width="100%",
-        bgcolor="#1a1a2e",
-        font_color="white",
+        bgcolor="#ffffff",
+        font_color="#1a1a1a",
         heading=title,
         notebook=False,
     )
 
-    # Physics options: ForceAtlas2Based for dense community clustering
+    # Stronger repulsion + longer springs → cleaner community separation.
     net.set_options("""
     {
       "physics": {
         "enabled": true,
-        "forceAtlas2Based": {
-          "gravitationalConstant": -80,
-          "springLength": 200,
-          "springConstant": 0.05,
-          "damping": 0.4
+        "barnesHut": {
+          "gravitationalConstant": -8000,
+          "centralGravity": 0.25,
+          "springLength": 180,
+          "springConstant": 0.03,
+          "damping": 0.5,
+          "avoidOverlap": 0.6
         },
-        "solver": "forceAtlas2Based",
-        "stabilization": {"iterations": 150}
+        "solver": "barnesHut",
+        "stabilization": {"iterations": 250, "fit": true},
+        "minVelocity": 0.5
+      },
+      "interaction": {
+        "hover": true,
+        "navigationButtons": true,
+        "tooltipDelay": 100
       },
       "edges": {
-        "smooth": {"type": "continuous"}
+        "smooth": {"type": "continuous"},
+        "selectionWidth": 2
+      },
+      "nodes": {
+        "borderWidth": 1,
+        "shadow": false,
+        "font": {"size": 14, "color": "#1a1a1a", "strokeWidth": 2, "strokeColor": "#ffffff"}
       }
     }
     """)
 
-    # Add nodes
-    for node, data in all_nodes:
+    for node, data in candidates:
         comm_id = partition.get(node, 0)
         color = comm_color.get(comm_id, "#aaaaaa")
         doc_freq = data.get("document_frequency", 1)
-        # Linear scaling: [min_freq, max_freq] → [10, 40]
-        size = 10 + 30 * (doc_freq - min_freq) / freq_range
+        # sqrt scaling: [sqrt_min, sqrt_max] → [12, 42]
+        size = 12 + 30 * (math.sqrt(doc_freq) - sqrt_min) / sqrt_range
+        comm_label = community_names.get(comm_id, str(comm_id))
         net.add_node(
             node,
             label=node,
             color=color,
             size=float(size),
             title=(
-                f"{node}<br>doc_freq={doc_freq}<br>"
-                f"community={community_names.get(comm_id, str(comm_id))}"
+                f"<b>{node}</b><br>doc_freq = {doc_freq}<br>"
+                f"community = {comm_label}"
             ),
+            group=str(comm_id),
         )
 
-    # Add edges (only between visible nodes)
-    for u, v, data in graph.edges(data=True):
-        if u not in visible_nodes or v not in visible_nodes:
-            continue
+    for u, v, data in visible_edges:
         pmi = data.get("pmi_score", 0.0)
-        # Edge width: linear scale clamped to [0.5, 6]
-        width = max(0.5, min(6.0, 0.5 + 5.5 * pmi / max_pmi))
+        width = max(0.4, min(5.0, 0.4 + 4.6 * pmi / max_pmi))
         comm_u = partition.get(u, 0)
-        edge_color = comm_color.get(comm_u, "#aaaaaa")
-        # 60% opacity: append 99 to hex (≈153/255 ≈ 0.6)
+        edge_color = comm_color.get(comm_u, "#cccccc")
         net.add_edge(
-            u,
-            v,
+            u, v,
             width=float(width),
-            color={"color": edge_color + "99", "opacity": 0.6},
-            title=f"PMI={pmi:.3f}",
+            color={"color": edge_color, "opacity": 0.45},
+            title=f"PMI = {pmi:.2f}",
         )
 
     net.write_html(str(output_path))

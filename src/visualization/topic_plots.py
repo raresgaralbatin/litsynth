@@ -900,15 +900,21 @@ def plot_irbo_heatmap(comparison: "ComparisonResult") -> go.Figure:
 def save_classical_plots(
     lda: "ClassicalResult",
     nmf: "ClassicalResult",
-    comparison: "ComparisonResult",
-    output_dir: Path,
+    comparison: "ComparisonResult | None" = None,
+    output_dir: Path | None = None,
     lsa: "ClassicalResult | None" = None,
 ) -> None:
-    """Save all Track C visualization outputs to output_dir."""
+    """Save all Track C visualization outputs to output_dir.
+
+    When ``comparison`` is None, only single-method outputs (coherence grid,
+    word-cloud grids) are written; cross-model comparison plots are skipped.
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    if output_dir is None:
+        raise ValueError("output_dir is required")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # Coherence grid: LDA and NMF on one chart (LSA excluded — different scale/units)
@@ -920,27 +926,28 @@ def save_classical_plots(
     coh_fig.write_html(str(output_dir / "coherence_grid.html"))
     logger.info("Saved coherence_grid.html")
 
-    # Multi-metric comparison table (uses multi_metric_table if available)
-    cmp_fig = plot_comparison_table(comparison)
-    cmp_fig.write_html(str(output_dir / "comparison_table.html"))
-    logger.info("Saved comparison_table.html")
+    if comparison is not None:
+        # Multi-metric comparison table (uses multi_metric_table if available)
+        cmp_fig = plot_comparison_table(comparison)
+        cmp_fig.write_html(str(output_dir / "comparison_table.html"))
+        logger.info("Saved comparison_table.html")
 
-    # Multi-metric radar chart
-    if not comparison.multi_metric_table.empty:
-        radar_fig = plot_multi_metric_radar(comparison)
-        radar_fig.write_html(str(output_dir / "multi_metric_radar.html"))
-        logger.info("Saved multi_metric_radar.html")
+        # Multi-metric radar chart
+        if not comparison.multi_metric_table.empty:
+            radar_fig = plot_multi_metric_radar(comparison)
+            radar_fig.write_html(str(output_dir / "multi_metric_radar.html"))
+            logger.info("Saved multi_metric_radar.html")
 
-    # Jaccard heatmap (LDA × BERTopic, unordered)
-    jac_fig = plot_jaccard_heatmap(comparison)
-    jac_fig.write_html(str(output_dir / "jaccard_heatmap.html"))
-    logger.info("Saved jaccard_heatmap.html")
+        # Jaccard heatmap (LDA × BERTopic, unordered)
+        jac_fig = plot_jaccard_heatmap(comparison)
+        jac_fig.write_html(str(output_dir / "jaccard_heatmap.html"))
+        logger.info("Saved jaccard_heatmap.html")
 
-    # IRBO heatmap (NMF × BERTopic, rank-sensitive)
-    if not comparison.irbo_matrix.empty:
-        irbo_fig = plot_irbo_heatmap(comparison)
-        irbo_fig.write_html(str(output_dir / "irbo_heatmap.html"))
-        logger.info("Saved irbo_heatmap.html")
+        # IRBO heatmap (NMF × BERTopic, rank-sensitive)
+        if not comparison.irbo_matrix.empty:
+            irbo_fig = plot_irbo_heatmap(comparison)
+            irbo_fig.write_html(str(output_dir / "irbo_heatmap.html"))
+            logger.info("Saved irbo_heatmap.html")
 
     # Word cloud grids — LSA, LDA, NMF
     results_for_wc = []

@@ -54,26 +54,36 @@ def plot_connectivity_heatmap(
     table: "ConnectivityTable",
     title_suffix: str = "",
     save_path: Path | None = None,
+    show_annotations: bool = True,
+    sort_topics_by_prevalence: bool = True,
 ) -> Any:
-    """Plotly heatmap: years (descending, y-axis) × topics (x-axis).
+    """Plotly heatmap: years (descending, y-axis) x topics (x-axis).
 
-    Color scale: Blues sequential, same scale for all tracks so cross-track
-    comparison is direct. Low-confidence years: dashed horizontal annotation.
-    Cells at 0 connectivity: shown as white (not dark blue) via colorscale trick.
+    Years descend so the most recent year sits at the top — matches Wilden A5.
+    Topics are sorted by total prevalence (most prevalent on the left) so the
+    eye lands on the dominant themes first. Cells are annotated with the
+    integer connectivity % whenever the matrix is small enough to stay legible.
     """
-    go, px = _ensure_plotly()
+    go, _ = _ensure_plotly()
 
     ct = table.table.copy()
+    topics = list(table.topic_names)
+
+    if sort_topics_by_prevalence:
+        means = ct[topics].mean(axis=0).sort_values(ascending=False)
+        topics = list(means.index)
+
     years_asc = sorted(ct.index.tolist())
-    topics = table.topic_names
-
-    # Build matrix (years descending on y-axis = reversed)
     years_desc = list(reversed(years_asc))
-    z = [[float(ct.loc[y, t]) if t in ct.columns else 0.0 for t in topics] for y in years_desc]
+    z = [[float(ct.loc[y, t]) if t in ct.columns else 0.0 for t in topics]
+         for y in years_desc]
 
-    # Year tick labels with asterisk for low-confidence
     lc_set = set(table.low_confidence_years)
     y_labels = [f"{y}*" if y in lc_set else str(y) for y in years_desc]
+
+    annot = None
+    if show_annotations and len(topics) * len(years_desc) <= 600:
+        annot = [[f"{int(round(v))}" if v >= 1 else "" for v in row] for row in z]
 
     fig = go.Figure(
         data=go.Heatmap(
@@ -83,30 +93,25 @@ def plot_connectivity_heatmap(
             colorscale="Blues",
             zmin=0,
             zmax=100,
-            colorbar=dict(title="% papers"),
+            colorbar=dict(title="% papers", thickness=14),
             hoverongaps=False,
             hovertemplate="Year: %{y}<br>Topic: %{x}<br>%{z:.1f}%<extra></extra>",
+            text=annot,
+            texttemplate="%{text}" if annot else None,
+            textfont=dict(size=9),
         )
     )
-
-    # Dashed lines for low-confidence years
-    for i, yr in enumerate(years_desc):
-        if yr in lc_set:
-            fig.add_shape(
-                type="line",
-                x0=-0.5, x1=len(topics) - 0.5,
-                y0=i - 0.5, y1=i - 0.5,
-                line=dict(color="orange", width=1, dash="dot"),
-            )
 
     title = f"Theme connectivity — {table.track}"
     if title_suffix:
         title += f" {title_suffix}"
     fig.update_layout(
-        title=title,
-        xaxis_tickangle=-45,
-        height=max(400, 20 * len(years_desc)),
-        margin=dict(l=80, r=40, t=60, b=120),
+        title=dict(text=title, x=0.02, font=dict(size=15)),
+        xaxis=dict(tickangle=-30, side="top", tickfont=dict(size=11)),
+        yaxis=dict(tickfont=dict(size=10)),
+        height=max(420, 22 * len(years_desc)),
+        margin=dict(l=70, r=40, t=120, b=40),
+        plot_bgcolor="white",
     )
 
     if save_path is not None:
@@ -125,14 +130,15 @@ def plot_topic_trends(
     settings: "TemporalSettings | None" = None,
     topics: list[str] | None = None,
     save_path: Path | None = None,
+    top_n: int = 8,
+    emphasize_rolling: bool = True,
 ) -> Any:
-    """Line chart: topic connectivity % over time, with optional rolling average.
+    """Line chart: topic connectivity % over time.
 
-    Args:
-        table: ConnectivityTable from TemporalAnalyzer.
-        settings: TemporalSettings for rolling window config.
-        topics: specific topics to show; if None show all in table.topic_names.
-        save_path: if provided, write HTML here.
+    Defaults to the top-N topics by mean prevalence so the plot stays readable
+    on a corpus with 10+ topics. The rolling average is drawn as a solid line
+    and the raw year-by-year series fades to a dotted secondary line so the
+    overall trend dominates and noisy single-year spikes do not.
     """
     go, px = _ensure_plotly()
 
@@ -140,53 +146,84 @@ def plot_topic_trends(
     show_topics = topics if topics else table.topic_names
     show_topics = [t for t in show_topics if t in ct.columns]
 
+    if not topics and len(show_topics) > top_n:
+        means = ct[show_topics].mean(axis=0).sort_values(ascending=False)
+        show_topics = list(means.index[:top_n])
+
     rolling_window = getattr(settings, "rolling_window", 5) if settings else 5
     show_rolling = getattr(settings, "show_rolling_average", True) if settings else True
     lc_set = set(table.low_confidence_years)
 
     fig = go.Figure()
 
-    colors = px.colors.qualitative.Plotly
+    palette = (
+        px.colors.qualitative.D3 + px.colors.qualitative.Set2
+    )  # 10 + 8 distinct hues
     for i, topic in enumerate(show_topics):
-        color = colors[i % len(colors)]
+        color = palette[i % len(palette)]
         series = ct[topic].sort_index()
-        fig.add_trace(go.Scatter(
-            x=series.index.tolist(),
-            y=series.values.tolist(),
-            name=topic,
-            line=dict(color=color, width=2),
-            mode="lines+markers",
-            hovertemplate=f"<b>{topic}</b><br>Year: %{{x}}<br>%{{y:.1f}}%<extra></extra>",
-        ))
-        if show_rolling:
+
+        if show_rolling and emphasize_rolling:
+            # Faded raw line, bold rolling line
             rolling = series.rolling(rolling_window, min_periods=1, center=True).mean()
+            fig.add_trace(go.Scatter(
+                x=series.index.tolist(),
+                y=series.values.tolist(),
+                name=topic,
+                legendgroup=topic,
+                line=dict(color=color, width=1, dash="dot"),
+                mode="lines",
+                opacity=0.35,
+                showlegend=False,
+                hovertemplate=f"<b>{topic}</b> (raw)<br>Year: %{{x}}<br>%{{y:.1f}}%<extra></extra>",
+            ))
             fig.add_trace(go.Scatter(
                 x=rolling.index.tolist(),
                 y=rolling.values.tolist(),
-                name=f"{topic} ({rolling_window}yr avg)",
-                line=dict(color=color, width=1.5, dash="dash"),
+                name=topic,
+                legendgroup=topic,
+                line=dict(color=color, width=2.6),
                 mode="lines",
-                showlegend=False,
-                hovertemplate=f"<b>{topic} ({rolling_window}yr avg)</b><br>Year: %{{x}}<br>%{{y:.1f}}%<extra></extra>",
+                hovertemplate=(
+                    f"<b>{topic}</b> ({rolling_window}-yr avg)"
+                    "<br>Year: %{x}<br>%{y:.1f}%<extra></extra>"
+                ),
+            ))
+        else:
+            fig.add_trace(go.Scatter(
+                x=series.index.tolist(),
+                y=series.values.tolist(),
+                name=topic,
+                line=dict(color=color, width=2),
+                mode="lines+markers",
+                marker=dict(size=4),
+                hovertemplate=f"<b>{topic}</b><br>Year: %{{x}}<br>%{{y:.1f}}%<extra></extra>",
             ))
 
-    # Shade low-confidence years
-    all_years = sorted(ct.index.tolist())
-    for yr in all_years:
-        if yr in lc_set:
-            fig.add_vrect(
-                x0=yr - 0.5, x1=yr + 0.5,
-                fillcolor="LightGray", opacity=0.3, line_width=0,
-            )
+    # Subtle gray bands for low-confidence years
+    for yr in lc_set:
+        fig.add_vrect(
+            x0=yr - 0.5, x1=yr + 0.5,
+            fillcolor="LightGray", opacity=0.18, line_width=0,
+        )
 
+    suffix = f"top {len(show_topics)}" if topics is None and len(show_topics) < len(table.topic_names) else f"{len(show_topics)} topics"
     fig.update_layout(
-        title=f"Topic prevalence over time — {table.track}",
+        title=f"Topic prevalence over time — {table.track} ({suffix})",
         xaxis_title="Year",
         yaxis_title="% of papers in topic",
-        yaxis=dict(range=[0, None]),
+        yaxis=dict(range=[0, None], gridcolor="#eaeaea"),
+        xaxis=dict(gridcolor="#eaeaea", dtick=5),
         hovermode="x unified",
-        legend=dict(orientation="h", y=-0.2),
-        height=500,
+        legend=dict(
+            orientation="v",
+            x=1.02, y=1.0,
+            xanchor="left",
+            font=dict(size=10),
+        ),
+        height=520,
+        margin=dict(l=60, r=200, t=60, b=50),
+        plot_bgcolor="white",
     )
 
     if save_path is not None:

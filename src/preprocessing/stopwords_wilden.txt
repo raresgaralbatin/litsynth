@@ -1,0 +1,103 @@
+# Custom stopwords for the Wilden (March 1991) replication corpus.
+# Mirrors the Wilden et al. (2018) Appendix A2 preprocessing decisions:
+#   - Leximancer default stop list (common English words: handled by spaCy)
+#   - Supplemented with formatting noise: "et", "al.", "table", "figure"
+#     (spaCy POS filter drops these as non-nouns; included here for safety)
+#   - Deleted concepts common in academic writing: "respondent", "literature",
+#     "significant" (Wilden appendix A2, verbatim)
+#   - Excluded name-like concepts = words starting with capital letter
+#     (handled by spaCy POS filtering; proper nouns excluded via NER/POS)
+
+# --- Academic boilerplate (same as Wilden 2018 appendix A2 guidance) ---
+study
+result
+finding
+analysis
+method
+approach
+datum
+sample
+measure
+variable
+hypothesis
+conclusion
+literature
+paper
+article
+author
+figure
+table
+section
+note
+respondent
+questionnaire
+number
+type
+form
+level
+factor
+item
+group
+effect
+difference
+relationship
+association
+score
+value
+mean
+rate
+term
+review
+aim
+purpose
+implication
+contribution
+limitation
+future
+research
+
+# --- Corpus-specific: focal author name ---
+# "march" appears in nearly every abstract (citations to March 1991).
+# Excluding it prevents it from dominating the co-occurrence graph.
+march
+
+# --- Determiner / pronoun-like noise that occasionally survives POS filtering ---
+another
+something
+anything
+everyone
+something
+one
+many
+several
+various
+particular
+
+# --- Publisher boilerplate (very common in WoS abstracts that include the
+#     copyright line, e.g. "Copyright (c) 2014 John Wiley & Sons. All rights
+#     reserved."). Without these, Louvain forms a spurious "copyright" community.
+copyright
+right
+reserve
+reserved
+wiley
+john_wiley
+john_wiley_sons
+sons
+ltd
+publish
+publisher
+publication
+publication_inc
+springer
+elsevier
+sage
+emerald
+taylor
+francis
+mcgraw
+pearson
+press
+inc
+academy
+journal

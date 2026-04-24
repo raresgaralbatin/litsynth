@@ -1,0 +1,29 @@
+paths:
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  data_outputs: "data/outputs"
+  # Wilden-specific stopwords: same academic boilerplate, focal author is "march"
+  stopwords: "src/preprocessing/stopwords_wilden.txt"
+
+preprocessing:
+  min_token_length: 3
+  max_vocab_size: 50000
+  bigram_min_count: 10    # higher threshold for larger corpus (3,876 vs 544 papers)
+  bigram_threshold: 15.0
+  trigram_min_count: 5
+  trigram_threshold: 10.0
+  spacy_model: "en_core_sci_lg"
+  spacy_fallback_models:
+    - "en_core_sci_scibert"
+    - "en_core_web_lg"
+    - "en_core_web_md"
+    - "en_core_web_sm"
+  batch_size: 64
+  allowed_pos: ["NOUN", "PROPN", "ADJ"]
+
+ingestion:
+  source: "wos"
+  source_config: "config/sources/wos.yaml"
+
+reproducibility:
+  random_seed: 42

@@ -1,5 +1,7 @@
 # Data — raw inputs and reference docs (proprietary/large, not for VCS)
 data/raw/*
+!data/raw/wilden_source/
+data/raw/wilden_source/*
 docs/reference/*
 
 # Processed data: derived from raw via pipeline, reproducible — not for VCS

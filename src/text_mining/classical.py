@@ -1205,8 +1205,8 @@ def save_classical_outputs(
     lda: ClassicalResult,
     nmf: ClassicalResult,
     tfidf: TFIDFResult,
-    comparison: ComparisonResult,
-    output_dir: Path,
+    comparison: ComparisonResult | None = None,
+    output_dir: Path | None = None,
     lsa: ClassicalResult | None = None,
 ) -> None:
     """Write all Track C artifacts to output_dir.
@@ -1276,7 +1276,11 @@ def save_classical_outputs(
         )
         logger.info("Saved coherence_grid_%s.csv", result.method)
 
-    # Comparison report JSON (backward-compatible + extended)
+    # Comparison artifacts only if a ComparisonResult was supplied.
+    # Cross-model comparison is optional — each method is useful on its own.
+    if comparison is None:
+        return
+
     irbo_dict: dict[str, object] = {}
     if not comparison.irbo_matrix.empty:
         irbo_dict = {
@@ -1304,7 +1308,6 @@ def save_classical_outputs(
     )
     logger.info("Saved comparison_report.json")
 
-    # Tabular outputs
     comparison.coherence_table.to_csv(output_dir / "comparison_table.csv", index=False)
     logger.info("Saved comparison_table.csv")
 
