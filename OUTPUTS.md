@@ -21,13 +21,15 @@ subfolders:
 
 ```
 {run_id}/
-├── papers_index.csv     ← uid → title, authors, year, doi
-├── run_summary.json     ← dataset, config, paper count, vocab size
-├── cooccurrence/        ← Track A — co-occurrence + Louvain (Wilden Leximancer replica)
-├── classical/           ← Track C — LSA + LDA + NMF on a shared TF-IDF
-├── bertopic/            ← Track B — SPECTER → UMAP → HDBSCAN → c-TF-IDF
-├── temporal/            ← Wilden Appendix A5 connectivity tables, four tracks
-└── evaluation/          ← cross-track coherence/diversity/stability ranking
+├── papers_index.csv          ← uid → title, authors, year, doi (plain corpus catalogue)
+├── all_methods_papers.xlsx   ← ★ cross-method comparison table (one row per paper, one column group per method)
+├── all_methods_papers.csv    ← same as above, plain CSV
+├── run_summary.json          ← dataset, config, paper count, vocab size
+├── cooccurrence/             ← Track A — co-occurrence + Louvain (Wilden Leximancer replica)
+├── classical/                ← Track C — LSA + LDA + NMF on a shared TF-IDF
+├── bertopic/                 ← Track B — SPECTER → UMAP → HDBSCAN → c-TF-IDF
+├── temporal/                 ← Wilden Appendix A5 connectivity tables, four tracks
+└── evaluation/               ← cross-track coherence/diversity/stability ranking
 ```
 
 ---
@@ -85,7 +87,13 @@ Folder: `bertopic/`
 | `topic_info.csv` | Per-topic: id, size, label, top words. |
 | `topic_keywords.json` | Same info, machine-readable, with a `label_llm` slot for hand-curated names (filled when an Anthropic API key is available — labels are absent for the wilden run). |
 | `doc_topics.parquet` | Per-paper topic assignment with outlier flag (parquet for downstream code). |
-| **`papers.csv`** | **Same per-paper assignment as the parquet, joined to title + authors.** Sorted by topic, then by topic_probability desc. `is_outlier=True` rows were originally outliers under HDBSCAN and have been reassigned to their nearest topic via BERTopic's `reduce_outliers(strategy="distributions")`. |
+| **`papers.csv`** | **Same per-paper assignment as the parquet, joined to title + authors.** Sorted by topic, then by topic_probability desc. Every paper in the corpus appears here — papers without an abstract are embedded on title alone (SPECTER handles that fine). `is_outlier=True` rows were originally outliers under HDBSCAN and have been reassigned to their nearest topic via BERTopic's `reduce_outliers(strategy="distributions")`. |
+
+**Input text:** all four tracks (cooccurrence, BERTopic, LSA, LDA, NMF) operate
+on the same per-paper text — the title and abstract concatenated. Titles are
+*not* used in isolation. For papers without an abstract the title alone is
+fed in (the cooccurrence and classical tracks have always done this; BERTopic
+now does too).
 | `embeddings_2d.npy` | Cached UMAP coords (lets you regenerate the scatter without re-running embeddings). |
 | `bertopic_model/` | Native BERTopic save (safetensors) — load with `BERTopic.load(path)` if you want to query the model interactively. |
 
@@ -173,6 +181,52 @@ method, sample, key findings, theoretical framing) per paper into a strict
 Pydantic schema. It is currently **not run for either dataset** — the
 notebook (`notebooks/03d_llm_extraction.ipynb`) ships with a mock pipeline
 that lets you inspect the schema without spending API budget. We will test real runs later on and compare frontline AI models.
+
+---
+
+---
+
+## Cross-method comparison table — `all_methods_papers.{xlsx,csv}`
+
+This is the quick-view for comparing how LDA, NMF, LSA, and BERTopic assign
+the same paper to topics. Open `all_methods_papers.xlsx` in Excel or Numbers.
+
+**Structure — 20 columns, one row per paper:**
+
+| Column group | Columns |
+|---|---|
+| Paper identity | `uid`, `title`, `authors`, `year`, `doi` |
+| Co-occurrence | `cooc_community` (Louvain community name), `cooc_strength_pct` (% of matched tokens that belong to the primary community — 100 % means the paper's vocabulary is entirely in one community; lower = span multiple) |
+| LDA | `lda_topic_id`, `lda_topic_label` (top keywords), `lda_topic_prob` |
+| NMF | `nmf_topic_id`, `nmf_topic_label`, `nmf_topic_prob` |
+| LSA | `lsa_topic_id`, `lsa_topic_label`, `lsa_topic_prob` |
+| BERTopic | `bertopic_topic_id`, `bertopic_topic_label`, `bertopic_topic_prob`, `bertopic_is_outlier` |
+
+**Default sort:** `lda_topic_id` ascending, then `lda_topic_prob` descending,
+so papers in the same LDA topic cluster together and the most representative
+paper (highest probability) sits at the top of each block.
+
+**How to use it for manual review:**
+
+1. Enable column filters (already set in the xlsx). Filter or sort by
+   `lda_topic_label` to focus on one theme at a time.
+2. Check whether `nmf_topic_label` and `bertopic_topic_label` in those rows
+   point to the same theme. When three methods agree, the finding is robust
+   and method-independent. When they disagree, the paper sits at the
+   boundary between themes and may warrant manual inspection.
+3. `*_topic_prob` tells you how confidently the model placed that paper. A
+   low probability (< 0.20 for LDA/NMF, < 0.30 for BERTopic) means the
+   model was uncertain — those are good candidates for manual re-coding.
+4. `cooc_strength_pct` < 50 on a paper means its vocabulary spans multiple
+   co-occurrence communities equally; don't over-interpret its community label.
+5. `bertopic_is_outlier = True` marks a paper that HDBSCAN initially could
+   not place in any cluster and was later re-assigned to its nearest topic —
+   treat these assignments with extra scepticism.
+
+**Important note on topic labels:** each method discovers its own topic
+vocabulary independently, so `lda_topic_id = 3` and `bertopic_topic_id = 3`
+are unrelated. Always read the label columns, not the IDs, when comparing
+across methods.
 
 ---
 

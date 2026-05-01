@@ -226,7 +226,11 @@ class BERTopicModel:
         # BERTopic's c-TF-IDF operates on raw text with its own tokenizer,
         # not on our pre-tokenized sequences. This is by design — BERTopic
         # needs the original word forms for its CountVectorizer.
-        papers_with_text = [p for p in corpus.papers if p.abstract]
+        # Papers with only a title (no abstract) are still included — SPECTER
+        # was trained on title+abstract but handles title-only inputs fine,
+        # and dropping them would leave the supervisor missing ~12% of the
+        # corpus from the BERTopic view.
+        papers_with_text = [p for p in corpus.papers if p.abstract or p.title]
         texts = []
         for p in papers_with_text:
             parts = []
@@ -238,7 +242,13 @@ class BERTopicModel:
         uids = [p.uid for p in papers_with_text]
         years = [p.year for p in papers_with_text]
         n_docs = len(texts)
-        logger.info("BERTopic: %d documents with text (out of %d total).", n_docs, len(corpus.papers))
+        n_title_only = sum(
+            1 for p in papers_with_text if p.title and not p.abstract
+        )
+        logger.info(
+            "BERTopic: %d documents with text (out of %d total; %d title-only).",
+            n_docs, len(corpus.papers), n_title_only,
+        )
 
         # Step 1 — Embedding
         logger.info("Step 1: computing document embeddings…")
