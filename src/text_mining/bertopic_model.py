@@ -222,32 +222,25 @@ class BERTopicModel:
         """
         cfg = self.config
 
-        # Collect texts: title + abstract for each paper that has text.
+        # Restrict to papers with an abstract. Same filter as the
+        # preprocessing pipeline so all tracks operate on the same subset.
         # BERTopic's c-TF-IDF operates on raw text with its own tokenizer,
-        # not on our pre-tokenized sequences. This is by design — BERTopic
-        # needs the original word forms for its CountVectorizer.
-        # Papers with only a title (no abstract) are still included — SPECTER
-        # was trained on title+abstract but handles title-only inputs fine,
-        # and dropping them would leave the supervisor missing ~12% of the
-        # corpus from the BERTopic view.
-        papers_with_text = [p for p in corpus.papers if p.abstract or p.title]
+        # not on our pre-tokenized sequences — BERTopic needs the original
+        # word forms for its CountVectorizer.
+        papers_with_text = [p for p in corpus.papers if p.abstract]
         texts = []
         for p in papers_with_text:
             parts = []
             if p.title:
                 parts.append(p.title)
-            if p.abstract:
-                parts.append(p.abstract)
+            parts.append(p.abstract)
             texts.append(" ".join(parts))
         uids = [p.uid for p in papers_with_text]
         years = [p.year for p in papers_with_text]
         n_docs = len(texts)
-        n_title_only = sum(
-            1 for p in papers_with_text if p.title and not p.abstract
-        )
         logger.info(
-            "BERTopic: %d documents with text (out of %d total; %d title-only).",
-            n_docs, len(corpus.papers), n_title_only,
+            "BERTopic: %d documents with abstract (out of %d total).",
+            n_docs, len(corpus.papers),
         )
 
         # Step 1 — Embedding

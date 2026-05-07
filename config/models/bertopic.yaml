@@ -23,11 +23,14 @@ embeddings:
   cache_path: "data/processed/embeddings_specter.npy"
 
 umap:
-  # n_neighbors=10: smaller than default (15) because our corpus is small (~477).
-  # With 477 points, 15 neighbors means each point's neighborhood covers ~3% of
-  # the corpus, which over-smooths local structure. 10 preserves tighter clusters
-  # while still providing enough neighbors for stable manifold estimation.
-  n_neighbors: 10
+  # n_neighbors=20: chosen by the grid-search tuner (scripts/tune_bertopic.py;
+  # full report under data/tuning/bertopic_tuning_*.md). Larger neighbourhoods
+  # than the BERTopic default (15) push UMAP toward more global structure,
+  # which on a small academic corpus (~477 abstracts) yields coarser, more
+  # thematically distinct clusters. The previous value of 10 over-fragmented
+  # the corpus into 25+ topics; 20 yields ~11 well-separated themes with the
+  # highest composite (coherence × diversity × topic-count penalty) score.
+  n_neighbors: 20
   # n_components=5: latent dimensions for HDBSCAN clustering input.
   # Higher than the typical 2D visualization reduction because HDBSCAN needs
   # richer distance information. 5 dims retains more structure than 2-3 while
@@ -46,18 +49,16 @@ umap:
   # random_state: set at runtime from settings.reproducibility.random_seed
 
 hdbscan:
-  # min_cluster_size=8: the minimum number of documents to form a topic.
-  # For 477 documents, if we want ~10-15 topics, each topic averages ~30-50 docs.
-  # Setting min_cluster_size=8 allows smaller niche topics (e.g., "autotelic
-  # personality") to emerge without being absorbed into larger clusters.
-  # Too small (e.g., 3) creates many noise topics; too large (e.g., 20) misses
-  # genuine small research streams.
-  min_cluster_size: 8
-  # min_samples=3: controls how conservative HDBSCAN is about noise.
-  # Lower values (1-2) assign more borderline documents to clusters;
-  # higher values (5+) mark more documents as outliers.
-  # 3 is a moderate choice for a small academic corpus.
-  min_samples: 3
+  # min_cluster_size=15: chosen by the grid-search tuner. With ~477 abstracts,
+  # 15 yields topics averaging ~32 papers — granular enough to surface niche
+  # research streams but large enough to be statistically stable. The previous
+  # value of 8 produced 25+ topics where several were near-duplicates that
+  # confused the supervisor's manual review.
+  min_cluster_size: 15
+  # min_samples=5: chosen by the tuner. Larger values mark more documents as
+  # outliers (which we then re-assign with reduce_outliers below). 5 produces
+  # cleaner cluster cores than 3 and pairs well with min_cluster_size=15.
+  min_samples: 5
   # eom (Excess of Mass): default and recommended cluster selection method.
   # Selects clusters that persist across the widest range of density thresholds.
   # Alternative "leaf" produces more fine-grained clusters but tends to over-split

@@ -52,15 +52,26 @@ class WoSLoader(DataLoader):
 
         run_id = sha256(config_yaml_bytes + source_file_bytes)[:12]
 
+        Accepts either a single file or a directory of .txt files (WoS plain-
+        text export, often split into 1000-record chunks). For a directory,
+        the hash is computed over the deterministically-sorted file contents
+        so that the run_id is stable.
+
         Args:
-            path: Path to the source Excel file.
+            path: Path to the source file (.xls/.xlsx/.txt) or a directory
+                  containing one or more WoS plain-text exports.
             config_path: Path to the WoS YAML config file.
 
         Returns:
             12-character hex string.
         """
         config_bytes = config_path.read_bytes()
-        file_bytes = path.read_bytes()
+        if path.is_dir():
+            file_bytes = b""
+            for sub in sorted(p for p in path.iterdir() if p.suffix.lower() == ".txt"):
+                file_bytes += sub.read_bytes()
+        else:
+            file_bytes = path.read_bytes()
         digest = hashlib.sha256(config_bytes + file_bytes).hexdigest()
         return digest[:12]
 
@@ -114,8 +125,30 @@ class WoSLoader(DataLoader):
     # ------------------------------------------------------------------
 
     def _load_dataframe(self, path: Path) -> pd.DataFrame:
-        """Read the Excel file into a DataFrame."""
+        """Read the source into a DataFrame matching the xlsx column schema.
+
+        Dispatches by source type:
+          - directory  → walk all *.txt files, parse as WoS plain-text exports,
+                         concatenate the resulting DataFrames in filename order
+          - .txt file  → parse a single WoS plain-text export
+          - .xls       → pd.read_excel via xlrd
+          - .xlsx etc. → pd.read_excel via openpyxl
+        """
+        if path.is_dir():
+            txt_files = sorted(p for p in path.iterdir() if p.suffix.lower() == ".txt")
+            if not txt_files:
+                raise FileNotFoundError(f"No .txt files in {path}")
+            frames = [_parse_wos_plain_text(f) for f in txt_files]
+            df = pd.concat(frames, ignore_index=True)
+            logger.info(
+                "Loaded WoS plain-text export from %d files (%d records total).",
+                len(txt_files), len(df),
+            )
+            return df
+
         suffix = path.suffix.lower()
+        if suffix == ".txt":
+            return _parse_wos_plain_text(path)
         if suffix == ".xls":
             return pd.read_excel(path, engine="xlrd")
         # .xlsx or other — openpyxl handles it
@@ -232,3 +265,91 @@ class WoSLoader(DataLoader):
             return []
         delimiter = self._delim.get(field, ";")
         return [item.strip() for item in str(val).split(delimiter) if item.strip()]
+
+
+# ---------------------------------------------------------------------------
+# WoS plain-text export parser
+# ---------------------------------------------------------------------------
+#
+# WoS exports records as plain text with two-letter field codes at column 0
+# and 3-space-indented continuation lines. A record begins with PT and ends
+# with ER. Multi-value fields (authors, keywords, references) are written one
+# value per continuation line; single-value text fields (title, abstract) are
+# written wrapped at ~70 chars.
+#
+# We parse straight into a DataFrame whose column names match the .xls export
+# schema in config/sources/wos.yaml — that way the rest of WoSLoader (column
+# mapping → Paper objects) needs no changes whatsoever.
+
+# Mapping from 2-letter WoS codes to the .xls column headers configured in
+# config/sources/wos.yaml. Codes not in this dict are skipped.
+_WOS_TXT_TO_XLSX = {
+    "UT": "UT (Unique WOS ID)",
+    "TI": "Article Title",
+    "AB": "Abstract",
+    "PY": "Publication Year",
+    "AU": "Authors",
+    "DE": "Author Keywords",
+    "ID": "Keywords Plus",
+    "DI": "DOI",
+    "CR": "Cited References",
+    "TC": "Times Cited, WoS Core",
+    "SC": "Research Areas",
+}
+
+# Codes whose continuation lines should be joined with "; " (multi-value
+# fields). Anything else uses a single space (free-text wrap).
+_WOS_TXT_LIST_FIELDS = {"AU", "AF", "DE", "ID", "CR", "WC", "SC"}
+
+
+def _parse_wos_plain_text(path: Path) -> pd.DataFrame:
+    """Parse a WoS plain-text export file into a DataFrame matching xlsx schema."""
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    records: list[dict[str, str]] = []
+    current: dict[str, str] = {}
+    current_code: str | None = None
+
+    for raw in text.splitlines():
+        if not raw or raw.startswith("FN ") or raw.startswith("VR "):
+            # File-level header lines — ignore.
+            continue
+        if raw.startswith("ER"):
+            if current:
+                records.append(current)
+            current = {}
+            current_code = None
+            continue
+        if raw.startswith("EF"):
+            # End of file marker
+            break
+
+        if raw.startswith("   "):  # continuation line
+            if current_code is None:
+                continue
+            cont = raw.strip()
+            if not cont:
+                continue
+            sep = "; " if current_code in _WOS_TXT_LIST_FIELDS else " "
+            current[current_code] = (current[current_code] + sep + cont
+                                     if current_code in current else cont)
+        elif len(raw) >= 2 and raw[2:3] == " ":
+            current_code = raw[:2]
+            value = raw[3:].strip() if len(raw) > 3 else ""
+            current[current_code] = value
+        # else: malformed line — skip silently (WoS exports are usually clean)
+
+    # Convert WoS codes to xlsx column headers; drop anything not mapped.
+    rows = []
+    for rec in records:
+        row = {xlsx_col: rec.get(code, "")
+               for code, xlsx_col in _WOS_TXT_TO_XLSX.items()}
+        rows.append(row)
+    df = pd.DataFrame(rows)
+
+    # Coerce types to match the xlsx export so downstream code can't tell
+    # which format it came from.
+    for numeric_field in ("Publication Year", "Times Cited, WoS Core"):
+        if numeric_field in df.columns:
+            df[numeric_field] = pd.to_numeric(df[numeric_field], errors="coerce")
+
+    return df

@@ -54,9 +54,22 @@ sys.path.insert(0, str(project_root))
 
 
 DATASET_PRESETS = {
-    "flow":   "acb63d619148",
-    "wilden": "c458b5e77c57",
+    "flow":   ("config/base.yaml",        "data/raw/wos.xls"),
+    "wilden": ("config/wilden_base.yaml", "data/raw/wilden_source_enhanced"),
 }
+
+
+def _resolve_run_id(dataset: str) -> str:
+    """Compute the run_id for a dataset preset (config + source bytes)."""
+    cfg, data = DATASET_PRESETS[dataset]
+    from src.config import get_settings, load_source_config
+    from src.ingestion.wos import WoSLoader
+    settings = get_settings(project_root / cfg)
+    src_cfg = load_source_config(project_root / "config" / "sources" / "wos.yaml")
+    loader = WoSLoader(src_cfg, settings)
+    return loader.compute_run_id(
+        project_root / data, project_root / "config" / "sources" / "wos.yaml"
+    )
 
 # Column widths (chars) for the Excel sheet.
 _EXCEL_COL_WIDTHS: dict[str, int] = {
@@ -403,11 +416,11 @@ def main() -> None:
 
     if args.all:
         for ds in sorted(DATASET_PRESETS.keys()):
-            process_run(DATASET_PRESETS[ds])
+            process_run(_resolve_run_id(ds))
     elif args.run_id:
         process_run(args.run_id)
     elif args.dataset:
-        process_run(DATASET_PRESETS[args.dataset])
+        process_run(_resolve_run_id(args.dataset))
     else:
         parser.error("Provide --dataset, --run-id, or --all")
 

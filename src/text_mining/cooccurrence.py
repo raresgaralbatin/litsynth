@@ -852,8 +852,8 @@ def _build_pyvis_html(
     result: CooccurrenceResult,
     output_path: Path,
     min_community_size: int = 5,
-    max_visible_nodes: int = 120,
-    edge_pmi_quantile: float = 0.50,
+    max_visible_nodes: int = 90,
+    edge_pmi_quantile: float = 0.60,
 ) -> None:
     """Build an interactive pyvis HTML visualization of the concept network.
 
@@ -862,13 +862,16 @@ def _build_pyvis_html(
         are usually publisher boilerplate or POS-filter slip-throughs and create
         visual noise without thematic content.
       - Caps to top ``max_visible_nodes`` by document frequency so dense
-        graphs stay readable.
+        graphs stay readable; 90 keeps each node's label legible at default zoom.
       - Drops the bottom ``edge_pmi_quantile`` fraction of edges so only the
-        most informative co-occurrence links are drawn.
+        most informative co-occurrence links are drawn (default 0.60 is
+        aggressive but produces clean community boundaries).
       - Sqrt scaling on node size — large nodes don't dominate the view.
       - Bigger, anti-collision repulsion so communities visually separate.
       - White background and black labels (more readable on a screen and prints
         cleanly for slides).
+      - Coloured legend appended below the graph so the supervisor can map
+        community colour → name without hovering individual nodes.
     """
     try:
         from pyvis.network import Network
@@ -1008,6 +1011,47 @@ def _build_pyvis_html(
         )
 
     net.write_html(str(output_path))
+
+    # Post-process: inject an inline legend (community colour → label) below
+    # the pyvis canvas. pyvis offers no native legend, but a quick HTML insert
+    # turns the network from "what does each colour mean?" into a one-glance
+    # readable diagram.
+    visible_community_sizes = Counter(
+        partition[n] for n in visible_nodes
+    )
+    legend_items = sorted(
+        ((cid, comm_color[cid], community_names.get(cid, str(cid)),
+          visible_community_sizes[cid])
+         for cid in keep_communities if cid in visible_community_sizes),
+        key=lambda x: -x[3],  # largest community first
+    )
+    legend_html = (
+        "<div style=\"font-family:system-ui,sans-serif;"
+        "padding:14px 22px;background:#fafafa;border-top:1px solid #e0e0e0;\">"
+        "<div style=\"font-size:13px;color:#555;margin-bottom:8px;\">"
+        "<b>Communities (colour-coded):</b> click a community label below or "
+        "hover any node for details. Bottom-right buttons let you zoom/pan."
+        "</div>"
+        "<div style=\"display:flex;flex-wrap:wrap;gap:14px;\">"
+    )
+    for cid, color, name, size in legend_items:
+        legend_html += (
+            "<span style=\"display:inline-flex;align-items:center;"
+            "font-size:13px;color:#1a1a1a;\">"
+            f"<span style=\"display:inline-block;width:14px;height:14px;"
+            f"background:{color};border:1px solid #888;margin-right:6px;"
+            "border-radius:3px;\"></span>"
+            f"<b>{name}</b><span style=\"color:#888;margin-left:5px;\">"
+            f"({size} concepts)</span></span>"
+        )
+    legend_html += "</div></div>"
+
+    html = output_path.read_text(encoding="utf-8")
+    # pyvis closes its container with </div></body> at the end. Inject the
+    # legend just before </body> so it sits beneath the graph.
+    if "</body>" in html:
+        html = html.replace("</body>", legend_html + "</body>", 1)
+        output_path.write_text(html, encoding="utf-8")
 
 
 def _build_connectivity_heatmap(

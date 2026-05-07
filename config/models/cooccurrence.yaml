@@ -9,8 +9,10 @@ window_size: 5
 
 # Minimum number of documents a concept must appear in to enter the vocabulary.
 # Filters hapax legomena and near-hapax: concepts too rare to have stable PMI estimates.
-# 3 is conservative for a 544-paper corpus (~0.6% prevalence floor).
-min_concept_freq: 3
+# 4 is the right floor for a ~480-abstract corpus (~0.8% prevalence) — drops noise
+# concepts that survived POS filtering but appear in too few abstracts to anchor a
+# coherent community. (run-time override bumps this for the larger Wilden corpus.)
+min_concept_freq: 4
 
 # PMI threshold below which edges are dropped from the graph.
 # 0.0 keeps all edges where co-occurrence is above chance (positive PMI only).
@@ -18,14 +20,16 @@ min_concept_freq: 3
 min_pmi: 0.0
 
 # Minimum raw co-occurrence count required to even compute PMI for a pair.
-# Prevents PMI from inflating for pairs seen together only once (PMI is unreliable
-# at very low counts due to sampling noise).
-min_edge_weight: 2
+# Prevents PMI from inflating for pairs seen together only once or twice
+# (PMI is statistically unreliable at very low counts; we want links anchored
+# by repeated co-mentions).
+min_edge_weight: 3
 
 # Maximum number of concepts in the vocabulary (top-N by document frequency).
-# 300 balances coverage with graph readability. Leximancer typically uses 80–200 concepts;
-# we use 300 to preserve more long-tail academic concepts for Gephi exploration.
-max_concepts: 300
+# 200 keeps the network focused on the dominant academic vocabulary. Leximancer
+# typically uses 80–200 concepts; 200 lets us preserve some long-tail concepts
+# for Gephi exploration without flooding the pyvis viewer.
+max_concepts: 200
 
 # How many top concepts to surface per Louvain community in the summary output.
 # 10 gives a readable cluster label without becoming a word list.

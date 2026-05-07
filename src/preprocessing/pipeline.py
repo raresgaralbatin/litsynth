@@ -117,11 +117,15 @@ class Preprocessor:
         """Full preprocessing pipeline."""
         cfg = self.settings.preprocessing
 
-        # 1. Drop papers without usable text
-        valid_papers = [p for p in papers if p.abstract or p.title]
+        # 1. Drop papers without an abstract. Topic modelling on title alone
+        #    produces unreliable assignments (titles are too short to give a
+        #    stable lexical signal), so we restrict the corpus to papers that
+        #    actually carry an abstract — same filter for every track so the
+        #    methods are directly comparable.
+        valid_papers = [p for p in papers if p.abstract]
         dropped = len(papers) - len(valid_papers)
         if dropped:
-            logger.info("Dropped %d papers with no title or abstract.", dropped)
+            logger.info("Dropped %d papers with no abstract.", dropped)
 
         # 2. Build per-paper text (title + abstract)
         texts: list[str] = [self._get_text(p) for p in valid_papers]

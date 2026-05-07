@@ -48,8 +48,12 @@ DATASET_PRESETS = {
         "label": "FLOW (Csikszentmihalyi 1975)",
     },
     "wilden": {
+        # Aligned with the team's working format: a directory of WoS plain-text
+        # exports (the new full Wilden corpus, ~5,111 records). The WoSLoader
+        # walks all *.txt files in the directory, parses them into the same
+        # column schema as the .xls export, and concatenates.
         "config": project_root / "config" / "wilden_base.yaml",
-        "data": project_root / "data" / "raw" / "wilden_march1991.xlsx",
+        "data": project_root / "data" / "raw" / "wilden_source_enhanced",
         "label": "WILDEN (March 1991) replication",
     },
 }
@@ -232,6 +236,20 @@ def main(
         with BERTOPIC_CONFIG_PATH.open() as f:
             bt_config = yaml.safe_load(f)
 
+        # The yaml defaults are tuned for small corpora (~500 abstracts); for
+        # larger corpora the same params over-fragment into 50+ topics. Scale
+        # min_cluster_size, n_neighbors, min_samples up — values chosen by the
+        # extended-grid tuner (data/tuning/bertopic_tuning_*.md), giving the
+        # highest coherence on the wilden corpus.
+        if n_docs > 2000:
+            bt_config["hdbscan"]["min_cluster_size"] = 50
+            bt_config["hdbscan"]["min_samples"]     = 5
+            bt_config["umap"]["n_neighbors"]        = 30
+            log.info(
+                "  [override] BERTopic: min_cluster_size=50, n_neighbors=30, "
+                "min_samples=5 (large-corpus tuning)"
+            )
+
         bertopic_dir = output_base / "bertopic"
         if (bertopic_dir / "topic_barchart.html").exists():
             log.info("  [resume] bertopic artefacts already present — skipping")
@@ -248,98 +266,11 @@ def main(
     else:
         log.info("\n[PART 3b] BERTopic — SKIPPED (--skip-bertopic or --only-fast)")
 
-    # -------------------------------------------------------------------
-    # Part 4: Temporal analysis
-    # -------------------------------------------------------------------
-    if not only_fast:
-        log.info("\n[PART 4] Temporal analysis")
-        t0 = time.time()
-        from src.text_mining.temporal import TemporalAnalyzer
-        from src.visualization.temporal_plots import (
-            plot_connectivity_heatmap, plot_topic_trends,
-            plot_four_panel_comparison,
-        )
-
-        temporal_dir = output_base / "temporal"
-        plots_dir = temporal_dir / "plots"
-        plots_dir.mkdir(parents=True, exist_ok=True)
-
-        analyzer = TemporalAnalyzer(
-            config_path=TEMPORAL_CONFIG_PATH,
-            run_id=run_id,
-            outputs_base=project_root / settings.paths.data_outputs,
-            processed_dir=project_root / settings.paths.data_processed,
-        )
-
-        tables = analyzer.build_all_connectivity_tables()
-        for track, ct in tables.items():
-            log.info("  %s: %d years x %d topics", track, *ct.table.shape)
-
-        written = analyzer.save_connectivity_outputs(tables, temporal_dir)
-        for track, paths in written.items():
-            for p in paths:
-                log.info("  Saved: %s", p.name)
-
-        for track, ct in tables.items():
-            plot_connectivity_heatmap(
-                ct, save_path=plots_dir / f"connectivity_heatmap_{track}.html"
-            )
-            plot_topic_trends(
-                ct, settings=analyzer.settings,
-                save_path=plots_dir / f"topic_trends_{track}.html",
-            )
-
-        import matplotlib
-        matplotlib.use("Agg")
-        plot_four_panel_comparison(
-            tables, save_path=plots_dir / "four_panel_comparison.png"
-        )
-        import matplotlib.pyplot as plt
-        plt.close("all")
-
-        log.info("Part 4 done in %.1fs", time.time() - t0)
-
-    # -------------------------------------------------------------------
-    # Part 5: Evaluation
-    # -------------------------------------------------------------------
-    if not only_fast:
-        log.info("\n[PART 5] Model evaluation")
-        t0 = time.time()
-        from src.evaluation.comparison import ModelComparator
-        from src.visualization.evaluation_plots import save_evaluation_plots
-
-        comparator = ModelComparator(
-            config_path=EVAL_CONFIG_PATH,
-            run_id=run_id,
-            outputs_base=project_root / settings.paths.data_outputs,
-            processed_dir=project_root / settings.paths.data_processed,
-        )
-
-        models = comparator.discover_models()
-        log.info("Discovered %d models: %s",
-                 len(models), [m.name for m in models])
-
-        report = comparator.run_all(models)
-        log.info("Ranking: %s", " > ".join(report.ranked_models))
-        log.info(
-            "Best model: %s (composite=%.4f)",
-            report.best_model,
-            max(ev.composite_score for ev in report.models),
-        )
-
-        with EVAL_CONFIG_PATH.open() as f:
-            eval_cfg = yaml.safe_load(f)
-        threshold = eval_cfg.get("comparison", {}).get(
-            "highlight_threshold", 0.5
-        )
-
-        eval_plots_dir = (
-            project_root / settings.paths.data_outputs / run_id
-            / "evaluation" / "plots"
-        )
-        save_evaluation_plots(report, eval_plots_dir, highlight_threshold=threshold)
-
-        log.info("Part 5 done in %.1fs", time.time() - t0)
+    # Temporal analysis (parts 4) and cross-track evaluation (part 5) are
+    # currently disabled — we are focusing on the per-track topic-modelling
+    # outputs while the supervisor reviews method fit. The TemporalAnalyzer
+    # and ModelComparator code remains in src/ so they can be re-enabled
+    # later without re-implementing.
 
     # -------------------------------------------------------------------
     # Summary
