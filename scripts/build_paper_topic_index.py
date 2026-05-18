@@ -54,21 +54,31 @@ sys.path.insert(0, str(project_root))
 
 
 DATASET_PRESETS = {
-    "flow":   ("config/base.yaml",        "data/raw/wos.xls"),
-    "wilden": ("config/wilden_base.yaml", "data/raw/wilden_source_enhanced"),
+    "flow":   ("config/base.yaml",        "data/raw/wos.xls",                       "config/sources/wos.yaml",    "wos"),
+    "wilden": ("config/wilden_base.yaml", "data/raw/wilden_source_enhanced",         "config/sources/wos.yaml",    "wos"),
+    "csikszentmihalyi": (
+        "config/base.yaml",
+        "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated.csv",
+        "config/sources/scopus.yaml",
+        "scopus",
+    ),
 }
 
 
 def _resolve_run_id(dataset: str) -> str:
-    """Compute the run_id for a dataset preset (config + source bytes)."""
-    cfg, data = DATASET_PRESETS[dataset]
+    """Compute the run_id for a dataset preset."""
+    cfg, data, src_cfg_path, loader_type = DATASET_PRESETS[dataset]
     from src.config import get_settings, load_source_config
-    from src.ingestion.wos import WoSLoader
     settings = get_settings(project_root / cfg)
-    src_cfg = load_source_config(project_root / "config" / "sources" / "wos.yaml")
-    loader = WoSLoader(src_cfg, settings)
+    src_cfg = load_source_config(project_root / src_cfg_path)
+    if loader_type == "scopus":
+        from src.ingestion.scopus import ScopusLoader
+        loader = ScopusLoader(src_cfg, settings)
+    else:
+        from src.ingestion.wos import WoSLoader
+        loader = WoSLoader(src_cfg, settings)
     return loader.compute_run_id(
-        project_root / data, project_root / "config" / "sources" / "wos.yaml"
+        project_root / data, project_root / src_cfg_path
     )
 
 # Column widths (chars) for the Excel sheet.

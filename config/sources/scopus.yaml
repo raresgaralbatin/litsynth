@@ -1,0 +1,40 @@
+source_db: "scopus"
+
+# Maps canonical Paper field names to Scopus CSV export column headers.
+# Column names verified against "Scopus_13.05.2026_Referenced Csikszentmihalyi.csv".
+columns:
+  # uid is constructed from DOI when present; EID is used as fallback (see ScopusLoader).
+  title:          "Title"
+  abstract:       "Abstract"
+  year:           "Year"
+  authors:        "Authors"
+  keywords_author: "Author Keywords"
+  keywords_index:  "Index Keywords"
+  doi:            "DOI"
+  references:     "References"
+  citation_count: "Cited by"
+  eid:            "EID"          # Scopus-specific ID used in uid fallback
+
+# Delimiter used to split multi-value fields in Scopus exports.
+delimiters:
+  authors:        ";"
+  keywords_author: ";"
+  keywords_index:  ";"
+  # References in Scopus CSV use "; " between entries but the field is a
+  # long free-text blob — split on "; " and trim.
+  references:     "; "
+
+# Fields where NaN/missing → empty list.
+optional_list_fields:
+  - keywords_author
+  - keywords_index
+  - references
+
+# Fields where NaN/missing → None.
+optional_scalar_fields:
+  - title
+  - abstract
+  - year
+  - doi
+  - citation_count
+  - eid

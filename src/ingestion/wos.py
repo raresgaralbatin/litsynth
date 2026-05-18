@@ -149,6 +149,10 @@ class WoSLoader(DataLoader):
         suffix = path.suffix.lower()
         if suffix == ".txt":
             return _parse_wos_plain_text(path)
+        if suffix == ".csv":
+            # WoS CSV exports use the same column headers as xlsx. The file
+            # must be UTF-8 or UTF-8-BOM (both handled by python's codec).
+            return pd.read_csv(path, encoding="utf-8-sig", low_memory=False)
         if suffix == ".xls":
             return pd.read_excel(path, engine="xlrd")
         # .xlsx or other — openpyxl handles it

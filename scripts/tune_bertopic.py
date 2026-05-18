@@ -68,8 +68,15 @@ for noisy in ("gensim", "BERTopic", "umap", "hdbscan", "sentence_transformers",
 
 
 DATASET_PRESETS = {
-    "flow":   ("config/base.yaml",        "data/raw/wos.xls"),
-    "wilden": ("config/wilden_base.yaml", "data/raw/wilden_source_enhanced"),
+    "flow":   ("config/base.yaml",        "data/raw/wos.xls",
+               "config/sources/wos.yaml", "wos"),
+    "wilden": ("config/wilden_base.yaml", "data/raw/wilden_source_enhanced",
+               "config/sources/wos.yaml", "wos"),
+    "csikszentmihalyi": (
+        "config/base.yaml",
+        "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated.csv",
+        "config/sources/scopus.yaml", "scopus",
+    ),
 }
 
 
@@ -347,20 +354,24 @@ def write_markdown_summary(df: pd.DataFrame, path: Path, dataset_label: str,
 # ---------------------------------------------------------------------------
 
 def main(dataset: str) -> None:
-    config_path = project_root / DATASET_PRESETS[dataset][0]
-    data_path   = project_root / DATASET_PRESETS[dataset][1]
+    cfg_path, data_rel, src_cfg_rel, loader_type = DATASET_PRESETS[dataset]
+    config_path    = project_root / cfg_path
+    data_path      = project_root / data_rel
+    src_cfg_path   = project_root / src_cfg_rel
 
     from src.config import get_settings, load_source_config
-    from src.ingestion.wos import WoSLoader
     from src.ingestion.base import ProcessedCorpus
     from gensim.corpora import Dictionary
 
     settings = get_settings(config_path)
-    source_cfg = load_source_config(project_root / "config" / "sources" / "wos.yaml")
-    loader = WoSLoader(source_cfg, settings)
-    run_id = loader.compute_run_id(
-        data_path, project_root / "config" / "sources" / "wos.yaml"
-    )
+    source_cfg = load_source_config(src_cfg_path)
+    if loader_type == "scopus":
+        from src.ingestion.scopus import ScopusLoader
+        loader = ScopusLoader(source_cfg, settings)
+    else:
+        from src.ingestion.wos import WoSLoader
+        loader = WoSLoader(source_cfg, settings)
+    run_id = loader.compute_run_id(data_path, src_cfg_path)
     log.info("Dataset: %s, run_id: %s", dataset, run_id)
 
     processed_dir = project_root / settings.paths.data_processed

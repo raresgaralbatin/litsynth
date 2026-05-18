@@ -45,20 +45,41 @@ DATASET_PRESETS = {
     "flow": {
         "config": project_root / "config" / "base.yaml",
         "data": project_root / "data" / "raw" / "wos.xls",
+        "source_config": project_root / "config" / "sources" / "wos.yaml",
         "label": "FLOW (Csikszentmihalyi 1975)",
+        "loader": "wos",
+        # BERTopic tuned on flow corpus (477 abstracts):
+        # scripts/tune_bertopic.py --dataset flow → best composite score
+        "bertopic_override": None,  # yaml defaults apply (min_cluster_size=15, n_neighbors=20, min_samples=5)
     },
     "wilden": {
-        # Aligned with the team's working format: a directory of WoS plain-text
-        # exports (the new full Wilden corpus, ~5,111 records). The WoSLoader
-        # walks all *.txt files in the directory, parses them into the same
-        # column schema as the .xls export, and concatenates.
+        # Full Wilden corpus in the team's WoS plain-text export format.
         "config": project_root / "config" / "wilden_base.yaml",
         "data": project_root / "data" / "raw" / "wilden_source_enhanced",
+        "source_config": project_root / "config" / "sources" / "wos.yaml",
         "label": "WILDEN (March 1991) replication",
+        "loader": "wos",
+        # BERTopic tuned on wilden corpus (4,796 abstracts) — extended grid:
+        # scripts/tune_bertopic.py --dataset wilden --grid extended
+        "bertopic_override": {"min_cluster_size": 50, "min_samples": 5, "n_neighbors": 30},
+    },
+    "csikszentmihalyi": {
+        # Curated Scopus export. Started from 7,331 papers; filtered to 1,862 by
+        # scripts/curate_csikszentmihalyi.py per supervisor's criteria:
+        #   (a) paper must cite at least one work by Mihaly Csikszentmihalyi
+        #   (b) paper must be in a journal from FT50 ∪ ABS≥3 ∪ VHB≥B ∪ ScopusQ1-Marketing
+        # See data/curation/curation_summary.json for full breakdown.
+        "config": project_root / "config" / "base.yaml",
+        "data": project_root / "data" / "raw" / "csikszentmihalyi_source_enhanced"
+                / "csikszentmihalyi_curated.csv",
+        "source_config": project_root / "config" / "sources" / "scopus.yaml",
+        "label": "CSIKSZENTMIHALYI (1975) — curated (FT50/ABS3/VHB-B/Scopus-Q1)",
+        "loader": "scopus",
+        # BERTopic params re-tuned on the curated 1,860-paper corpus —
+        # standard grid winner (see data/tuning/bertopic_tuning_*.md).
+        "bertopic_override": {"min_cluster_size": 20, "min_samples": 5, "n_neighbors": 20},
     },
 }
-
-SOURCE_CONFIG_PATH = project_root / "config" / "sources" / "wos.yaml"
 COOC_CONFIG_PATH = project_root / "config" / "models" / "cooccurrence.yaml"
 CLASSICAL_CONFIG_PATH = project_root / "config" / "models" / "classical.yaml"
 BERTOPIC_CONFIG_PATH = project_root / "config" / "models" / "bertopic.yaml"
@@ -70,6 +91,9 @@ def main(
     config_path: Path,
     data_path: Path,
     label: str,
+    source_config_path: Path | None = None,
+    loader_type: str = "wos",
+    bertopic_override: dict | None = None,
     skip_bertopic: bool = False,
     only_fast: bool = False,
 ) -> None:
@@ -86,12 +110,23 @@ def main(
     log.info("\n[PART 1] Ingestion")
     t0 = time.time()
     from src.config import get_settings, load_source_config
-    from src.ingestion.wos import WoSLoader
 
     settings = get_settings(config_path)
-    source_config = load_source_config(SOURCE_CONFIG_PATH)
-    loader = WoSLoader(source_config, settings)
-    run_id = loader.compute_run_id(data_path, SOURCE_CONFIG_PATH)
+    effective_source_cfg_path = (
+        source_config_path
+        if source_config_path is not None
+        else project_root / "config" / "sources" / "wos.yaml"
+    )
+    source_config = load_source_config(effective_source_cfg_path)
+
+    if loader_type == "scopus":
+        from src.ingestion.scopus import ScopusLoader
+        loader = ScopusLoader(source_config, settings)
+    else:
+        from src.ingestion.wos import WoSLoader
+        loader = WoSLoader(source_config, settings)
+
+    run_id = loader.compute_run_id(data_path, effective_source_cfg_path)
     papers = loader.load(data_path)
 
     log.info("run_id:        %s", run_id)
@@ -236,18 +271,21 @@ def main(
         with BERTOPIC_CONFIG_PATH.open() as f:
             bt_config = yaml.safe_load(f)
 
-        # The yaml defaults are tuned for small corpora (~500 abstracts); for
-        # larger corpora the same params over-fragment into 50+ topics. Scale
-        # min_cluster_size, n_neighbors, min_samples up — values chosen by the
-        # extended-grid tuner (data/tuning/bertopic_tuning_*.md), giving the
-        # highest coherence on the wilden corpus.
-        if n_docs > 2000:
-            bt_config["hdbscan"]["min_cluster_size"] = 50
-            bt_config["hdbscan"]["min_samples"]     = 5
-            bt_config["umap"]["n_neighbors"]        = 30
+        # Apply per-dataset BERTopic overrides when provided. These are chosen
+        # by the empirical grid-search tuner (scripts/tune_bertopic.py) and
+        # documented in data/tuning/bertopic_tuning_*.md. Using per-dataset
+        # overrides rather than corpus-size heuristics is more robust — corpus
+        # structure (breadth, vocabulary diversity) matters as much as size.
+        if bertopic_override:
+            bt_config["hdbscan"]["min_cluster_size"] = bertopic_override["min_cluster_size"]
+            bt_config["hdbscan"]["min_samples"]      = bertopic_override["min_samples"]
+            bt_config["umap"]["n_neighbors"]         = bertopic_override["n_neighbors"]
             log.info(
-                "  [override] BERTopic: min_cluster_size=50, n_neighbors=30, "
-                "min_samples=5 (large-corpus tuning)"
+                "  [override] BERTopic: min_cluster_size=%d, n_neighbors=%d, "
+                "min_samples=%d (per-dataset tuning)",
+                bertopic_override["min_cluster_size"],
+                bertopic_override["n_neighbors"],
+                bertopic_override["min_samples"],
             )
 
         bertopic_dir = output_base / "bertopic"
@@ -322,12 +360,19 @@ def parse_args():
 
     if args.dataset:
         preset = DATASET_PRESETS[args.dataset]
-        args.config = preset["config"]
-        args.data = preset["data"]
+        args.config           = preset["config"]
+        args.data             = preset["data"]
+        args.source_config    = preset.get("source_config")
+        args.loader           = preset.get("loader", "wos")
+        args.bertopic_override = preset.get("bertopic_override")
         if args.label is None:
             args.label = preset["label"]
     elif not (args.config and args.data):
         parser.error("Must provide --dataset or both --config and --data.")
+    else:
+        args.source_config     = None
+        args.loader            = "wos"
+        args.bertopic_override = None
     if args.label is None:
         args.label = f"{args.config.name} | {args.data.name}"
     return args
@@ -339,6 +384,9 @@ if __name__ == "__main__":
         config_path=args.config,
         data_path=args.data,
         label=args.label,
+        source_config_path=getattr(args, "source_config", None),
+        loader_type=getattr(args, "loader", "wos"),
+        bertopic_override=getattr(args, "bertopic_override", None),
         skip_bertopic=args.skip_bertopic,
         only_fast=args.only_fast,
     )
