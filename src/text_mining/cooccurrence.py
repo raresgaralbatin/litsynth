@@ -56,10 +56,21 @@ class CooccurrenceSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     window_size: int = 5
-    min_concept_freq: int = 3
+
+    # Frequency floors scale with corpus size. The effective floor used at
+    # runtime is `max(absolute_floor, int(n_docs * pct))` — the absolute floor
+    # guarantees statistically reliable PMI on small corpora, the percentage
+    # prevents large corpora from being flooded with weakly-evidenced concepts.
+    # Setting *_pct to 0 disables the corpus-proportional component (legacy mode).
+    min_concept_freq: int = 4              # absolute floor (small-corpus)
+    min_concept_freq_pct: float = 0.002    # 0.2% of corpus (kicks in around 2,000+ docs)
+    min_edge_weight: int = 3               # absolute floor
+    min_edge_weight_pct: float = 0.001     # 0.1% of corpus
+
     min_pmi: float = 0.0
-    min_edge_weight: int = 2
-    max_concepts: int = 300
+    # Hard cap for graph readability — kept as an absolute (not corpus-proportional)
+    # because what makes a network readable doesn't grow with corpus size.
+    max_concepts: int = 200
     top_n_per_community: int = 10
     louvain_resolution: float = 1.0
 
@@ -73,17 +84,24 @@ class CooccurrenceSettings(BaseModel):
 class CooccurrenceResult:
     """Output of the full co-occurrence pipeline.
 
-    Carries the graph, partition, community metadata, and connectivity table.
-    Plain dataclass — no validation overhead for internal intermediate data.
+    Carries the graph, partition, community metadata, the second-order
+    similarity matrix, and the connectivity table. Plain dataclass — no
+    validation overhead for internal intermediate data.
     """
 
-    graph: nx.Graph                             # full PMI-weighted concept graph
+    graph: nx.Graph                             # full PMI-weighted concept graph (PPMI ≥ 0)
     partition: dict[str, int]                   # concept → community_id
     community_names: dict[int, str]             # community_id → display name (top node)
     connectivity_df: pd.DataFrame               # rows=years, cols=community names, vals=%
     community_summaries: list[dict[str, Any]]   # per-community stats + top concepts
     run_id: str
     output_dir: Path = field(default_factory=lambda: Path("."))
+    # Second-order (paradigmatic) similarity, computed once and reused by
+    # summaries, pyvis tooltips, and the concept-neighbours CSV.
+    cosine_matrix: Any = None                   # np.ndarray (n_concepts, n_concepts) or None
+    cosine_concepts: list[str] = field(default_factory=list)
+    # Louvain stability bootstrap, populated by ConceptClustering.cluster().
+    stability: dict[str, Any] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -127,10 +145,30 @@ class ConceptExtractor:
         """
         cfg = self.config
 
+        # Resolve effective frequency floors from absolute + percentage of corpus.
+        # Stash them on self so the PMI step (which only sees cfg) picks them up.
+        n_docs = len(corpus.papers)
+        self._eff_min_concept_freq = max(
+            cfg.min_concept_freq, int(n_docs * cfg.min_concept_freq_pct)
+        )
+        self._eff_min_edge_weight = max(
+            cfg.min_edge_weight, int(n_docs * cfg.min_edge_weight_pct)
+        )
+        logger.info(
+            "Effective floors for n_docs=%d: min_concept_freq=%d "
+            "(max of abs=%d, %.1f%%=%d), min_edge_weight=%d "
+            "(max of abs=%d, %.1f%%=%d)",
+            n_docs,
+            self._eff_min_concept_freq, cfg.min_concept_freq,
+            cfg.min_concept_freq_pct * 100, int(n_docs * cfg.min_concept_freq_pct),
+            self._eff_min_edge_weight, cfg.min_edge_weight,
+            cfg.min_edge_weight_pct * 100, int(n_docs * cfg.min_edge_weight_pct),
+        )
+
         # Step 1 — extract noun phrase concepts from raw abstracts
         logger.info(
             "Step 1: extracting noun phrase concepts from %d abstracts…",
-            len(corpus.papers),
+            n_docs,
         )
         concept_doc_freq = self._extract_noun_phrases(corpus)
         logger.info(
@@ -138,14 +176,15 @@ class ConceptExtractor:
             len(concept_doc_freq),
         )
 
-        # Filter by minimum document frequency
+        # Filter by minimum document frequency (effective floor — corpus-aware)
         concept_doc_freq = {
-            c: f for c, f in concept_doc_freq.items() if f >= cfg.min_concept_freq
+            c: f for c, f in concept_doc_freq.items()
+            if f >= self._eff_min_concept_freq
         }
         logger.info(
             "  %d concepts after min_concept_freq=%d filter.",
             len(concept_doc_freq),
-            cfg.min_concept_freq,
+            self._eff_min_concept_freq,
         )
 
         # Cap to top-N by document frequency
@@ -215,11 +254,11 @@ class ConceptExtractor:
             mean_count,
         )
 
-        # Step 3 — PMI weighting
+        # Step 3 — PMI weighting (uses effective min_edge_weight resolved at extract() start)
         logger.info(
             "Step 3: computing PMI weights (min_pmi=%.2f, min_edge_weight=%d)…",
             cfg.min_pmi,
-            cfg.min_edge_weight,
+            self._eff_min_edge_weight,
         )
         total_tokens = sum(token_counts.values())
         # Convert to dense for PMI computation (n ≤ 300, so ≤ 720 KB)
@@ -314,7 +353,13 @@ class ConceptExtractor:
         total_pairs: float,
         cfg: CooccurrenceSettings,
     ) -> np.ndarray:
-        """Compute the PMI matrix from the raw co-occurrence matrix.
+        """Compute the PPMI matrix from the raw co-occurrence matrix.
+
+        We compute Pointwise Mutual Information then keep only positive values
+        (PMI ≥ min_pmi, default 0.0). Clipping negatives at 0 is the standard
+        PPMI weighting recommended in Jurafsky & Martin (2025, Ch. 5) as the
+        baseline for sparse semantic vectors. The values stored in the output
+        matrix are therefore non-negative PMI = PPMI.
 
         PMI formula (Church & Hanks 1990):
           PMI(a, b) = log2( P(a,b) / (P(a) * P(b)) )
@@ -329,7 +374,7 @@ class ConceptExtractor:
           - raw count < min_edge_weight  (avoids log(0) and unreliable estimates)
           - computed PMI < min_pmi       (keeps only above-chance co-occurrences)
 
-        The result is a symmetric dense matrix (concepts are few, ≤300).
+        The result is a symmetric dense matrix (concepts are few, ≤200).
 
         Args:
             cooc_dense: Symmetric raw co-occurrence matrix (dense, float64).
@@ -349,10 +394,11 @@ class ConceptExtractor:
         if total_pairs == 0 or total_tokens == 0:
             return pmi  # empty corpus edge case
 
+        eff_min_edge_weight = self._eff_min_edge_weight  # corpus-aware floor
         for i in range(n):
             for j in range(i + 1, n):  # upper triangle only; symmetrise at end
                 count_ij = cooc_dense[i, j]
-                if count_ij < cfg.min_edge_weight:
+                if count_ij < eff_min_edge_weight:
                     continue  # skip low-count pairs — PMI would be unreliable
 
                 # Marginal counts (how often each concept appears as any token)
@@ -538,8 +584,18 @@ class ConceptClustering:
                 size_counts[comm_id],
             )
 
-        # Step 2 — connectivity scoring
-        logger.info("Step 2 (clustering): computing per-year connectivity scores…")
+        # Step 2 — second-order (paradigmatic) similarity matrix.
+        # Computed ONCE here and reused by summaries, save_outputs (for
+        # concept_neighbours.csv), and pyvis tooltips. Cheap on the
+        # ≤200-concept graphs we work with (≤ 0.5s).
+        logger.info(
+            "Step 2 (clustering): computing PPMI cosine matrix for "
+            "second-order similarity…"
+        )
+        cosine_matrix, cosine_concepts = compute_concept_similarity(graph)
+
+        # Step 3 — connectivity scoring
+        logger.info("Step 3 (clustering): computing per-year connectivity scores…")
         connectivity_df = self._compute_connectivity(corpus, partition, community_names)
         logger.info(
             "  Connectivity table: %d years × %d communities.",
@@ -547,10 +603,31 @@ class ConceptClustering:
             len(connectivity_df.columns),
         )
 
-        # Step 3 — community summaries
-        logger.info("Step 3 (clustering): generating community summaries…")
+        # Step 4 — community summaries (reuses the cached cosine matrix)
+        logger.info("Step 4 (clustering): generating community summaries…")
         summaries = self._summarize_communities(
-            graph, partition, community_names, corpus
+            graph, partition, community_names, corpus,
+            cosine_matrix=cosine_matrix,
+            cosine_concepts=cosine_concepts,
+        )
+
+        # Step 5 — Louvain stability bootstrap. Re-runs Louvain with N
+        # different random seeds and reports the spread in n_communities,
+        # modularity, and partition similarity (Adjusted Rand Index).
+        # Cheap because Louvain on ≤200 nodes is <1s per run.
+        logger.info("Step 5 (clustering): bootstrap stability check (Louvain × seeds)…")
+        stability = bootstrap_louvain_stability(
+            graph, partition,
+            cosine=cosine_matrix, cosine_concepts=cosine_concepts,
+            n_runs=20, resolution=self.config.louvain_resolution,
+        )
+        logger.info(
+            "  n_communities: %.1f ± %.1f over %d runs; "
+            "modularity: %.3f ± %.3f; mean ARI to main partition: %.3f",
+            stability["n_communities_mean"], stability["n_communities_std"],
+            stability["n_runs"],
+            stability["modularity_mean"], stability["modularity_std"],
+            stability["mean_ari_to_main"],
         )
 
         return CooccurrenceResult(
@@ -561,6 +638,9 @@ class ConceptClustering:
             community_summaries=summaries,
             run_id=run_id,
             output_dir=output_dir,
+            cosine_matrix=cosine_matrix,
+            cosine_concepts=cosine_concepts,
+            stability=stability,
         )
 
     # ------------------------------------------------------------------
@@ -712,6 +792,8 @@ class ConceptClustering:
         partition: dict[str, int],
         community_names: dict[int, str],
         corpus: "ProcessedCorpus",
+        cosine_matrix: np.ndarray | None = None,
+        cosine_concepts: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         """Generate a summary dict for each community.
 
@@ -734,6 +816,32 @@ class ConceptClustering:
         uid_tokens: dict[str, set[str]] = {
             uid: set(toks) for uid, toks in corpus.tokenized_docs.items()
         }
+
+        # Second-order (paradigmatic) similarity. Reuses the matrix passed in
+        # from cluster() to avoid recomputation; falls back to computing it
+        # here so callers outside cluster() (rerender scripts, tests) still work.
+        if cosine_matrix is None or not cosine_concepts:
+            cosine_matrix, cosine_concepts = compute_concept_similarity(graph)
+        cohesion = community_cohesion_separation(
+            cosine_matrix, cosine_concepts, partition
+        )
+
+        # Per-concept top-3 paradigmatic neighbours — for inclusion in the summary
+        # so each top-concept row carries its semantic neighbours, not just its name.
+        neighbours_df = top_k_neighbours_table(
+            cosine_matrix, cosine_concepts, partition, k=3, min_sim=0.0
+        )
+        neighbours_by_concept: dict[str, list[dict[str, Any]]] = {}
+        if not neighbours_df.empty:
+            for c, sub in neighbours_df.groupby("concept"):
+                neighbours_by_concept[c] = [
+                    {
+                        "neighbour": r["neighbour"],
+                        "cosine": float(r["cosine_similarity"]),
+                        "same_community": bool(r["same_community"]),
+                    }
+                    for _, r in sub.iterrows()
+                ]
 
         summaries = []
         for comm_id in community_ids:
@@ -767,6 +875,14 @@ class ConceptClustering:
                 round(hit_count / total_papers * 100, 1) if total_papers else 0.0
             )
 
+            # Second-order metrics for this community
+            comm_metrics = cohesion.get(comm_id, {})
+
+            # Paradigmatic neighbours of the top concepts (k=3 each)
+            top_concept_neighbours = {
+                c: neighbours_by_concept.get(c, []) for c in top_concepts
+            }
+
             summaries.append(
                 {
                     "id": comm_id,
@@ -775,6 +891,17 @@ class ConceptClustering:
                     "top_concepts": top_concepts,
                     "mean_pmi": round(mean_pmi, 4),
                     "doc_coverage_pct": doc_coverage_pct,
+                    # Second-order (paradigmatic) coherence metrics:
+                    "intra_cosine_mean": comm_metrics.get("intra_cosine_mean"),
+                    "nearest_community_id": comm_metrics.get("nearest_community_id"),
+                    "nearest_community_name": (
+                        community_names.get(comm_metrics["nearest_community_id"])
+                        if comm_metrics.get("nearest_community_id") is not None
+                        else None
+                    ),
+                    "nearest_community_sim": comm_metrics.get("nearest_community_sim"),
+                    "cohesion_quality": comm_metrics.get("cohesion_quality"),
+                    "top_concept_neighbours": top_concept_neighbours,
                 }
             )
 
@@ -786,15 +913,308 @@ class ConceptClustering:
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# Second-order (paradigmatic) similarity
+# ---------------------------------------------------------------------------
+#
+# The PMI-weighted edges in the graph give us *first-order* (syntagmatic)
+# co-occurrence: two concepts are linked if they appear together in a window.
+# But Jurafsky & Martin (2025, Ch. 5) and Schütze & Pedersen (1993) point out
+# that another important relation is *second-order* (paradigmatic) similarity:
+# two concepts are similar if they share neighbours, even when they rarely
+# co-occur themselves. The classical example: "wrote" and "said" rarely
+# co-occur in a sentence but appear in very similar contexts.
+#
+# To recover it we treat each row of the PMI matrix (a concept's vector of
+# PMI scores with every other concept) as a sparse embedding and compute
+# cosine similarity between rows. Because we already drop edges with PMI < 0
+# (see _compute_pmi), the row values are non-negative — this is the PPMI
+# (Positive PMI) representation, which Jurafsky & Martin recommend as the
+# standard weighting for sparse semantic vectors.
+
+
+def compute_concept_similarity(
+    graph: nx.Graph,
+) -> tuple[np.ndarray, list[str]]:
+    """Cosine similarity on PPMI row vectors — second-order concept similarity.
+
+    Args:
+        graph: PMI-weighted concept graph (output of ConceptExtractor.extract).
+
+    Returns:
+        (cosine_matrix, concept_list) where cosine_matrix is symmetric (n,n)
+        with diagonal 1.0 and concept_list is the row/column ordering.
+    """
+    concepts = sorted(graph.nodes())
+    idx = {c: i for i, c in enumerate(concepts)}
+    n = len(concepts)
+    ppmi = np.zeros((n, n), dtype=np.float32)
+    for u, v, data in graph.edges(data=True):
+        i, j = idx[u], idx[v]
+        score = float(data.get("pmi_score", 0.0))
+        if score > 0:           # PPMI: clip negatives at 0 (already done by min_pmi)
+            ppmi[i, j] = score
+            ppmi[j, i] = score
+    # L2-normalise rows so the dot product equals cosine.
+    norms = np.linalg.norm(ppmi, axis=1, keepdims=True)
+    norms[norms == 0] = 1.0
+    ppmi_unit = ppmi / norms
+    cosine = ppmi_unit @ ppmi_unit.T
+    np.fill_diagonal(cosine, 1.0)
+    return cosine, concepts
+
+
+def top_k_neighbours_table(
+    cosine: np.ndarray,
+    concepts: list[str],
+    partition: dict[str, int] | None = None,
+    k: int = 10,
+    min_sim: float = 0.0,
+) -> pd.DataFrame:
+    """For each concept, its top-k cosine-similar concepts (excluding itself).
+
+    Args:
+        cosine: Symmetric similarity matrix from compute_concept_similarity.
+        concepts: Concept ordering matching cosine rows.
+        partition: Optional concept→community_id map. If given, the output
+                   includes the community of each concept and each neighbour.
+        k: Number of neighbours per concept.
+        min_sim: Drop neighbours below this cosine similarity (default 0).
+
+    Returns:
+        DataFrame with columns:
+            concept, neighbour, rank, cosine_similarity,
+            (concept_community, neighbour_community, same_community  — if partition)
+    """
+    n = len(concepts)
+    rows: list[dict] = []
+    for i, c in enumerate(concepts):
+        sim = cosine[i].copy()
+        sim[i] = -np.inf
+        order = np.argsort(sim)[::-1][:k]
+        for rank, j in enumerate(order, start=1):
+            s = float(sim[j])
+            if s <= min_sim:
+                break
+            row = {
+                "concept": c,
+                "rank": rank,
+                "neighbour": concepts[j],
+                "cosine_similarity": round(s, 4),
+            }
+            if partition is not None:
+                row["concept_community"] = partition.get(c)
+                row["neighbour_community"] = partition.get(concepts[j])
+                row["same_community"] = (
+                    row["concept_community"] == row["neighbour_community"]
+                )
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def community_cohesion_separation(
+    cosine: np.ndarray,
+    concepts: list[str],
+    partition: dict[str, int],
+) -> dict[int, dict[str, Any]]:
+    """Per-community semantic-coherence metrics on the PPMI cosine matrix.
+
+    For each community we report:
+        intra_cosine_mean    — average pairwise cosine within the community
+                               (higher = community members are paradigmatically
+                                close, i.e. share similar neighbour profiles)
+        nearest_community_id — id of the most-similar other community
+                               (mean cosine across all cross-community pairs)
+        nearest_community_sim — that mean cosine
+        cohesion_quality     — intra - nearest_external, in [-1, 1]; higher
+                               means the community is internally tight and
+                               externally distinct (silhouette-like).
+
+    Singleton communities and absent concepts return NaN for intra_cosine.
+    """
+    idx = {c: i for i, c in enumerate(concepts)}
+    members_by_cid: dict[int, list[int]] = {}
+    for c, cid in partition.items():
+        if c in idx:
+            members_by_cid.setdefault(cid, []).append(idx[c])
+
+    out: dict[int, dict[str, Any]] = {}
+    for cid, idxs in members_by_cid.items():
+        # Intra-community mean cosine (upper triangle, excluding diagonal)
+        if len(idxs) < 2:
+            intra = float("nan")
+        else:
+            sub = cosine[np.ix_(idxs, idxs)]
+            upper = sub[np.triu_indices(len(idxs), k=1)]
+            intra = float(upper.mean()) if upper.size else float("nan")
+
+        # Nearest other community by mean cross-community cosine
+        nearest_cid = None
+        nearest_sim = float("-inf")
+        for other_cid, other_idxs in members_by_cid.items():
+            if other_cid == cid or not other_idxs:
+                continue
+            cross = cosine[np.ix_(idxs, other_idxs)]
+            mean = float(cross.mean()) if cross.size else 0.0
+            if mean > nearest_sim:
+                nearest_sim = mean
+                nearest_cid = other_cid
+        if nearest_cid is None:
+            nearest_sim_out = float("nan")
+            quality = float("nan")
+        else:
+            nearest_sim_out = nearest_sim
+            quality = (
+                intra - nearest_sim if not np.isnan(intra) else float("nan")
+            )
+
+        out[cid] = {
+            "intra_cosine_mean": round(intra, 4) if not np.isnan(intra) else None,
+            "nearest_community_id": nearest_cid,
+            "nearest_community_sim": (
+                round(nearest_sim_out, 4) if not np.isnan(nearest_sim_out) else None
+            ),
+            "cohesion_quality": (
+                round(quality, 4) if not np.isnan(quality) else None
+            ),
+        }
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Louvain stability bootstrap
+# ---------------------------------------------------------------------------
+#
+# Louvain is stochastic (it visits nodes in a randomised order, so different
+# random seeds can converge to slightly different partitions). For the
+# supervisor to trust a particular community structure, we should know how
+# stable that structure is across reruns.
+#
+# Strategy (Antoniak & Mimno 2018 in spirit, adapted to our deterministic
+# graph): rerun Louvain `n_runs` times with different random_state values,
+# then report:
+#   - mean ± std of n_communities discovered
+#   - mean ± std of modularity Q
+#   - mean ± std of mean_intra_cosine (using the fixed cosine matrix)
+#   - mean Adjusted Rand Index between each bootstrap partition and the
+#     main (config-seed) partition — measures how similar the partitions are
+#     to the one we actually use; 1.0 = identical, 0.0 = random agreement.
+
+
+def bootstrap_louvain_stability(
+    graph: nx.Graph,
+    main_partition: dict[str, int],
+    cosine: np.ndarray | None = None,
+    cosine_concepts: list[str] | None = None,
+    n_runs: int = 20,
+    resolution: float = 1.0,
+) -> dict[str, Any]:
+    """Run Louvain ``n_runs`` times with different seeds and summarise spread.
+
+    Args:
+        graph: PPMI-weighted concept graph.
+        main_partition: The canonical partition we will actually use (from
+            cluster()); we compare each bootstrap run to this via ARI.
+        cosine: Optional cached PPMI cosine matrix. If provided, we compute
+            mean intra-community cosine per run; otherwise we skip that metric.
+        cosine_concepts: Concept ordering matching ``cosine`` rows.
+        n_runs: Number of bootstrap reruns (Louvain is fast on ≤200 nodes).
+        resolution: Louvain resolution to use across all reruns.
+
+    Returns:
+        Dict with summary statistics. Keys: ``n_runs``,
+        ``n_communities_mean/std/min/max``, ``modularity_mean/std``,
+        ``mean_intra_cosine_mean/std`` (if cosine given),
+        ``mean_ari_to_main``.
+    """
+    try:
+        import community as community_louvain  # python-louvain
+    except ImportError as exc:
+        raise ImportError(
+            "python-louvain is required for stability bootstrap"
+        ) from exc
+
+    try:
+        from sklearn.metrics import adjusted_rand_score
+    except ImportError as exc:
+        raise ImportError(
+            "scikit-learn is required for Adjusted Rand Index"
+        ) from exc
+
+    # Build the reference label vector once. Sorting node ids guarantees
+    # both partitions are aligned to the same order before ARI.
+    nodes = sorted(graph.nodes())
+    main_labels = np.array([main_partition.get(n, -1) for n in nodes])
+
+    rng_seeds = list(range(1, n_runs + 1))  # avoid 0 (often used as 'no seed' sentinel)
+    n_comms: list[int] = []
+    modularities: list[float] = []
+    intra_cosines: list[float] = []
+    aris: list[float] = []
+
+    cos_idx = {c: i for i, c in enumerate(cosine_concepts or [])}
+
+    for seed in rng_seeds:
+        partition = community_louvain.best_partition(
+            graph, weight="pmi_score", random_state=seed, resolution=resolution
+        )
+        labels = np.array([partition.get(n, -1) for n in nodes])
+        # Modularity (Newman–Girvan Q) for this partition
+        try:
+            q = community_louvain.modularity(partition, graph, weight="pmi_score")
+        except Exception:
+            q = float("nan")
+        n_comms.append(len(set(partition.values())))
+        modularities.append(float(q))
+        aris.append(float(adjusted_rand_score(main_labels, labels)))
+
+        # Mean intra-community cosine, if cosine matrix is available
+        if cosine is not None and cos_idx:
+            by_cid: dict[int, list[int]] = {}
+            for c, cid in partition.items():
+                if c in cos_idx:
+                    by_cid.setdefault(cid, []).append(cos_idx[c])
+            per_comm_means = []
+            for idxs in by_cid.values():
+                if len(idxs) < 2:
+                    continue
+                sub = cosine[np.ix_(idxs, idxs)]
+                upper = sub[np.triu_indices(len(idxs), k=1)]
+                if upper.size:
+                    per_comm_means.append(float(upper.mean()))
+            if per_comm_means:
+                intra_cosines.append(float(np.mean(per_comm_means)))
+
+    summary: dict[str, Any] = {
+        "n_runs": n_runs,
+        "resolution": resolution,
+        "n_communities_mean": round(float(np.mean(n_comms)), 2),
+        "n_communities_std":  round(float(np.std(n_comms)), 2),
+        "n_communities_min":  int(np.min(n_comms)),
+        "n_communities_max":  int(np.max(n_comms)),
+        "modularity_mean":    round(float(np.mean(modularities)), 4),
+        "modularity_std":     round(float(np.std(modularities)), 4),
+        "mean_ari_to_main":   round(float(np.mean(aris)), 4),
+        "ari_to_main_std":    round(float(np.std(aris)), 4),
+    }
+    if intra_cosines:
+        summary["mean_intra_cosine_mean"] = round(float(np.mean(intra_cosines)), 4)
+        summary["mean_intra_cosine_std"]  = round(float(np.std(intra_cosines)), 4)
+    return summary
+
+
 def save_outputs(result: CooccurrenceResult) -> None:
     """Write all co-occurrence output artifacts to result.output_dir.
 
     Files written:
       concept_network.gexf         — NetworkX graph for Gephi import
       concept_network.json         — node-link JSON for programmatic use
-      community_summary.json       — community names, top concepts, stats
+      community_summary.json       — community names, top concepts, stats,
+                                     plus second-order cohesion metrics
       connectivity_table.csv       — Wilden A5 replication table
       connectivity_table.parquet   — same, for downstream use
+      concept_neighbours.csv       — top-K paradigmatic (PPMI-cosine) neighbours
+                                     per concept; surfaces second-order similarity
       concept_network.html         — interactive pyvis visualization
       connectivity_heatmap.png     — static matplotlib figure
 
@@ -824,6 +1244,32 @@ def save_outputs(result: CooccurrenceResult) -> None:
         encoding="utf-8",
     )
     logger.info("Saved community summary: %s", summary_path)
+
+    # --- concept neighbours CSV (top-10 paradigmatic neighbours per concept) ---
+    # Reuse the cached cosine matrix when present (built by cluster()); fall
+    # back to recomputing for results constructed outside the main pipeline.
+    if result.cosine_matrix is not None and len(result.cosine_concepts):
+        cosine_matrix, cosine_concepts = result.cosine_matrix, result.cosine_concepts
+    else:
+        cosine_matrix, cosine_concepts = compute_concept_similarity(result.graph)
+    neighbours_df = top_k_neighbours_table(
+        cosine_matrix, cosine_concepts, partition=result.partition, k=10, min_sim=0.0
+    )
+    neighbours_path = out_dir / "concept_neighbours.csv"
+    neighbours_df.to_csv(neighbours_path, index=False)
+    logger.info(
+        "Saved concept neighbours: %s (%d rows for %d concepts)",
+        neighbours_path, len(neighbours_df), len(cosine_concepts),
+    )
+
+    # --- Louvain stability summary ---
+    if result.stability:
+        stability_path = out_dir / "stability_summary.json"
+        stability_path.write_text(
+            json.dumps(result.stability, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        logger.info("Saved stability summary: %s", stability_path)
 
     # --- connectivity table CSV ---
     csv_path = out_dir / "connectivity_table.csv"
@@ -884,6 +1330,27 @@ def _build_pyvis_html(
     partition = result.partition
     community_names = result.community_names
 
+    # Second-order data for tooltips: top-3 paradigmatic neighbours per node
+    # and per-community cohesion stats. Pulled from the cached cosine matrix
+    # if present; otherwise computed here (legacy path for results built
+    # outside the main pipeline, e.g. by rerender_cooccurrence_viz.py).
+    if result.cosine_matrix is not None and len(result.cosine_concepts):
+        cosine, cos_concepts = result.cosine_matrix, result.cosine_concepts
+    else:
+        cosine, cos_concepts = compute_concept_similarity(graph)
+    _nbrs_df = top_k_neighbours_table(
+        cosine, cos_concepts, partition=partition, k=3, min_sim=0.0
+    )
+    node_neighbours: dict[str, list[dict[str, Any]]] = {}
+    if not _nbrs_df.empty:
+        for c, sub in _nbrs_df.groupby("concept"):
+            node_neighbours[c] = sub.to_dict("records")
+
+    # Pull per-community cohesion stats from the summary (avoid recomputing).
+    comm_metrics: dict[int, dict[str, Any]] = {
+        s["id"]: s for s in result.community_summaries
+    }
+
     # ---- Drop tiny "noise" communities (1–4 nodes) ----------------------
     sizes = Counter(partition.values())
     keep_communities = {cid for cid, sz in sizes.items() if sz >= min_community_size}
@@ -932,9 +1399,20 @@ def _build_pyvis_html(
                          if d.get("pmi_score", 0.0) >= cutoff]
     max_pmi = max((d.get("pmi_score", 0.0) for _, _, d in visible_edges), default=1.0)
 
+    # Mean cohesion quality across the visible communities (a single
+    # quality-at-a-glance figure for the heading).
+    visible_qualities = [
+        comm_metrics[cid].get("cohesion_quality")
+        for cid in {partition[n] for n in visible_nodes}
+        if comm_metrics.get(cid, {}).get("cohesion_quality") is not None
+    ]
+    mean_quality_str = (
+        f", mean cohesion {np.mean(visible_qualities):+.2f}"
+        if visible_qualities else ""
+    )
     title = (
         f"Concept co-occurrence network — {len(visible_nodes)} of {N_full} concepts, "
-        f"{K_visible} thematic communities"
+        f"{K_visible} thematic communities{mean_quality_str}"
     )
     net = Network(
         height="800px",
@@ -986,15 +1464,40 @@ def _build_pyvis_html(
         # sqrt scaling: [sqrt_min, sqrt_max] → [12, 42]
         size = 12 + 30 * (math.sqrt(doc_freq) - sqrt_min) / sqrt_range
         comm_label = community_names.get(comm_id, str(comm_id))
+
+        # --- enriched tooltip: identity + community stats + paradigmatic neighbours ---
+        cm = comm_metrics.get(comm_id, {})
+        intra = cm.get("intra_cosine_mean")
+        quality = cm.get("cohesion_quality")
+        community_line = (
+            f"community = <b>{comm_label}</b>"
+            + (f" (cohesion {quality:+.2f}, intra {intra:.2f})"
+               if intra is not None and quality is not None else "")
+        )
+        nbr_lines = ""
+        nbrs = node_neighbours.get(node, [])
+        if nbrs:
+            items = []
+            for n in nbrs:
+                marker = "•" if n["same_community"] else "↗"
+                items.append(
+                    f"&nbsp;&nbsp;{marker} {n['neighbour']} "
+                    f"<i>(cos {n['cosine_similarity']:.2f})</i>"
+                )
+            nbr_lines = "<br><i>paradigmatic neighbours:</i><br>" + "<br>".join(items)
+        tooltip = (
+            f"<b>{node}</b><br>"
+            f"doc_freq = {doc_freq}<br>"
+            f"{community_line}"
+            f"{nbr_lines}"
+        )
+
         net.add_node(
             node,
             label=node,
             color=color,
             size=float(size),
-            title=(
-                f"<b>{node}</b><br>doc_freq = {doc_freq}<br>"
-                f"community = {comm_label}"
-            ),
+            title=tooltip,
             group=str(comm_id),
         )
 
@@ -1035,6 +1538,15 @@ def _build_pyvis_html(
         "<div style=\"display:flex;flex-wrap:wrap;gap:14px;\">"
     )
     for cid, color, name, size in legend_items:
+        cm = comm_metrics.get(cid, {})
+        quality = cm.get("cohesion_quality")
+        intra = cm.get("intra_cosine_mean")
+        cohesion_str = ""
+        if quality is not None and intra is not None:
+            cohesion_str = (
+                f" <span style=\"color:#999;\">"
+                f"[cohesion {quality:+.2f}, intra {intra:.2f}]</span>"
+            )
         legend_html += (
             "<span style=\"display:inline-flex;align-items:center;"
             "font-size:13px;color:#1a1a1a;\">"
@@ -1042,9 +1554,25 @@ def _build_pyvis_html(
             f"background:{color};border:1px solid #888;margin-right:6px;"
             "border-radius:3px;\"></span>"
             f"<b>{name}</b><span style=\"color:#888;margin-left:5px;\">"
-            f"({size} concepts)</span></span>"
+            f"({size} concepts)</span>{cohesion_str}</span>"
         )
-    legend_html += "</div></div>"
+    legend_html += "</div>"
+
+    # Stability footer (optional, only if bootstrap data is on the result)
+    if result.stability:
+        st = result.stability
+        legend_html += (
+            "<div style=\"margin-top:10px;padding-top:8px;border-top:1px dashed #ccc;"
+            "font-size:12px;color:#777;\">"
+            "<b>Stability bootstrap:</b> "
+            f"{st['n_runs']} Louvain reruns with different seeds → "
+            f"{st['n_communities_mean']} ± {st['n_communities_std']} communities, "
+            f"modularity {st['modularity_mean']:.3f} ± {st['modularity_std']:.3f}, "
+            f"mean ARI to shown partition {st['mean_ari_to_main']:.3f} "
+            "(1.0 = identical, 0.0 = random)."
+            "</div>"
+        )
+    legend_html += "</div>"
 
     html = output_path.read_text(encoding="utf-8")
     # pyvis closes its container with </div></body> at the end. Inject the

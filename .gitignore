@@ -11,6 +11,16 @@ data/processed/*
 # Run outputs: derived artifacts per run_id — not for VCS
 data/outputs/*/
 
+# Benchmark logs: reproducible from the source scripts, don't bloat history
+data/benchmark/*.log
+
+# Reference PDFs dropped into data/ (belong in docs/reference/, already ignored)
+data/*.pdf
+
+# Claude Code local cache and scispacy side-venv
+.claude/
+.venv-scispacy/
+
 # Jupyter shadow data directory: written when kernel CWD=notebooks/ instead of project root
 notebooks/data/
 

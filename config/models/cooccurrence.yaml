@@ -7,28 +7,36 @@
 # tight semantic relationships without adding too much noise from distant tokens.
 window_size: 5
 
+# Frequency floors are corpus-proportional: the effective floor used at
+# runtime is `max(absolute_floor, int(n_docs * pct))`. The absolute floor
+# guarantees statistically reliable PMI on small corpora (where 0.2% of 500
+# papers rounds to 1); the percentage prevents large corpora from being
+# flooded with weakly-evidenced concepts. Set *_pct to 0 to disable the
+# corpus-proportional component and use the absolute floors only.
+
 # Minimum number of documents a concept must appear in to enter the vocabulary.
 # Filters hapax legomena and near-hapax: concepts too rare to have stable PMI estimates.
-# 4 is the right floor for a ~480-abstract corpus (~0.8% prevalence) — drops noise
-# concepts that survived POS filtering but appear in too few abstracts to anchor a
-# coherent community. (run-time override bumps this for the larger Wilden corpus.)
+# Effective floor for current corpora:
+#   - flow (477 docs):     max(4, 0.2% of 477 ≈ 1) = 4
+#   - csik-curated (1860): max(4, 0.2% of 1860 = 3) = 4
+#   - wilden (4796 docs):  max(4, 0.2% of 4796 = 9) = 9
 min_concept_freq: 4
+min_concept_freq_pct: 0.002    # 0.2% of corpus
+
+# Minimum raw co-occurrence count required to even compute PMI for a pair.
+# Prevents PMI from inflating for pairs seen together only once or twice.
+min_edge_weight: 3
+min_edge_weight_pct: 0.001     # 0.1% of corpus
 
 # PMI threshold below which edges are dropped from the graph.
 # 0.0 keeps all edges where co-occurrence is above chance (positive PMI only).
 # Negative PMI means the pair co-occurs less often than expected by chance.
 min_pmi: 0.0
 
-# Minimum raw co-occurrence count required to even compute PMI for a pair.
-# Prevents PMI from inflating for pairs seen together only once or twice
-# (PMI is statistically unreliable at very low counts; we want links anchored
-# by repeated co-mentions).
-min_edge_weight: 3
-
 # Maximum number of concepts in the vocabulary (top-N by document frequency).
 # 200 keeps the network focused on the dominant academic vocabulary. Leximancer
-# typically uses 80–200 concepts; 200 lets us preserve some long-tail concepts
-# for Gephi exploration without flooding the pyvis viewer.
+# typically uses 80–200 concepts. This is an *absolute* cap because what makes
+# a network readable doesn't scale with corpus size.
 max_concepts: 200
 
 # How many top concepts to surface per Louvain community in the summary output.
