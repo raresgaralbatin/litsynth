@@ -132,9 +132,13 @@ def main(
     log.info("run_id:        %s", run_id)
     log.info("Papers:        %d", len(papers))
     log.info("With abstract: %d", sum(1 for p in papers if p.abstract))
-    log.info("Year range:    %d - %d",
-             min(p.year for p in papers if p.year),
-             max(p.year for p in papers if p.year))
+    # Guard against fully-missing year metadata — crashes the pipeline
+    # before any analysis if we naively call min()/max() on empty generators.
+    years = [p.year for p in papers if p.year is not None]
+    if years:
+        log.info("Year range:    %d - %d", min(years), max(years))
+    else:
+        log.warning("Year range:    (no papers have a year value)")
     log.info("Part 1 done in %.1fs", time.time() - t0)
 
     # -------------------------------------------------------------------
@@ -180,17 +184,10 @@ def main(
     with COOC_CONFIG_PATH.open() as f:
         cooc_config = yaml.safe_load(f)
 
-    # For larger corpora (Wilden-scale), bump frequency floors so the network
-    # keeps stable concepts and edges only. Threshold of 2000 docs separates
-    # the small Csikszentmihalyi corpus (~500) from the Wilden corpus (~3,800).
-    if n_docs > 2000:
-        cooc_config["min_concept_freq"] = 8
-        cooc_config["min_edge_weight"] = 4
-        cooc_config["max_concepts"] = 250
-        log.info(
-            "  [override] min_concept_freq=8, min_edge_weight=4, "
-            "max_concepts=250 (large-corpus scale)"
-        )
+    # No corpus-size override here — cooccurrence.yaml uses corpus-proportional
+    # floors (min_concept_freq_pct, min_edge_weight_pct) so the effective
+    # frequency thresholds scale automatically with n_docs. See cooccurrence.py
+    # extract() for the resolution logic.
 
     cooc_dir = output_base / "cooccurrence"
     if (cooc_dir / "community_summary.json").exists():
@@ -320,6 +317,7 @@ def main(
     log.info("Total elapsed: %.1fs", time.time() - t_total)
     log.info("=" * 70)
 
+    years_for_summary = [p.year for p in papers if p.year is not None]
     summary = {
         "run_id": run_id,
         "label": label,
@@ -327,10 +325,10 @@ def main(
         "config": str(config_path),
         "n_papers_ingested": len(papers),
         "n_papers_with_abstract": sum(1 for p in papers if p.abstract),
-        "year_range": [
-            min(p.year for p in papers if p.year),
-            max(p.year for p in papers if p.year),
-        ],
+        "year_range": (
+            [min(years_for_summary), max(years_for_summary)]
+            if years_for_summary else None
+        ),
         "vocab_size": len(corpus.vocab),
         "elapsed_seconds": round(time.time() - t_total, 1),
     }

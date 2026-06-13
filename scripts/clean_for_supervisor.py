@@ -12,7 +12,8 @@ Kept (lean set):
     cooccurrence/
         papers.csv               — per-paper primary community
         concept_network.html     — interactive pyvis network with legend
-        community_summary.json   — community labels + top concepts
+        community_summary.json   — community labels, top concepts, second-order metrics
+        concept_neighbours.csv   — top-10 paradigmatic neighbours per concept (PPMI cosine)
     classical/
         {lsa,lda,nmf}_papers.csv      — per-paper assignments
         {lsa,lda,nmf}_topic_words.json — topic descriptions
@@ -104,8 +105,9 @@ REMOVE_FILES: list[str] = [
     "cooccurrence/concept_network.gexf",
     "cooccurrence/concept_network.json",
     "cooccurrence/connectivity_heatmap.png",
-    "cooccurrence/connectivity_table.csv",
-    "cooccurrence/connectivity_table.parquet",
+    # connectivity_table.csv is the cooccurrence-track years × communities
+    # table — the Wilden Appendix A5 analogue, KEEP it.
+    "cooccurrence/connectivity_table.parquet",   # parquet duplicates the csv
 ]
 
 REMOVE_DIRS: list[str] = [
