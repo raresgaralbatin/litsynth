@@ -382,6 +382,172 @@ def plot_intertopic_distance(result: "BERTopicResult") -> go.Figure:
 # ---------------------------------------------------------------------------
 
 
+def plot_topic_hierarchy_from_keywords(
+    topic_keywords: dict[int, list[str]],
+    topic_counts: dict[int, int] | None = None,
+    topn: int = 10,
+) -> go.Figure:
+    """Hierarchical topic dendrogram computed from topic-word Jaccard distance.
+
+    BERTopic's native ``visualize_hierarchy()`` requires the live fitted
+    model. This variant works on the persisted ``topic_keywords.json`` alone,
+    so it can be regenerated from any existing run-output folder without
+    re-fitting. The trade-off: it uses set-based Jaccard distance over the
+    top-N keywords rather than full c-TF-IDF cosine — coarser but
+    config-independent.
+
+    Args:
+        topic_keywords: ``{topic_id: [w1, w2, ...]}`` for non-outlier topics.
+        topic_counts: optional ``{topic_id: n_papers}`` for hover/labels.
+        topn: number of words per topic to use for similarity.
+
+    Returns a Plotly Figure with a dendrogram drawn from
+    ``scipy.cluster.hierarchy.linkage`` + ``dendrogram`` (Ward linkage).
+    """
+    from scipy.cluster.hierarchy import dendrogram, linkage
+    from scipy.spatial.distance import squareform
+
+    ids = sorted(topic_keywords)
+    sets = [set(topic_keywords[t][:topn]) for t in ids]
+    n = len(ids)
+    if n < 2:
+        # Single topic — degenerate, just return an empty figure with a note.
+        fig = go.Figure()
+        fig.add_annotation(text="Hierarchy needs ≥ 2 topics", showarrow=False)
+        return fig
+
+    # Jaccard distance matrix
+    dist = np.zeros((n, n), dtype=float)
+    for i in range(n):
+        for j in range(i + 1, n):
+            inter = len(sets[i] & sets[j])
+            union = len(sets[i] | sets[j]) or 1
+            d = 1.0 - (inter / union)
+            dist[i, j] = dist[j, i] = d
+
+    Z = linkage(squareform(dist, checks=False), method="average")
+    labels = [
+        f"T{t}: " + ", ".join(topic_keywords[t][:3])
+        + (f" ({topic_counts[t]})" if topic_counts and t in topic_counts else "")
+        for t in ids
+    ]
+    den = dendrogram(Z, labels=labels, no_plot=True, orientation="left")
+
+    # Convert scipy's traces to a Plotly line plot manually so we can style
+    # them and ship a single HTML.
+    fig = go.Figure()
+    for xs, ys in zip(den["dcoord"], den["icoord"]):
+        fig.add_trace(go.Scatter(
+            x=xs, y=ys, mode="lines",
+            line=dict(color="#444", width=1.2),
+            hoverinfo="skip", showlegend=False,
+        ))
+    # ivl preserves leaf order
+    leaf_y = list(range(5, 10 * len(den["ivl"]) + 5, 10))
+    fig.add_trace(go.Scatter(
+        x=[0] * len(leaf_y), y=leaf_y, mode="markers+text",
+        text=den["ivl"], textposition="middle right",
+        marker=dict(size=6, color="#333"),
+        hoverinfo="text", showlegend=False,
+    ))
+    fig.update_layout(
+        title=dict(text="Topic hierarchy (Jaccard on top-10 words, average linkage)",
+                   x=0.5, xanchor="center"),
+        xaxis=dict(title="Jaccard distance", showgrid=True, zeroline=False),
+        yaxis=dict(showticklabels=False, showgrid=False, zeroline=False),
+        height=max(400, 22 * n + 100), width=1100,
+        template="plotly_white",
+        margin=dict(l=40, r=380, t=70, b=50),
+    )
+    return fig
+
+
+def plot_topic_paper_bipartite(
+    doc_topics: pd.DataFrame,
+    topic_keywords: dict[int, list[str]],
+    max_papers_per_topic: int = 30,
+) -> go.Figure:
+    """Bipartite scatter — topics as hub nodes on the left, papers as small
+    dots on the right, edges (drawn as faint lines) connecting each paper to
+    its assigned topic. Up to ``max_papers_per_topic`` papers per topic to
+    keep the figure readable; reproducible via uid sort.
+
+    Useful as an appendix figure: shows the cardinality + concentration of
+    each topic at a glance, without claiming any false-precision spatial
+    layout. Outlier papers (topic_id == -1) are excluded.
+
+    Args:
+        doc_topics: DataFrame with at least ``uid``, ``topic_id``,
+                    ``topic_probability``, ``year`` columns.
+        topic_keywords: ``{topic_id: [keywords]}``.
+        max_papers_per_topic: cap per topic so the figure stays under ~700
+                              total dots.
+    """
+    df = doc_topics[doc_topics["topic_id"] != -1].copy()
+    # Deterministic per-topic subsample: top-K papers by topic_probability
+    df = (df.sort_values(["topic_id", "topic_probability"], ascending=[True, False])
+            .groupby("topic_id")
+            .head(max_papers_per_topic))
+
+    topic_ids = sorted(df["topic_id"].unique())
+    topic_y = {t: i for i, t in enumerate(topic_ids)}
+
+    fig = go.Figure()
+
+    # Edges first (so dots draw on top)
+    for _, r in df.iterrows():
+        fig.add_trace(go.Scatter(
+            x=[0, 1], y=[topic_y[r["topic_id"]], topic_y[r["topic_id"]] + 0.0],
+            mode="lines",
+            line=dict(color="rgba(120,120,120,0.10)", width=0.6),
+            hoverinfo="skip", showlegend=False,
+        ))
+
+    # Paper dots (right column)
+    for tid in topic_ids:
+        sub = df[df["topic_id"] == tid]
+        # Spread papers vertically around the topic's y-level
+        ys = np.linspace(topic_y[tid] - 0.35, topic_y[tid] + 0.35, len(sub))
+        color = PALETTE[tid % len(PALETTE)]
+        fig.add_trace(go.Scatter(
+            x=[1.0] * len(sub), y=ys, mode="markers",
+            marker=dict(size=4, color=color, opacity=0.85),
+            hovertext=[f"{u}<br>year={y}<br>p={p:.2f}"
+                       for u, y, p in zip(sub["uid"], sub["year"],
+                                          sub["topic_probability"])],
+            hoverinfo="text",
+            name=f"T{tid}",
+        ))
+
+    # Topic hub nodes (left column)
+    fig.add_trace(go.Scatter(
+        x=[0.0] * len(topic_ids),
+        y=list(topic_y.values()),
+        mode="markers+text",
+        marker=dict(size=14,
+                    color=[PALETTE[t % len(PALETTE)] for t in topic_ids],
+                    line=dict(width=1, color="#333")),
+        text=[f"T{t}" for t in topic_ids],
+        textposition="middle left",
+        hovertext=[", ".join(topic_keywords.get(t, [])[:6])
+                   for t in topic_ids],
+        hoverinfo="text",
+        showlegend=False,
+    ))
+
+    fig.update_layout(
+        title=dict(text="Topic ↔ paper bipartite (top-30 papers per topic by probability)",
+                   x=0.5, xanchor="center"),
+        xaxis=dict(showticklabels=False, showgrid=False, range=[-0.15, 1.10]),
+        yaxis=dict(showticklabels=False, showgrid=False),
+        showlegend=False,
+        height=max(400, 28 * len(topic_ids) + 100), width=900,
+        template="plotly_white",
+        margin=dict(l=60, r=20, t=70, b=20),
+    )
+    return fig
+
+
 def save_topic_plots(
     result: "BERTopicResult",
     corpus: "ProcessedCorpus",

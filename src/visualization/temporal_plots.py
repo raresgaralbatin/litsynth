@@ -538,3 +538,197 @@ def plot_four_panel_comparison(
         log.info("Saved four-panel figure: %s", save_path)
 
     return fig
+
+
+# =============================================================================
+# 9. Sankey theme transitions across decades / year-bins
+# =============================================================================
+
+
+def plot_theme_sankey(
+    doc_topics: pd.DataFrame,
+    topic_labels: dict[int, str] | None = None,
+    year_bins: list[tuple[int, int]] | None = None,
+    min_papers: int = 5,
+) -> Any:
+    """Sankey diagram showing how a topic's share of the corpus evolves
+    across coarse year-bins (default decades). Useful as the "theme-river"
+    alternative to a streamgraph when the supervisor wants discrete period
+    comparisons rather than continuous trajectories.
+
+    Reads only ``doc_topics`` (uid, topic_id, year) so it works on any
+    BERTopic output folder regardless of the embedding/hyperparameter config
+    that produced it. Outlier topic (-1) is excluded.
+
+    Args:
+        doc_topics: DataFrame with at least ``topic_id`` and ``year`` columns.
+        topic_labels: optional ``{topic_id: human-readable label}`` for node text.
+        year_bins: list of ``(low, high)`` inclusive ranges. Defaults to
+                   non-overlapping decades inferred from the data.
+        min_papers: skip topics with < min_papers in ANY bin (drops noisy
+                    flows that would clutter the figure).
+    """
+    go, _px = _ensure_plotly()
+
+    df = doc_topics[doc_topics["topic_id"] != -1].copy()
+    df = df.dropna(subset=["year"])
+    df["year"] = df["year"].astype(int)
+
+    if year_bins is None:
+        y_min = int(df["year"].min()) // 10 * 10
+        y_max = int(df["year"].max()) // 10 * 10 + 9
+        year_bins = [(y, y + 9) for y in range(y_min, y_max + 1, 10)]
+
+    def _bin_label(lo: int, hi: int) -> str:
+        return f"{lo}–{hi}" if lo != hi else f"{lo}"
+
+    bin_labels = [_bin_label(lo, hi) for lo, hi in year_bins]
+
+    # Per-bin per-topic counts
+    rows = []
+    for lo, hi in year_bins:
+        bin_df = df[(df["year"] >= lo) & (df["year"] <= hi)]
+        for tid, n in bin_df["topic_id"].value_counts().items():
+            if n >= min_papers:
+                rows.append({"bin": _bin_label(lo, hi), "topic_id": int(tid), "n": int(n)})
+    if not rows:
+        return go.Figure()
+    flow = pd.DataFrame(rows)
+
+    # Sankey nodes: one per (bin, topic_id). Layer index = bin index.
+    nodes_per_bin = {b: sorted(flow[flow["bin"] == b]["topic_id"].unique())
+                     for b in bin_labels}
+    node_id: dict[tuple[str, int], int] = {}
+    node_labels: list[str] = []
+    node_colors: list[str] = []
+    palette = [
+        "#8dd3c7", "#ffffb3", "#bebada", "#fb8072", "#80b1d3",
+        "#fdb462", "#b3de69", "#fccde5", "#d9d9d9", "#bc80bd",
+        "#ccebc5", "#ffed6f", "#a6cee3", "#1f78b4", "#b2df8a",
+    ]
+    for b in bin_labels:
+        for t in nodes_per_bin[b]:
+            node_id[(b, t)] = len(node_labels)
+            lab = topic_labels.get(t) if topic_labels else None
+            node_labels.append(f"{b} • T{t}" + (f": {lab[:30]}" if lab else ""))
+            node_colors.append(palette[t % len(palette)])
+
+    # Links: T_t in bin_i → T_t in bin_{i+1} (only when the topic exists in both)
+    src, tgt, val = [], [], []
+    for i, b in enumerate(bin_labels[:-1]):
+        b_next = bin_labels[i + 1]
+        for t in nodes_per_bin[b]:
+            if t in nodes_per_bin[b_next]:
+                src.append(node_id[(b, t)])
+                tgt.append(node_id[(b_next, t)])
+                # link width = min of the two endpoints' counts so a topic
+                # that grew/shrunk shows the smaller side as the bottleneck
+                cnt_a = int(flow[(flow.bin == b) & (flow.topic_id == t)]["n"].iloc[0])
+                cnt_b = int(flow[(flow.bin == b_next) & (flow.topic_id == t)]["n"].iloc[0])
+                val.append(min(cnt_a, cnt_b))
+
+    fig = go.Figure(go.Sankey(
+        arrangement="snap",
+        node=dict(label=node_labels, color=node_colors, pad=12, thickness=14,
+                  line=dict(color="#333", width=0.4)),
+        link=dict(source=src, target=tgt, value=val,
+                  color="rgba(140,140,140,0.30)"),
+    ))
+    fig.update_layout(
+        title=dict(text="Theme persistence across year-bins (Sankey)",
+                   x=0.5, xanchor="center"),
+        height=max(450, 24 * sum(len(v) for v in nodes_per_bin.values()) + 100),
+        width=max(900, 220 * len(bin_labels)),
+        template="plotly_white",
+        font=dict(size=11),
+    )
+    return fig
+
+
+# =============================================================================
+# 10. Streamgraph (smoothed stacked area) of topic prevalence over time
+# =============================================================================
+
+
+def plot_streamgraph(
+    doc_topics: pd.DataFrame,
+    topic_labels: dict[int, str] | None = None,
+    smooth_window: int = 3,
+) -> Any:
+    """Streamgraph (ThemeRiver, Havre 2002) of topic prevalence by year.
+    Stacked-area chart centred on zero with a rolling-mean smoothing, so the
+    eye reads relative theme growth/decline rather than absolute counts.
+
+    Computed from ``doc_topics`` (year + topic_id) only — config-independent.
+    Outlier topic (-1) excluded.
+
+    Args:
+        doc_topics: DataFrame with ``year`` and ``topic_id`` columns.
+        topic_labels: optional ``{topic_id: label}`` for legend text.
+        smooth_window: rolling mean window in years (default 3). Set to 1
+                       to disable smoothing.
+    """
+    go, _px = _ensure_plotly()
+
+    df = doc_topics[doc_topics["topic_id"] != -1].copy()
+    df = df.dropna(subset=["year"])
+    df["year"] = df["year"].astype(int)
+
+    # Year × topic count matrix
+    mat = (df.groupby(["year", "topic_id"]).size()
+             .unstack(fill_value=0)
+             .sort_index())
+    # Ensure contiguous years (fill missing with zero so the area doesn't gap)
+    full_idx = pd.RangeIndex(int(mat.index.min()), int(mat.index.max()) + 1)
+    mat = mat.reindex(full_idx, fill_value=0)
+    if smooth_window > 1:
+        mat = mat.rolling(window=smooth_window, min_periods=1, center=True).mean()
+
+    palette = [
+        "#8dd3c7", "#ffffb3", "#bebada", "#fb8072", "#80b1d3",
+        "#fdb462", "#b3de69", "#fccde5", "#d9d9d9", "#bc80bd",
+        "#ccebc5", "#ffed6f", "#a6cee3", "#1f78b4", "#b2df8a",
+        "#33a02c", "#fb9a99", "#e31a1c", "#fdbf6f", "#ff7f00",
+        "#cab2d6", "#6a3d9a", "#b15928",
+    ]
+
+    # Centring: at each year, total height = sum of topic counts; baseline =
+    # -total/2 so the streamgraph is symmetric about y=0.
+    total = mat.sum(axis=1).values
+    baseline = -total / 2.0
+
+    fig = go.Figure()
+    # Stack each topic's slab between running_lower and running_lower + counts
+    running = baseline.copy()
+    topic_ids = list(mat.columns)
+    for i, tid in enumerate(topic_ids):
+        col = mat[tid].values
+        upper = running + col
+        label = (topic_labels.get(int(tid)) if topic_labels else None) or f"Topic {tid}"
+        fig.add_trace(go.Scatter(
+            x=list(mat.index) + list(mat.index)[::-1],
+            y=list(upper) + list(running)[::-1],
+            fill="toself", mode="none",
+            fillcolor=palette[i % len(palette)],
+            name=label,
+            hovertemplate=f"{label}<br>year=%{{x}}<br>count≈%{{customdata:.1f}}<extra></extra>",
+            customdata=col,
+            opacity=0.85,
+        ))
+        running = upper
+
+    fig.update_layout(
+        title=dict(text=f"Topic prevalence streamgraph "
+                        f"({smooth_window}-year rolling mean, centred)",
+                   x=0.5, xanchor="center"),
+        xaxis=dict(title="Year", showgrid=False),
+        yaxis=dict(title="Papers (centred)", zeroline=True,
+                   zerolinecolor="#888", showgrid=False),
+        hovermode="x unified",
+        template="plotly_white",
+        legend=dict(orientation="v", x=1.02, y=1.0, font=dict(size=10)),
+        height=520, width=1200,
+        margin=dict(l=60, r=300, t=70, b=50),
+    )
+    return fig
+
