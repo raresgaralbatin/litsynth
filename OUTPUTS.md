@@ -23,7 +23,8 @@ suffixed folders are alternate-configuration runs that don't replace them.
 
 | Subfolder | What it is | K | c_v (single-seed, tuned) | How produced |
 |---|---|---|---|---|
-| `bertopic/` | Production: BERTopic + SPECTER + tuned params | ~18 | 0.602 (30-seed mean from benchmark) | `run_pipeline.py` |
+| `bertopic/` | **Supervisor-approved canonical** — SPECTER + supervisor params; produced *before* Phase M n_jobs=1 fix and **not re-derivable** from current code (see `PROVENANCE.md` in folder + `../../archive/bertopic_k23/` mirror) | **23** | 0.602 (30-seed mean from benchmark) | `run_pipeline.py` (Phase G–H) |
+| `bertopic_phase_m_nojobs1/` | **Deterministic reference** — same supervisor params (mc=15/nn=20/ms=5) but with the Phase M `n_jobs=1` / `core_dist_n_jobs=1` fix. Reproducible from source. K=25 confirms the K∈{23,24,25} drift empirically | **25** | 0.620 (single-seed, recomputed via `_coherence_cv`) | `run_bertopic_variant.py --embedding allenai-specter --loader-kind sbert --suffix phase_m_nojobs1 --no-tune --min-cluster-size 15 --n-neighbors 20 --min-samples 5 --seed 42` |
 | `bertopic_specter_v1/` | **Backup** of `bertopic/` taken 2026-06-04 before any variant runs | same | — | `cp -r bertopic bertopic_specter_v1` |
 | `bertopic_specter2/` | BERTopic + **SPECTER2** (Phase L winner candidate) | **9** | **0.707** | `run_bertopic_variant.py --embedding allenai/specter2_base --suffix specter2` (tuned mc=25/nn=15/ms=3) |
 | `bertopic_minilm/` | BERTopic + MiniLM (lightweight reference) | 13 | 0.665 | `run_bertopic_variant.py --embedding sentence-transformers/all-MiniLM-L6-v2 --suffix minilm` (tuned mc=25/nn=20/ms=5) |
@@ -35,6 +36,13 @@ The single-seed c_v reported above is the *tuned-params* result — it differs
 from the 30-seed mean in the benchmark (which uses the older fixed params for
 comparability). For the publication-grade SPECTER2 vs SPECTER comparison
 with paired Wilcoxon, refer to `data/benchmark/benchmark_methods.md`.
+
+The two SPECTER rows (`bertopic/` and `bertopic_phase_m_nojobs1/`) are the
+project's reproducibility split: the supervisor-approved K=23 partition is
+the *paper reference* (cite by SHA-256 from its `PROVENANCE.md`); the K=25
+deterministic baseline is the *engineering reference* anyone can refit
+from source. |ΔK| = 2 between them is exactly the kind of drift the README
+caveats describe and the new regression test asserts ≤ 3.
 
 ---
 
