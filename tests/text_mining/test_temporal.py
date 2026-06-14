@@ -33,11 +33,34 @@ PROCESSED_DIR = Path("data/processed")
 CONFIG_PATH = Path("config/temporal.yaml")
 RUN_DIR = OUTPUTS_BASE / RUN_ID
 
+# Specific artefacts the TemporalAnalyzer needs at construction time.
+# Checking the directory alone is insufficient because the temporal/evaluation
+# tracks were deferred (see docs/reports/project_evolution.md §3) so the
+# cooccurrence parquet may not exist even when the run folder does.
+REQUIRED_ARTEFACTS = [
+    RUN_DIR / "cooccurrence" / "connectivity_table.parquet",
+]
+
 
 def _require_run_dir():
-    """Skip test if the Phase 2–4 run artefacts are not present."""
+    """Skip test if the flow-corpus Phase 2–4 run artefacts are not present.
+
+    The temporal track reads cached track outputs from disk; a fresh clone
+    (or a project where the temporal track is deferred) will not have these
+    files. We skip with an actionable message instead of erroring.
+    """
     if not RUN_DIR.exists():
-        pytest.skip(f"Phase artefacts not found: {RUN_DIR}")
+        pytest.skip(
+            f"Flow-corpus run folder not found: {RUN_DIR}. "
+            f"Regenerate with `python scripts/run_pipeline.py --dataset flow`."
+        )
+    missing = [str(p) for p in REQUIRED_ARTEFACTS if not p.exists()]
+    if missing:
+        pytest.skip(
+            "Temporal track needs cached artefacts that aren't on disk: "
+            + ", ".join(missing)
+            + ". Regenerate with `python scripts/run_pipeline.py --dataset flow`."
+        )
 
 
 @pytest.fixture(scope="module")

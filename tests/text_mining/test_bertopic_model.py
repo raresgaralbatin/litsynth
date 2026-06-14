@@ -121,11 +121,18 @@ def synthetic_corpus(tmp_path: Path) -> ProcessedCorpus:
 
 class TestBERTopicSettings:
     def test_loads_from_yaml(self, bt_config: dict) -> None:
-        """The real bertopic.yaml should parse without errors."""
+        """The real bertopic.yaml should parse without errors and produce
+        consistent values for the keys that don't change with per-corpus
+        tuning."""
         settings = BERTopicSettings.model_validate(bt_config)
         assert settings.embeddings.model_name == "allenai-specter"
         assert settings.umap.n_components == 5
-        assert settings.hdbscan.min_cluster_size == 8
+        # hdbscan.min_cluster_size is per-corpus tuned in production
+        # (Phase F: chosen by scripts/tune_bertopic.py); just assert it
+        # parses to an integer in the documented sensible range rather
+        # than pinning a stale value.
+        assert isinstance(settings.hdbscan.min_cluster_size, int)
+        assert 2 <= settings.hdbscan.min_cluster_size <= 50
 
     def test_rejects_extra_fields(self, bt_config: dict) -> None:
         """extra='forbid' should reject unknown keys."""
@@ -240,6 +247,35 @@ class TestFullPipeline:
             "topic_probability", "is_outlier", "year",
         }
         assert required_cols.issubset(set(result.doc_topics.columns))
+
+    def test_refit_topic_count_within_bounds(
+        self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
+    ) -> None:
+        """Two refits at the same seed produce K in a bounded range.
+
+        Even with n_jobs=1 pinned on UMAP and HDBSCAN (post-Phase M audit),
+        BERTopic's full pipeline has additional non-deterministic surface
+        from c-TF-IDF tie-breaking and outlier reduction. A regression test
+        that asserts strict K equality across refits would flake; the
+        purpose here is to detect a *large* drift (production saw K ∈ [23,
+        25] on the csikszentmihalyi corpus — see README.md). On the
+        synthetic corpus we assert K stays in a sensible range and that
+        the two refits stay close.
+        """
+        bt_config_fast["embeddings"]["cache_path"] = str(tmp_path / "emb.npy")
+        model_a = BERTopicModel(bt_config_fast, test_settings)
+        result_a = model_a.fit(synthetic_corpus, "refit_a", tmp_path / "out_a")
+        model_b = BERTopicModel(bt_config_fast, test_settings)
+        result_b = model_b.fit(synthetic_corpus, "refit_b", tmp_path / "out_b")
+
+        k_a = result_a.topic_info["Topic"].nunique()
+        k_b = result_b.topic_info["Topic"].nunique()
+        assert 2 <= k_a <= 30, f"K_a={k_a} out of sensible range [2, 30]"
+        assert 2 <= k_b <= 30, f"K_b={k_b} out of sensible range [2, 30]"
+        assert abs(k_a - k_b) <= 3, (
+            f"Refit K drift too large: K_a={k_a}, K_b={k_b}. "
+            f"Check n_jobs=1 is still pinned in UMAP/HDBSCAN."
+        )
 
 
 # ---------------------------------------------------------------------------

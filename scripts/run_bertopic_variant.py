@@ -131,9 +131,10 @@ def _tune(embeddings: np.ndarray, texts: list[str],
     for i, (mc, nn, ms) in enumerate(cells, start=1):
         t0 = time.time()
         umap = UMAP(n_neighbors=nn, n_components=5, min_dist=0.0,
-                    metric="cosine", random_state=42, verbose=False)
+                    metric="cosine", random_state=42, verbose=False, n_jobs=1)
         hdb = HDBSCAN(min_cluster_size=mc, min_samples=ms,
-                      cluster_selection_method="eom", prediction_data=True)
+                      cluster_selection_method="eom", prediction_data=True,
+                      core_dist_n_jobs=1)
         model = BERTopic(umap_model=umap, hdbscan_model=hdb,
                          top_n_words=TOPN_FOR_COHERENCE,
                          calculate_probabilities=False, verbose=False)
@@ -180,9 +181,10 @@ def _fit_and_save(embeddings: np.ndarray, texts: list[str], uids: list[str],
     out_dir.mkdir(parents=True, exist_ok=True)
 
     umap = UMAP(n_neighbors=nn, n_components=5, min_dist=0.0,
-                metric="cosine", random_state=seed, verbose=False)
+                metric="cosine", random_state=seed, verbose=False, n_jobs=1)
     hdb = HDBSCAN(min_cluster_size=mc, min_samples=ms,
-                  cluster_selection_method="eom", prediction_data=True)
+                  cluster_selection_method="eom", prediction_data=True,
+                  core_dist_n_jobs=1)
     model = BERTopic(umap_model=umap, hdbscan_model=hdb,
                      top_n_words=TOPN_FOR_COHERENCE,
                      calculate_probabilities=False, verbose=False)

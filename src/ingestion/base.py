@@ -187,8 +187,21 @@ class ProcessedCorpus:
         config_path = Path(meta.pop("config_path"))
         input_path = Path(meta.pop("input_path"))
 
-        assert len(papers) == paper_count, "Paper count mismatch in cache"
-        assert sum(len(t) for t in tokenized_docs.values()) == token_count
+        # Cache-integrity checks: raise (don't assert) so that running under
+        # `python -O` does not silently swallow a corrupted cache.
+        if len(papers) != paper_count:
+            raise ValueError(
+                f"ProcessedCorpus cache integrity error: papers.parquet has "
+                f"{len(papers)} rows but meta.json claims {paper_count}. "
+                f"Delete data/processed/{run_id}/ and re-run preprocessing."
+            )
+        actual_tokens = sum(len(t) for t in tokenized_docs.values())
+        if actual_tokens != token_count:
+            raise ValueError(
+                f"ProcessedCorpus cache integrity error: tokens.json has "
+                f"{actual_tokens} tokens but meta.json claims {token_count}. "
+                f"Delete data/processed/{run_id}/ and re-run preprocessing."
+            )
 
         return cls(
             run_id=run_id,

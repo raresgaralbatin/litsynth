@@ -40,9 +40,19 @@ from src.text_mining.cooccurrence import (
 
 
 def make_extractor(cooc_config, test_settings, fake_nlp):
-    """Build a ConceptExtractor with a pre-injected fake spaCy model."""
+    """Build a ConceptExtractor with a pre-injected fake spaCy model.
+
+    Also pre-sets the corpus-proportional floors (`_eff_min_concept_freq`,
+    `_eff_min_edge_weight`) that the Phase H refactor moved from class
+    attributes into `extract()`-time state. Unit tests that exercise
+    `_compute_pmi()` directly bypass `extract()`, so they need these
+    attributes pre-populated to the values the test fixture's config
+    implies (no corpus-scaling).
+    """
     ext = ConceptExtractor(cooc_config, test_settings)
     ext._nlp = fake_nlp
+    ext._eff_min_concept_freq = ext.config.min_concept_freq
+    ext._eff_min_edge_weight = ext.config.min_edge_weight
     return ext
 
 
@@ -76,11 +86,18 @@ class TestCooccurrenceSettings:
             CooccurrenceSettings.model_validate(bad_config)
 
     def test_defaults_apply(self):
-        """Defaults should be usable without any explicit keys."""
+        """Defaults should be usable without any explicit keys. Pinned to
+        the Phase H corpus-proportional defaults (the `_pct` fields scale
+        with n_docs at extract-time; the absolute floors below are the
+        small-corpus guarantees)."""
         cfg = CooccurrenceSettings()
         assert cfg.window_size == 5
-        assert cfg.min_concept_freq == 3
+        assert cfg.min_concept_freq == 4    # Phase H raised this from 3 → 4
+        assert cfg.min_concept_freq_pct == pytest.approx(0.002)
+        assert cfg.min_edge_weight == 3
+        assert cfg.min_edge_weight_pct == pytest.approx(0.001)
         assert cfg.min_pmi == 0.0
+        assert cfg.max_concepts == 200
 
 
 # ---------------------------------------------------------------------------
@@ -215,9 +232,14 @@ class TestComputePMI:
         assert pmi[0, 1] == pytest.approx(pmi[1, 0])
 
     def test_pmi_zero_for_below_min_edge_weight(self, cooc_config, test_settings):
-        """Pairs with raw count < min_edge_weight (=1 in fixture) get PMI=0."""
+        """Pairs with raw count < min_edge_weight get PMI=0.
+
+        Phase H: `_compute_pmi()` reads `self._eff_min_edge_weight` (the
+        runtime-resolved corpus-proportional floor), not `cfg.min_edge_weight`
+        — so tests that override the threshold must set both."""
         ext = self._make_extractor(cooc_config, test_settings)
         cfg = CooccurrenceSettings.model_validate({**cooc_config, "min_edge_weight": 5})
+        ext._eff_min_edge_weight = 5  # the runtime floor _compute_pmi actually reads
 
         concept_list = ["a", "b"]
         token_counts: Counter = Counter({"a": 10, "b": 10})
@@ -508,12 +530,22 @@ class TestSaveOutputs:
     def test_html_contains_network_content(
         self, cooc_config, test_settings, sample_corpus, tmp_path
     ):
-        """concept_network.html must be a non-empty HTML file."""
+        """concept_network.html must be a non-empty HTML file.
+
+        ``save_outputs`` calls ``_build_pyvis_html`` with its production
+        default ``min_community_size=5``, which filters out every community
+        in this 3-concept synthetic corpus and writes nothing. We exercise
+        the writer directly with a permissive threshold so the test still
+        catches HTML-output regressions on small fixtures.
+        """
+        from src.text_mining.cooccurrence import _build_pyvis_html
+
         result = self._make_minimal_result(
             cooc_config, test_settings, sample_corpus, tmp_path
         )
-        save_outputs(result)
-
+        result.output_dir.mkdir(parents=True, exist_ok=True)
         html_path = result.output_dir / "concept_network.html"
+        _build_pyvis_html(result, html_path, min_community_size=1)
+
         content = html_path.read_text(encoding="utf-8")
         assert "<html" in content.lower() or "<!DOCTYPE" in content

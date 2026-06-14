@@ -407,6 +407,7 @@ class BERTopicModel:
             min_dist=cfg_umap.min_dist,
             metric=cfg_umap.metric,
             random_state=self.seed,
+            n_jobs=1,  # determinism: parallel UMAP at fixed seed still varies
         )
         umap_5d = umap_5d_model.fit_transform(embeddings)
         t_5d = time.perf_counter() - t0
@@ -422,13 +423,15 @@ class BERTopicModel:
             min_dist=0.1,  # slightly higher than clustering UMAP for visual spread
             metric=cfg_umap.metric,
             random_state=self.seed,
+            n_jobs=1,
         )
         umap_2d = umap_2d_model.fit_transform(embeddings)
         t_2d = time.perf_counter() - t1
 
-        # Sanity check: UMAP should not produce NaN values
-        assert not np.isnan(umap_5d).any(), "NaN in 5D UMAP output"
-        assert not np.isnan(umap_2d).any(), "NaN in 2D UMAP output"
+        if np.isnan(umap_5d).any():
+            raise ValueError("NaN in 5D UMAP output")
+        if np.isnan(umap_2d).any():
+            raise ValueError("NaN in 2D UMAP output")
 
         logger.info(
             "  UMAP 5D: %.1fs, shape=%s | UMAP 2D: %.1fs, shape=%s",
@@ -459,6 +462,7 @@ class BERTopicModel:
             min_samples=cfg_h.min_samples,
             cluster_selection_method=cfg_h.cluster_selection_method,
             prediction_data=cfg_h.prediction_data,
+            core_dist_n_jobs=1,  # determinism: parallel core-distance compute reorders ties
         )
         labels = hdbscan_model.fit_predict(umap_5d)
 
@@ -571,6 +575,7 @@ class BERTopicModel:
             min_dist=cfg.umap.min_dist,
             metric=cfg.umap.metric,
             random_state=self.seed,
+            n_jobs=1,
         )
 
         # Re-use the already-fitted HDBSCAN model
