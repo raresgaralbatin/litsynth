@@ -17,6 +17,7 @@ from src.dashboard import cache
 from src.dashboard.components.metric_strip import render_metric_strip
 from src.dashboard.components.paper_modal import open_modal, render_modal_if_open
 from src.dashboard.components.run_selector import render_run_selector
+from src.dashboard.theme import page_hero
 from src.visualization.consensus_plots import (
     plot_dendrogram,
     plot_pairwise_ami_heatmap,
@@ -24,11 +25,14 @@ from src.visualization.consensus_plots import (
 
 
 def render() -> None:
-    st.title("Cross-method consensus")
-    st.caption(
-        "Evidence Accumulation Clustering (Fred & Jain 2005) over the four "
-        "production tracks. Reveals 'robust' clusters that survive method choice "
-        "and 'boundary' papers that don't fit any single method's partition."
+    page_hero(
+        title="Cross-method consensus",
+        subtitle=(
+            "Evidence Accumulation Clustering (Fred & Jain 2005) over the four "
+            "production tracks. Reveals 'robust' clusters that survive method choice "
+            "and 'boundary' papers that don't fit any single method's partition."
+        ),
+        accent="Innovation track",
     )
 
     run = render_run_selector()

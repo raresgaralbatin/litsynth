@@ -16,14 +16,18 @@ from src.dashboard import cache
 from src.dashboard.components.metric_strip import render_metric_strip
 from src.dashboard.components.paper_modal import render_modal_if_open
 from src.dashboard.components.run_selector import render_run_selector
+from src.dashboard.theme import page_hero, section_header
 
 
 def render() -> None:
-    st.title("Computational research-synthesis pipeline")
-    st.markdown(
-        "Open-source, multi-method topic modelling + consensus analysis + "
-        "semantic drift + retrieval-augmented Q&A. Replicates and extends "
-        "Wilden et al. (2018) on any corpus."
+    page_hero(
+        title="Computational research-synthesis pipeline",
+        subtitle=(
+            "Open-source, multi-method topic modelling + cross-method consensus "
+            "+ semantic drift + retrieval-augmented Q&A. Replicates and extends "
+            "Wilden et al. (2018) on any corpus."
+        ),
+        accent="Overview",
     )
 
     run = render_run_selector()
@@ -39,10 +43,10 @@ def render() -> None:
     render_modal_if_open(run, "overview")
 
     # ---- run summary -----------------------------------------------------
-    st.divider()
-    st.markdown(f"### Current run: `{run.run_id}`")
-    if run.label:
-        st.caption(run.label)
+    section_header(
+        f"Current run · {run.run_id}",
+        subtitle=run.label or None,
+    )
 
     cols = []
     if run.n_papers is not None:

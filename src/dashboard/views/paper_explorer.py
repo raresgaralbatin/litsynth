@@ -12,13 +12,17 @@ import streamlit as st
 from src.dashboard import cache
 from src.dashboard.components.paper_modal import open_modal, render_modal_if_open
 from src.dashboard.components.run_selector import render_run_selector
+from src.dashboard.theme import page_hero
 
 
 def render() -> None:
-    st.title("Paper explorer")
-    st.caption(
-        "Find a paper by title, UID, or DOI. Click a result to open its detail "
-        "modal with cross-method assignments."
+    page_hero(
+        title="Paper explorer",
+        subtitle=(
+            "Find a paper by title, UID, or DOI. Click a result to open its detail "
+            "modal with cross-method assignments."
+        ),
+        accent="Search",
     )
 
     run = render_run_selector()

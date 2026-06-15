@@ -37,6 +37,11 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# ---- modern theme (Inter font + refined palette + shadcn-style components) --
+from src.dashboard.theme import apply_theme  # noqa: E402
+
+apply_theme()
+
 # ---- defer imports until after set_page_config -------------------------------
 # (Streamlit complains if set_page_config isn't first.)
 

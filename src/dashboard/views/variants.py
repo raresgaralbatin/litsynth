@@ -20,6 +20,7 @@ import streamlit as st
 from src.dashboard import cache
 from src.dashboard.components.paper_modal import render_modal_if_open
 from src.dashboard.components.run_selector import render_run_selector
+from src.dashboard.theme import page_hero
 from src.dashboard.utils.discovery import RunInfo
 
 logger = logging.getLogger(__name__)
@@ -28,11 +29,14 @@ _NO_SUMMARIES_MSG = "Found variant folders but couldn't read their summaries."
 
 
 def render() -> None:
-    st.title("Variant runs")
-    st.caption(
-        "Compare alternative configurations side by side. The pipeline writes "
-        "each variant to a suffixed subfolder (e.g. `bertopic_specter2/`) so "
-        "you can keep production untouched while exploring."
+    page_hero(
+        title="Variant runs",
+        subtitle=(
+            "Compare alternative configurations side by side. The pipeline writes "
+            "each variant to a suffixed subfolder (e.g. `bertopic_specter2/`) so "
+            "you can keep production untouched while exploring."
+        ),
+        accent="Compare",
     )
 
     run = render_run_selector()

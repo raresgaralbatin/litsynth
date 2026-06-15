@@ -15,6 +15,7 @@ from src.dashboard import cache
 from src.dashboard.components.metric_strip import render_metric_strip
 from src.dashboard.components.paper_modal import render_modal_if_open
 from src.dashboard.components.run_selector import render_run_selector
+from src.dashboard.theme import page_hero
 from src.visualization.drift_plots import (
     plot_centroid_cosine_heatmap,
     plot_centroid_drift_trajectory,
@@ -24,11 +25,14 @@ from src.visualization.drift_plots import (
 
 
 def render() -> None:
-    st.title("Semantic drift")
-    st.caption(
-        "Has your focal concept drifted in meaning over time? Three approaches: "
-        "(A) per-bin embedding centroid trajectory, (B) Hamilton et al. 2016 "
-        "diachronic Word2Vec neighborhoods, (C) optional LLM framing summaries."
+    page_hero(
+        title="Semantic drift",
+        subtitle=(
+            "Has your focal concept drifted in meaning over time? Three approaches: "
+            "(A) per-bin embedding centroid trajectory, (B) Hamilton et al. 2016 "
+            "diachronic Word2Vec neighborhoods, (C) optional LLM framing summaries."
+        ),
+        accent="Innovation track",
     )
 
     run = render_run_selector()

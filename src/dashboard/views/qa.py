@@ -40,11 +40,15 @@ CONFIG_PATH = "config/rag.yaml"
 
 def render() -> None:
     """Page entry point."""
-    st.title("Q&A (retrieval-augmented)")
-    st.caption(
-        "Ask natural-language questions about the active corpus. Hybrid retrieval "
-        "(BM25 + SPECTER + RRF) → LLM cited-answer synthesis. Try the example "
-        "queries on the left, then drop in your own."
+    from src.dashboard.theme import page_hero
+    page_hero(
+        title="Q&A (retrieval-augmented)",
+        subtitle=(
+            "Ask natural-language questions about the active corpus. Hybrid retrieval "
+            "(BM25 + SPECTER + RRF) → LLM cited-answer synthesis. Try the example "
+            "queries on the left, then drop in your own."
+        ),
+        accent="RAG",
     )
 
     run = render_run_selector()

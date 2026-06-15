@@ -13,13 +13,17 @@ from src.dashboard import cache
 from src.dashboard.components.paper_modal import render_modal_if_open
 from src.dashboard.components.run_selector import render_run_selector
 from src.dashboard.components.topic_table import render_topic_table
+from src.dashboard.theme import page_hero
 
 
 def render() -> None:
-    st.title("Topics browser")
-    st.caption(
-        "Browse topics from each method side by side. Click a topic to drill in; "
-        "click a paper to open its detail modal with cross-method assignments."
+    page_hero(
+        title="Topics browser",
+        subtitle=(
+            "Browse topics from each method side by side. Click a topic to drill in; "
+            "click a paper to open its detail modal with cross-method assignments."
+        ),
+        accent="Browse",
     )
 
     run = render_run_selector()
