@@ -93,7 +93,7 @@ def _render_ami(pairwise_ami: pd.DataFrame) -> None:
     st.markdown("### Pairwise method agreement")
     st.caption("Adjusted Mutual Information (Vinh et al. 2010). 1.0 = identical partitions; 0 = independent up to chance.")
     fig = plot_pairwise_ami_heatmap(pairwise_ami)
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 
 def _render_dendrograms(run) -> None:
@@ -108,7 +108,7 @@ def _render_dendrograms(run) -> None:
                 continue
             z = np.array(d["linkage_z"])
             fig = plot_dendrogram(z, variant, truncate_at=50)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
 
 
 def _render_boundary_papers(boundary: pd.DataFrame) -> None:

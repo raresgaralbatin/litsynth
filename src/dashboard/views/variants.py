@@ -64,7 +64,7 @@ def _render_bertopic_variants(run: RunInfo) -> None:
         st.warning(_NO_SUMMARIES_MSG)
         return
     df = pd.DataFrame(rows)
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    st.dataframe(df, width="stretch", hide_index=True)
     with st.expander("How to add a variant"):
         st.markdown(
             "```\n"
@@ -123,7 +123,7 @@ def _render_cooccurrence_variants(run: RunInfo) -> None:
     if not rows:
         st.warning(_NO_SUMMARIES_MSG)
         return
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
     with st.expander("How to add a variant"):
         st.markdown(
             "```\n"
@@ -173,4 +173,4 @@ def _render_classical_variants(run: RunInfo) -> None:
     if not rows:
         st.warning(_NO_SUMMARIES_MSG)
         return
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)

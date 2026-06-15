@@ -100,12 +100,12 @@ def _render_approach_a(run, seed: str) -> None:
     with cols[0]:
         st.plotly_chart(
             plot_centroid_drift_trajectory(drift_from_first, seed),
-            use_container_width=True,
+            width="stretch",
         )
     with cols[1]:
         st.plotly_chart(
             plot_centroid_cosine_heatmap(matrix, seed),
-            use_container_width=True,
+            width="stretch",
         )
 
 
@@ -121,13 +121,13 @@ def _render_approach_b(run, seed: str) -> None:
     with cols[0]:
         st.plotly_chart(
             plot_neighbor_streamgraph(neighbors_df, seed),
-            use_container_width=True,
+            width="stretch",
         )
     with cols[1]:
         if jaccard is not None and not jaccard.empty:
             st.plotly_chart(
                 plot_neighborhood_jaccard_heatmap(jaccard, seed),
-                use_container_width=True,
+                width="stretch",
             )
 
     with st.expander("Per-bin neighbor lists"):
@@ -136,7 +136,7 @@ def _render_approach_b(run, seed: str) -> None:
             st.markdown(f"**{bin_label}**")
             st.dataframe(
                 top.round({"similarity": 3}),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 

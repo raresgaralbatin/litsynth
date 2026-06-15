@@ -52,7 +52,7 @@ def render_topic_table(
 
     st.dataframe(
         display_df[columns_to_show],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 

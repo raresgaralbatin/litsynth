@@ -84,7 +84,7 @@ def _render_sidebar(run: RunInfo) -> tuple[int | None, int | None, list[int] | N
         st.divider()
         st.subheader("Example queries")
         for ex in EXAMPLE_QUERIES:
-            if st.button(ex, key=f"ex_{hash(ex)}", use_container_width=True):
+            if st.button(ex, key=f"ex_{hash(ex)}", width="stretch"):
                 st.session_state[state.QA_QUESTION] = ex
     return year_start, year_end, topic_ids
 
@@ -118,8 +118,8 @@ def _render_main_input() -> tuple[str, bool]:
         key="qa_input_widget",
     )
     cols = st.columns([1, 1, 4])
-    submit = cols[0].button("Ask", type="primary", use_container_width=True)
-    if cols[1].button("Clear", use_container_width=True):
+    submit = cols[0].button("Ask", type="primary", width="stretch")
+    if cols[1].button("Clear", width="stretch"):
         st.session_state.pop(state.QA_QUESTION, None)
         st.session_state.pop(state.QA_LAST_ANSWER, None)
         st.rerun()
