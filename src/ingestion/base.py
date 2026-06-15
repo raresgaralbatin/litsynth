@@ -188,19 +188,26 @@ class ProcessedCorpus:
         input_path = Path(meta.pop("input_path"))
 
         # Cache-integrity checks: raise (don't assert) so that running under
-        # `python -O` does not silently swallow a corrupted cache.
+        # `python -O` does not silently swallow a corrupted cache. The cache
+        # is three flat files keyed by run_id (see save() above), not a
+        # subdirectory — the remediation message names them explicitly.
+        cache_files = (
+            f"data/processed/papers_{run_id}.parquet, "
+            f"data/processed/tokenized_{run_id}.json, "
+            f"data/processed/meta_{run_id}.json"
+        )
         if len(papers) != paper_count:
             raise ValueError(
-                f"ProcessedCorpus cache integrity error: papers.parquet has "
-                f"{len(papers)} rows but meta.json claims {paper_count}. "
-                f"Delete data/processed/{run_id}/ and re-run preprocessing."
+                f"ProcessedCorpus cache integrity error: papers_{run_id}.parquet "
+                f"has {len(papers)} rows but meta_{run_id}.json claims "
+                f"{paper_count}. Delete {cache_files} and re-run preprocessing."
             )
         actual_tokens = sum(len(t) for t in tokenized_docs.values())
         if actual_tokens != token_count:
             raise ValueError(
-                f"ProcessedCorpus cache integrity error: tokens.json has "
-                f"{actual_tokens} tokens but meta.json claims {token_count}. "
-                f"Delete data/processed/{run_id}/ and re-run preprocessing."
+                f"ProcessedCorpus cache integrity error: tokenized_{run_id}.json "
+                f"has {actual_tokens} tokens but meta_{run_id}.json claims "
+                f"{token_count}. Delete {cache_files} and re-run preprocessing."
             )
 
         return cls(
