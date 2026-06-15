@@ -82,6 +82,11 @@ api = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.30",
 ]
+mcp = [
+    # MCP server at src/mcp_server/ — exposes the RAG as a tool for Claude
+    # Desktop, Cursor, Claude Code, Continue, and other MCP-compatible clients.
+    "mcp>=0.9",
+]
 viz = [
     "matplotlib>=3.10",
     "pyvis>=0.3",
