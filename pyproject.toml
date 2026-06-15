@@ -87,6 +87,11 @@ mcp = [
     # Desktop, Cursor, Claude Code, Continue, and other MCP-compatible clients.
     "mcp>=0.9",
 ]
+cli = [
+    # Unified CLI at src/cli.py with Click subcommands + Rich pretty-printing.
+    "click>=8.1",
+    "rich>=13.0",
+]
 viz = [
     "matplotlib>=3.10",
     "pyvis>=0.3",
@@ -94,6 +99,10 @@ viz = [
     "wordcloud>=1.9",
     "kaleido>=1.0",
 ]
+
+[project.scripts]
+# Installs a `research-synthesis` command on PATH after `pip install -e .`.
+research-synthesis = "src.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src"]

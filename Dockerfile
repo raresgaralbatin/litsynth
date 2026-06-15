@@ -34,7 +34,7 @@ COPY src ./src
 RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 RUN pip install --upgrade pip wheel \
-    && pip install ".[rag,llm]"
+    && pip install ".[rag,llm,api,mcp,cli]"
 
 # =============================================================================
 # Stage 2 — runtime
@@ -58,11 +58,15 @@ WORKDIR /app
 COPY --chown=dashboard:dashboard . /app
 
 USER dashboard
-EXPOSE 8501
+EXPOSE 8501 8000
 
+# Healthcheck targets the dashboard by default; override for other modes.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health').read()" \
         || exit 1
 
-CMD ["streamlit", "run", "src/dashboard/app.py", \
-     "--server.port=8501", "--server.address=0.0.0.0"]
+# The image's entrypoint is the unified CLI — so you can run any subcommand
+# at container start: `dashboard`, `api`, `mcp`, `pipeline run`, `ask`, etc.
+# Default to launching the dashboard.
+ENTRYPOINT ["research-synthesis"]
+CMD ["dashboard", "--port", "8501"]
