@@ -38,11 +38,20 @@ def render() -> None:
 
     if not run.has_drift:
         st.info(
-            "Drift has not been computed for this run yet. Run:\n\n"
-            "```\n"
-            "python -c \"from src.text_mining.drift import *; DriftAnalyzer("
-            "DriftSettings.from_yaml('config/models/drift.yaml'), "
-            "'data/outputs/RUN_ID', 'data/processed', 'RUN_ID').analyze()\"\n```"
+            "Drift has not been computed for this run yet. To generate it, "
+            f"run the snippet below from the project root with run ID `{run.run_id}`."
+        )
+        st.code(
+            "from pathlib import Path\n"
+            "from src.text_mining.drift import (\n"
+            "    DriftAnalyzer, DriftSettings, save_outputs,\n"
+            ")\n"
+            "\n"
+            "settings = DriftSettings.from_yaml(Path('config/models/drift.yaml'))\n"
+            f"run_dir = Path('data/outputs/{run.run_id}')\n"
+            f"result = DriftAnalyzer(settings, run_dir, Path('data/processed'), '{run.run_id}').analyze()\n"
+            "save_outputs(result, run_dir / 'drift')",
+            language="python",
         )
         return
 

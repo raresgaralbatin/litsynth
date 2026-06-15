@@ -38,11 +38,20 @@ def render() -> None:
 
     if not run.has_consensus:
         st.info(
-            "Consensus has not been computed for this run yet. Run:\n\n"
-            "```\n"
-            "python -c \"from src.text_mining.consensus import *; ConsensusBuilder("
-            "ConsensusSettings.from_yaml('config/models/consensus.yaml'), "
-            "'data/outputs/RUN_ID').build()\"\n```"
+            "Consensus has not been computed for this run yet. To generate it, "
+            f"run the snippet below from the project root with run ID `{run.run_id}`."
+        )
+        st.code(
+            "from pathlib import Path\n"
+            "from src.text_mining.consensus import (\n"
+            "    ConsensusBuilder, ConsensusSettings, save_outputs,\n"
+            ")\n"
+            "\n"
+            "settings = ConsensusSettings.from_yaml(Path('config/models/consensus.yaml'))\n"
+            f"run_dir = Path('data/outputs/{run.run_id}')\n"
+            "result = ConsensusBuilder(settings, run_dir).build()\n"
+            "save_outputs(result, run_dir / 'consensus')",
+            language="python",
         )
         return
 

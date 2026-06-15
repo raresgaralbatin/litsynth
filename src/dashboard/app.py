@@ -7,7 +7,7 @@ Or via Docker:
     docker compose up dashboard
 
 Multi-page navigation via the modern ``st.navigation`` API. Each page is a
-self-contained module under src/dashboard/pages/ with a ``render()`` entry
+self-contained module under src/dashboard/views/ with a ``render()`` entry
 point; this file just wires them together.
 """
 
@@ -40,7 +40,7 @@ st.set_page_config(
 # ---- defer imports until after set_page_config -------------------------------
 # (Streamlit complains if set_page_config isn't first.)
 
-from src.dashboard.pages import (  # noqa: E402
+from src.dashboard.views import (  # noqa: E402
     consensus as consensus_page,
     drift as drift_page,
     overview as overview_page,
