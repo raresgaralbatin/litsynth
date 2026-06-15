@@ -19,5 +19,7 @@ runOnSave = false
 headless = true                    # for Docker/CI; locally you can still browse to localhost:8501
 
 [client]
-showSidebarNavigation = false      # we render our own st.navigation
+# Keep the sidebar navigation visible — st.navigation() renders the page list
+# into the sidebar, and disabling this flag would hide it.
+showSidebarNavigation = true
 showErrorDetails = false           # cleaner UI; flip to true while debugging
