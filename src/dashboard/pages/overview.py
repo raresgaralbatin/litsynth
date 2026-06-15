@@ -36,7 +36,7 @@ def render() -> None:
         _render_how_to_swap_corpus()
         return
 
-    render_modal_if_open(run)
+    render_modal_if_open(run, "overview")
 
     # ---- run summary -----------------------------------------------------
     st.divider()

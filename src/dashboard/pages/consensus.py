@@ -34,7 +34,7 @@ def render() -> None:
     run = render_run_selector()
     if run is None:
         return
-    render_modal_if_open(run)
+    render_modal_if_open(run, "consensus")
 
     if not run.has_consensus:
         st.info(
@@ -130,7 +130,7 @@ def _render_boundary_papers(boundary: pd.DataFrame) -> None:
         cols[1].markdown(f"score = `{row['agreement_score']:.3f}`")
         with cols[2]:
             if st.button("Detail", key=f"boundary_detail_{row['uid']}"):
-                open_modal(row["uid"])
+                open_modal(row["uid"], "consensus")
                 st.rerun()
 
     if len(flagged) > top_n:

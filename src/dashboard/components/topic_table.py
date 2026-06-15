@@ -18,6 +18,7 @@ from src.dashboard.components.paper_modal import open_modal
 def render_topic_table(
     topics_df: pd.DataFrame,
     papers_df: pd.DataFrame,
+    page_tag: str,
     topic_id_col: str = "Topic",
     paper_topic_col: str = "topic_id",
     top_words_col: str | None = None,
@@ -62,11 +63,11 @@ def render_topic_table(
         format_func=lambda t: _format_topic_option(t, label_lookup),
         key=f"topic_drilldown_{topic_id_col}",
     )
-    _render_topic_papers(chosen, papers_df, paper_topic_col)
+    _render_topic_papers(chosen, papers_df, paper_topic_col, page_tag)
 
 
 def _render_topic_papers(
-    topic_id: int, papers_df: pd.DataFrame, paper_topic_col: str
+    topic_id: int, papers_df: pd.DataFrame, paper_topic_col: str, page_tag: str
 ) -> None:
     members = papers_df[papers_df[paper_topic_col] == topic_id]
     if members.empty:
@@ -87,7 +88,7 @@ def _render_topic_papers(
                 st.caption(authors)
         with cols[1]:
             if st.button("Detail", key=f"detail_{paper_topic_col}_{uid}"):
-                open_modal(uid)
+                open_modal(uid, page_tag)
                 st.rerun()
     if len(members) > 50:
         st.caption(f"… and {len(members) - 50} more (use Paper Explorer for full list).")

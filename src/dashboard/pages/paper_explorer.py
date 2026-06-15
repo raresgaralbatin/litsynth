@@ -24,7 +24,7 @@ def render() -> None:
     run = render_run_selector()
     if run is None:
         return
-    render_modal_if_open(run)
+    render_modal_if_open(run, "paper_explorer")
 
     try:
         all_methods = cache.cached_all_methods_table(str(run.path))
@@ -45,7 +45,7 @@ def render() -> None:
 
     _render_results(matches.head(100))
     if len(matches) > 100:
-        st.caption(f"… showing first 100. Refine your query to narrow further.")
+        st.caption("… showing first 100. Refine your query to narrow further.")
 
 
 def _filter(df: pd.DataFrame, query: str) -> pd.DataFrame:
@@ -76,6 +76,6 @@ def _render_results(df: pd.DataFrame) -> None:
                 st.caption(" · ".join(sub_bits))
         with cols[1]:
             if st.button("Detail →", key=f"explorer_{row['uid']}"):
-                open_modal(row["uid"])
+                open_modal(row["uid"], "paper_explorer")
                 st.rerun()
         st.divider()

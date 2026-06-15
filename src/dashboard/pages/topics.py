@@ -25,7 +25,7 @@ def render() -> None:
     run = render_run_selector()
     if run is None:
         return
-    render_modal_if_open(run)
+    render_modal_if_open(run, "topics")
 
     tabs = st.tabs(["BERTopic", "NMF", "LDA", "Cooccurrence"])
 
@@ -73,6 +73,7 @@ def _render_bertopic(run) -> None:
     render_topic_table(
         info_display,
         papers_with_topic,
+        page_tag="topics",
         topic_id_col="Topic",
         paper_topic_col="topic_id",
         top_words_col="Top words",
@@ -98,19 +99,27 @@ def _render_classical(run, method: str, display_name: str) -> None:
         return
 
     # Build a topic_info-style df from the words json + doc counts.
+    # The classical track persists each topic as a dict with 'label' and
+    # 'top_words' keys (see src/text_mining/classical.py); older runs might
+    # have stored a flat list — handle both shapes defensively.
     counts = doc_topics["topic_id"].value_counts().sort_index()
     rows = []
-    for tid_str, words in words_map.items():
+    for tid_str, entry in words_map.items():
         tid = int(tid_str)
-        if isinstance(words, list):
-            top_words = ", ".join(str(w) for w in words[:10])
+        if isinstance(entry, dict):
+            top_words_list = entry.get("top_words", [])
+            label = entry.get("label") or f"{display_name} {tid}"
+        elif isinstance(entry, list):
+            top_words_list = entry
+            label = f"{display_name} {tid}"
         else:
-            top_words = str(words)
+            top_words_list = []
+            label = f"{display_name} {tid}"
         rows.append({
             "Topic": tid,
             "Count": int(counts.get(tid, 0)),
-            "Name": f"{display_name} {tid}",
-            "Top words": top_words,
+            "Name": label,
+            "Top words": ", ".join(str(w) for w in top_words_list[:10]),
         })
     info_display = pd.DataFrame(rows).sort_values("Topic")
 
@@ -120,6 +129,7 @@ def _render_classical(run, method: str, display_name: str) -> None:
     render_topic_table(
         info_display,
         papers_with_topic,
+        page_tag="topics",
         topic_id_col="Topic",
         paper_topic_col="topic_id",
         top_words_col="Top words",

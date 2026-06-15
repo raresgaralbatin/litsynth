@@ -50,7 +50,7 @@ def render() -> None:
     run = render_run_selector()
     if run is None:
         return
-    render_modal_if_open(run)
+    render_modal_if_open(run, "qa")
 
     if not run.has_bertopic:
         st.warning(
@@ -260,7 +260,7 @@ def _render_paper_rank_metrics(rp) -> None:
     st.caption(f"BM25 rank: {rp.bm25_rank if rp.bm25_rank else '—'}")
     st.caption(f"Dense rank: {rp.dense_rank if rp.dense_rank else '—'}")
     if st.button("Detail →", key=f"rag_detail_{rp.paper.uid}"):
-        open_modal(rp.paper.uid)
+        open_modal(rp.paper.uid, "qa")
         st.rerun()
 
 

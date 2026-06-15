@@ -34,7 +34,7 @@ def render() -> None:
     run = render_run_selector()
     if run is None:
         return
-    render_modal_if_open(run)
+    render_modal_if_open(run, "drift")
 
     if not run.has_drift:
         st.info(

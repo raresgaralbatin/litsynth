@@ -25,13 +25,24 @@ logger = logging.getLogger(__name__)
 # ---- public API --------------------------------------------------------------
 
 
-def open_modal(uid: str) -> None:
-    """Call this on click; the modal renders on the next rerun."""
-    state.set_modal_paper_uid(uid)
+def open_modal(uid: str, opened_on_page: str) -> None:
+    """Call this on click; the modal renders on the next rerun.
+
+    ``opened_on_page`` tags which page the modal was triggered from, so
+    navigating to a different page can auto-clear it (Streamlit's @st.dialog
+    has no on-dismiss callback — without page-scoping, an X-click leaves the
+    UID in session state and the dialog re-opens on every subsequent page).
+    """
+    state.set_modal_paper_uid(uid, opened_on_page=opened_on_page)
 
 
-def render_modal_if_open(run_info: RunInfo) -> None:
-    """Renders the dialog if a paper UID is held in session state."""
+def render_modal_if_open(run_info: RunInfo, current_page: str) -> None:
+    """Render the dialog if a paper UID is held in session state.
+
+    Pass the page tag so the modal is auto-cleared when the user navigates
+    to a different page.
+    """
+    state.clear_modal_if_page_changed(current_page)
     uid = state.get_modal_paper_uid()
     if not uid:
         return

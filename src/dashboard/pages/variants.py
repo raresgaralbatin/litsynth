@@ -24,6 +24,8 @@ from src.dashboard.utils.discovery import RunInfo
 
 logger = logging.getLogger(__name__)
 
+_NO_SUMMARIES_MSG = "Found variant folders but couldn't read their summaries."
+
 
 def render() -> None:
     st.title("Variant runs")
@@ -36,7 +38,7 @@ def render() -> None:
     run = render_run_selector()
     if run is None:
         return
-    render_modal_if_open(run)
+    render_modal_if_open(run, "variants")
 
     tabs = st.tabs(["BERTopic", "Cooccurrence", "Classical"])
     with tabs[0]:
@@ -59,7 +61,7 @@ def _render_bertopic_variants(run: RunInfo) -> None:
         if info is not None:
             rows.append(info)
     if not rows:
-        st.warning("Found variant folders but couldn't read their summaries.")
+        st.warning(_NO_SUMMARIES_MSG)
         return
     df = pd.DataFrame(rows)
     st.dataframe(df, use_container_width=True, hide_index=True)
@@ -119,7 +121,7 @@ def _render_cooccurrence_variants(run: RunInfo) -> None:
         if info is not None:
             rows.append(info)
     if not rows:
-        st.warning("Found variant folders but couldn't read their summaries.")
+        st.warning(_NO_SUMMARIES_MSG)
         return
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
     with st.expander("How to add a variant"):
@@ -169,6 +171,6 @@ def _render_classical_variants(run: RunInfo) -> None:
                 "K": len(words),
             })
     if not rows:
-        st.warning("Found variant folders but couldn't read their summaries.")
+        st.warning(_NO_SUMMARIES_MSG)
         return
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
