@@ -1,0 +1,86 @@
+# Retrieval-augmented Q&A over the corpus.
+#
+# Architecture: hybrid (BM25 + SPECTER) retrieval with Reciprocal-Rank-Fusion,
+# then LLM synthesis of a cited answer over the top-K retrieved abstracts.
+#
+# Reads (no upstream re-fits):
+#   data/processed/papers_{run_id}.parquet      (corpus metadata + abstracts)
+#   data/processed/tokenized_{run_id}.json      (lemmatized tokens for BM25)
+#   data/processed/embeddings_specter.npy       (cached SPECTER embeddings)
+#
+# Three interfaces wrap the same primitive:
+#   CLI:        python -m src.rag.ask "question"
+#   Streamlit:  streamlit run scripts/rag_dashboard.py
+#   Library:    from src.rag import answer
+
+# ---- retrieval ----------------------------------------------------------------
+retrieval:
+  # Top-K to retrieve per ranker (BM25 and SPECTER independently) before fusion.
+  # Higher = more recall, slower fusion. 30 is plenty for a 1,860-paper corpus.
+  per_ranker_k: 30
+  # Top-K returned to the user / synthesizer after RRF fusion.
+  fused_k: 10
+  # Reciprocal-Rank-Fusion constant. 60 is the literature default (Cormack et al.
+  # 2009). Smaller = sharper rank concentration; larger = flatter.
+  rrf_k: 60
+  # BM25 hyperparameters (Robertson & Walker 1994 defaults).
+  bm25:
+    k1: 1.5
+    b: 0.75
+  # SPECTER query embedding: which sentence-transformer model? The corpus
+  # embeddings are SPECTER (allenai-specter); using the same model for queries
+  # keeps cosine geometry coherent.
+  dense:
+    model: "allenai-specter"
+    fallback_model: "all-MiniLM-L6-v2"
+
+# ---- synthesis ----------------------------------------------------------------
+synthesis:
+  enabled: true
+  model: "claude-sonnet-4-5"
+  # Maximum tokens for the LLM answer (input is bounded by abstracts length).
+  max_tokens: 1024
+  # Mock fallback: when ANTHROPIC_API_KEY is unset OR mock=true, the synthesizer
+  # returns a templated answer naming the retrieved papers without calling the API.
+  mock: false
+  # Prompt template — anchored on (1) cite by [N] for every claim, (2) say
+  # "no relevant papers found" rather than fabricate, (3) ground in abstracts.
+  system_prompt: |
+    You are a research-synthesis assistant answering questions about a corpus
+    of academic abstracts. You will be given a user question and the top-K
+    most-relevant abstracts retrieved from the corpus.
+
+    Rules:
+    1. Cite every claim with the paper number in square brackets like [3], [7].
+    2. If the abstracts do not contain enough information to answer, say so
+       explicitly. Do NOT fabricate citations or claims.
+    3. Synthesize across abstracts — find common ground, note disagreement.
+    4. Keep the answer concise: 1–3 paragraphs unless the question genuinely
+       requires more.
+    5. End with a short "Limitations" line if the retrieved abstracts cover
+       fewer than the user's implicit scope (e.g. they asked about 2020 but
+       only one retrieved abstract is from 2020).
+
+# ---- filters (applied during retrieval) --------------------------------------
+filters:
+  # Defaults; can be overridden per query via CLI / API / Streamlit.
+  year_range:
+    enabled: false
+    start: 1975
+    end: 2026
+  topic_filter:
+    enabled: false
+    # If set: restrict to papers in these BERTopic topic IDs. Useful for
+    # 'within the gaming-flow topic, find papers about competition'.
+    bertopic_topic_ids: []
+
+# ---- output / logging --------------------------------------------------------
+output:
+  # Where to log query+answer pairs for later review (relative to run_dir).
+  # Set to null to disable logging entirely.
+  log_subfolder: "rag_log"
+  # Save each Q+A as a timestamped JSON file.
+  save_per_query: true
+
+# ---- random seed -------------------------------------------------------------
+seed: 42

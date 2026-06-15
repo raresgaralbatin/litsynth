@@ -67,6 +67,14 @@ topic = [
 llm = [
     "anthropic>=0.89",
 ]
+rag = [
+    # Retrieval-augmented Q&A over the corpus (see src/rag/).
+    # rank_bm25: sparse retrieval for hybrid (BM25 + SPECTER, RRF fusion).
+    "rank-bm25>=0.2.2",
+    # streamlit: optional dashboard at scripts/rag_dashboard.py.
+    # Omit if only the CLI / library API are used.
+    "streamlit>=1.40",
+]
 viz = [
     "matplotlib>=3.10",
     "pyvis>=0.3",
