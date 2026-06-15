@@ -92,6 +92,10 @@ cli = [
     "click>=8.1",
     "rich>=13.0",
 ]
+widget = [
+    # Notebook-embedded RAG widget at src/rag/widget.py.
+    "ipywidgets>=8.0",
+]
 viz = [
     "matplotlib>=3.10",
     "pyvis>=0.3",
