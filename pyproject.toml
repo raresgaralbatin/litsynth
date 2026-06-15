@@ -71,9 +71,16 @@ rag = [
     # Retrieval-augmented Q&A over the corpus (see src/rag/).
     # rank_bm25: sparse retrieval for hybrid (BM25 + SPECTER, RRF fusion).
     "rank-bm25>=0.2.2",
-    # streamlit: optional dashboard at scripts/rag_dashboard.py.
-    # Omit if only the CLI / library API are used.
+    # streamlit: dashboard at src/dashboard/app.py.
     "streamlit>=1.40",
+    # Modern UI styling for the dashboard (Phase 1 polish pass).
+    "streamlit-shadcn-ui>=0.1",
+    "streamlit-extras>=0.4",
+]
+api = [
+    # REST API at src/api/app.py — exposes RAG + pipeline over HTTP.
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.30",
 ]
 viz = [
     "matplotlib>=3.10",
