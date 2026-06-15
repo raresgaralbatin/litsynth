@@ -1,0 +1,92 @@
+# Consensus topic-modeling — meta-clustering across the four tracks.
+#
+# Method: Evidence Accumulation Clustering (Fred & Jain 2005) — build a pairwise
+# co-association matrix A[i,j] = fraction of methods that place papers i and j in
+# the same cluster, then hierarchically cluster the distance matrix D = 1 - A.
+# Both HARD (argmax per method) and SOFT (full topic distributions per Punera &
+# Ghosh 2008) variants are produced.
+#
+# Reads from per-method outputs already on disk; does not re-fit any model.
+
+# ---- which methods contribute -------------------------------------------------
+methods:
+  # Cooccurrence (Track A) — community membership; intrinsically hard, the soft
+  # variant one-hots primary_community
+  cooccurrence: true
+  # BERTopic (Track B)
+  bertopic: true
+  # Classical NMF (Track C) — strongest classical baseline
+  nmf: true
+  # Classical LDA (Track C)
+  lda: true
+  # LSA is excluded by default (rejected per docs/reports/method_recommendation.md
+  # §4 — strictly dominated by NMF on this corpus)
+  lsa: false
+
+# ---- BERTopic outlier handling ------------------------------------------------
+# Topic -1 holds papers that survived reduce_outliers but still weren't assigned.
+# Options: "own_cluster" (keep -1 as its own cluster, ~9 papers on csikszentmihalyi
+# corpus), "exclude" (drop those papers from consensus entirely), "nearest" (use
+# the nearest-topic via BERTopic's probability vector; loses outlier signal).
+bertopic_outliers: "own_cluster"
+
+# ---- cooccurrence handling ----------------------------------------------------
+# Cooccurrence is concept-clustering, not paper-clustering. Papers get a
+# primary_community field; some have NO concepts in any community.
+# Options: "primary_community" (use the primary community as cluster id; papers
+# with no community → "unassigned" cluster), "exclude_unassigned" (drop them).
+cooccurrence_handling: "primary_community"
+
+# ---- co-association matrix construction --------------------------------------
+hard_consensus:
+  # 1 if hard_m(i) == hard_m(j), else 0; averaged across methods.
+  enabled: true
+soft_consensus:
+  enabled: true
+  # Per-method similarity between paper distributions:
+  # "inner_product" — Σ_k p_i[k]·p_j[k], = P(same topic under method m)
+  # "cosine"        — <p_i, p_j> / (||p_i||·||p_j||)
+  # "bhattacharyya" — Σ_k sqrt(p_i[k]·p_j[k]); robust to long-tail distributions
+  similarity: "inner_product"
+
+# ---- evidence accumulation: agglomerative clustering on D = 1 - A ------------
+linkage:
+  # "average" is the textbook EAC choice (Fred & Jain 2005); "ward" requires
+  # squared Euclidean and produces more balanced clusters; "complete" tends to
+  # equalise cluster diameters; "single" suffers chaining and is not recommended.
+  method: "average"
+
+# ---- where to cut the dendrogram ---------------------------------------------
+cut:
+  # Strategy options: "silhouette" (data-driven, picks K maximizing silhouette
+  # on D over the search range), "fixed_k" (use fixed_k below), "match_method"
+  # (use the K of the method named in match_method_name).
+  strategy: "silhouette"
+  silhouette_k_range: [3, 40]
+  # Demonstration cuts always saved alongside the chosen one for visual comparison
+  # (lets the supervisor see the partition at K matching each method's K)
+  demonstration_k: [5, 8, 14, 23]
+  fixed_k: 14            # used only if strategy == "fixed_k"
+  match_method_name: "bertopic"  # used only if strategy == "match_method"
+
+# ---- boundary paper identification -------------------------------------------
+boundary:
+  # A paper is a boundary paper if its mean co-association with its consensus
+  # cluster falls below this threshold. Lower = stricter (fewer boundary papers).
+  agreement_threshold: 0.5
+
+# ---- pairwise method agreement -----------------------------------------------
+pairwise:
+  # Adjusted Mutual Information (Vinh et al. 2010) corrects NMI for high-K bias.
+  # Use this not raw NMI — BERTopic K=23 would otherwise look artificially
+  # well-agreeing with LDA K=19 simply because both have many clusters.
+  metric: "adjusted_mutual_info"
+
+# ---- output -------------------------------------------------------------------
+output:
+  subfolder: "consensus"
+  save_full_matrices: true   # writes the N×N co-association matrices; large but
+                             # needed for the dashboard.
+
+# ---- random seed (no stochastic choices, but reserved for future use) --------
+seed: 42
