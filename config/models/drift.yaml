@@ -1,0 +1,94 @@
+# Semantic-drift analysis for a focal concept across time.
+#
+# Three complementary approaches per the 2026-06-15 design discussion:
+#   A — Decade SPECTER centroids → pairwise cosine trajectory
+#   B — Diachronic Word2Vec (Hamilton et al. 2016) → neighborhood-overlap drift
+#   C — LLM per-decade framing summary (Claude API; mock fallback if no key)
+#
+# Reads from per-method outputs and cached embeddings; does not re-fit any
+# upstream model.
+
+# ---- focal concept ------------------------------------------------------------
+seed_concept: "flow"
+# Variants/synonyms used both as additional Word2Vec query targets (approach B)
+# and to identify "flow-themed" BERTopic topics (approach A relevance filter).
+related_concepts:
+  - "flow_experience"
+  - "flow_state"
+  - "autotelic"
+
+# ---- time binning -------------------------------------------------------------
+bins:
+  type: "decade"          # "decade", "five_year", or "custom"
+  start_year: 1980        # first bin starts here (paper years < start_year ignored)
+  end_year: 2030          # last bin ends here (open-ended on the right)
+  # If type == "custom", edges below are used directly (inclusive lower, exclusive upper).
+  custom_edges: [1984, 1995, 2005, 2015, 2026]
+
+# ---- approach A — flow-relevance filter (which papers count?) ----------------
+flow_relevance:
+  # "bertopic_topic_membership" (Recommended): include papers whose BERTopic
+  # topic has any of `keyword_match` in its top-N c-TF-IDF words. Reflects "core
+  # flow literature" per decade.
+  # "all": every paper in the corpus is flow-relevant (every paper cites Csik).
+  # "abstract_mention": papers whose abstract literally contains seed_concept or
+  # any of related_concepts (case-insensitive).
+  strategy: "bertopic_topic_membership"
+  keyword_match:
+    - "flow"
+    - "flow_experience"
+    - "flow_state"
+    - "autotelic"
+  # Only matches in the first `top_n_words` of each topic count. Tighter = stricter
+  # filter. 10 keeps it conservative; 20 widens to topics where flow is secondary.
+  top_n_words: 10
+
+# ---- approach A — SPECTER centroid trajectory --------------------------------
+approach_a:
+  enabled: true
+  # min_papers_per_bin: skip bins with fewer than this many flow-relevant papers
+  # (centroids of small samples are noisy).
+  min_papers_per_bin: 10
+
+# ---- approach B — diachronic Word2Vec ----------------------------------------
+approach_b:
+  enabled: true
+  # Skip bins with fewer than this many tokenized abstracts (Word2Vec needs
+  # enough context windows to train meaningfully).
+  min_docs_per_bin: 50
+  word2vec:
+    # Standard small-corpus defaults; deterministic at workers=1.
+    vector_size: 100
+    window: 5
+    min_count: 5
+    workers: 1            # determinism: parallel training reorders ties
+    epochs: 20
+    sg: 1                 # skip-gram > CBOW for small corpora and rare-word fidelity
+  # Number of nearest neighbors to track per bin.
+  neighbor_count: 10
+  # Compute pairwise neighborhood-overlap (Jaccard) between every pair of bins.
+  compute_overlap_matrix: true
+
+# ---- approach C — LLM per-decade framing summary -----------------------------
+approach_c:
+  enabled: true
+  # Anthropic model id. Sonnet 4.5 is the right default for analysis at this scale.
+  model: "claude-sonnet-4-5"
+  # Sample up to this many abstracts per LLM call; keeps each prompt within
+  # comfortable context bounds even on the largest decade bin.
+  max_abstracts_per_call: 40
+  # If ANTHROPIC_API_KEY is unset OR mock=true, generate a deterministic stub
+  # summary that names the decade, paper count, and top BERTopic topics — useful
+  # for testing the rest of the pipeline without API spend.
+  mock: false
+  # Prompt-tuning knob — keep summaries focused on framing (vs e.g. methods).
+  summary_focus: "How is 'flow' being framed and applied in these abstracts? Focus on (1) the dominant domains of application (gaming, tourism, education, work, etc.), (2) the framing of flow's relationship to other constructs (engagement, motivation, well-being), and (3) any methodological shifts (experimental, neurological, qualitative)."
+
+# ---- output -------------------------------------------------------------------
+output:
+  subfolder: "drift"
+  save_full_word2vec_models: false  # large; usually not needed after analysis
+  save_per_bin_abstracts: false     # the abstracts used per bin (for audit)
+
+# ---- random seed --------------------------------------------------------------
+seed: 42
