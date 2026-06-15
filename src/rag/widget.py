@@ -15,7 +15,9 @@ the rest of the project).
 
 from __future__ import annotations
 
+import html
 import logging
+import re
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -267,12 +269,7 @@ class RagWidget:
                 f"<div style='color:#64748b;font-size:0.85rem;'>{_escape(authors)}</div>"
                 if authors else ""
             )
-            doi_html = (
-                f"<div style='font-size:0.85rem;'>DOI: "
-                f"<a href='https://doi.org/{_escape(rp.paper.doi)}' target='_blank'>"
-                f"{_escape(rp.paper.doi)}</a></div>"
-                if rp.paper.doi else ""
-            )
+            doi_html = _safe_doi_html(rp.paper.doi)
             rows.append(
                 f"<details style='border:1px solid #e2e8f0;border-radius:6px;"
                 f"padding:0.75rem 1rem;margin-bottom:0.5rem;background:#fff;'>"
@@ -300,13 +297,43 @@ class RagWidget:
 
 
 def _escape(s: str | None) -> str:
-    """Cheap HTML escape — guards against an abstract containing < or & or >."""
-    if s is None:
+    """Quote-aware HTML escape.
+
+    Wraps stdlib html.escape(s, quote=True) so both attribute and text
+    contexts are safe. Quote-aware escaping is what makes
+        <a href='{user_value}'>
+    safe against user_value = "' onmouseover='alert(1)" or similar.
+    """
+    return html.escape(s or "", quote=True)
+
+
+# DOI grammar per https://www.doi.org/the-identifier/resources/handbook/2_numbering/
+# 10. prefix, 4-9 digits, a slash, then a suffix from a constrained character set.
+# We're slightly more restrictive than the standard (we drop a few rarely-used
+# punctuation marks) to keep the regex anchored. Invalid DOIs fall back to
+# plain text rendering in _safe_doi_html().
+_DOI_RE = re.compile(r"^10\.\d{4,9}/[-._;()/:A-Z0-9]+$", re.IGNORECASE)
+
+
+def _safe_doi_html(doi: str | None) -> str:
+    """Render a DOI either as a clickable doi.org link (if it matches the
+    grammar) or as escaped plain text. Never interpolates an unvalidated
+    value into an href."""
+    if not doi:
         return ""
+    if not _DOI_RE.match(doi):
+        # Malformed DOI — render as plain escaped text, don't link out.
+        return (
+            f"<div style='font-size:0.85rem;'>DOI: "
+            f"{_escape(doi)} "
+            f"<span style='color:#94a3b8;font-size:0.75rem;'>(malformed)</span>"
+            f"</div>"
+        )
+    safe = _escape(doi)
     return (
-        s.replace("&", "&amp;")
-         .replace("<", "&lt;")
-         .replace(">", "&gt;")
+        f"<div style='font-size:0.85rem;'>DOI: "
+        f"<a href=\"https://doi.org/{safe}\" target=\"_blank\" rel=\"noopener noreferrer\">"
+        f"{safe}</a></div>"
     )
 
 
