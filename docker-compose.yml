@@ -1,0 +1,29 @@
+# Local-development convenience: mounts data/ and config/ as bind-mounts so
+# the dashboard reads whatever you've produced on the host without a rebuild.
+#
+# Run:
+#   docker compose up dashboard
+#   open http://localhost:8501
+#
+# Override the port with DASHBOARD_PORT in your environment.
+
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: research-synthesis-dashboard:latest
+    container_name: research-synthesis-dashboard
+    ports:
+      - "${DASHBOARD_PORT:-8501}:8501"
+    environment:
+      # Pass through the API key if you have one — synthesis falls back to mock
+      # mode without it.
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+    volumes:
+      # Bind-mount data + config so the dashboard sees host changes live.
+      - ./data:/app/data:ro
+      - ./config:/app/config:ro
+      # Persist RAG query logs back to the host.
+      - ./data/outputs:/app/data/outputs:rw
+    restart: unless-stopped

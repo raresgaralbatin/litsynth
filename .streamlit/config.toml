@@ -1,0 +1,23 @@
+# Streamlit theme + server configuration for the unified dashboard.
+# Kept minimal: clean academic light theme, no telemetry, no auto-reload churn.
+
+[theme]
+primaryColor = "#1f77b4"          # Plotly's default blue — matches every figure
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f6f7f9"
+textColor = "#1f2937"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+# Disable file-watcher auto-reload by default — avoids dashboard restarts when
+# users change their config or data files. Re-enable with --server.runOnSave=true
+# during development.
+runOnSave = false
+headless = true                    # for Docker/CI; locally you can still browse to localhost:8501
+
+[client]
+showSidebarNavigation = false      # we render our own st.navigation
+showErrorDetails = false           # cleaner UI; flip to true while debugging
