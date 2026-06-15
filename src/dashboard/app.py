@@ -13,7 +13,20 @@ point; this file just wires them together.
 
 from __future__ import annotations
 
-import streamlit as st
+import sys
+from pathlib import Path
+
+# ---- sys.path bootstrap ------------------------------------------------------
+# Streamlit's launcher imports this file directly, so the project root is not
+# on sys.path unless the package was installed via `pip install -e .`. Add it
+# explicitly here so `from src.dashboard...` works whether the user installed
+# the project, ran it from inside an Anaconda env, or just invoked
+# `streamlit run src/dashboard/app.py` from the repo root.
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+import streamlit as st  # noqa: E402
 
 # ---- page config -------------------------------------------------------------
 
