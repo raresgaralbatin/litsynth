@@ -3,10 +3,11 @@
     "code-review-graph": {
       "command": "uvx",
       "args": [
+        "--from",
+        "code-review-graph==2.3.6",
         "code-review-graph",
         "serve"
       ],
-      "cwd": "computational-research-synthesis",
       "type": "stdio"
     }
   }
