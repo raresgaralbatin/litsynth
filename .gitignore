@@ -235,3 +235,10 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+# Added by code-review-graph
+.code-review-graph/
+
+# Navigation stack artefacts (locally generated, do not commit)
+tags
+graphify-out/
+.graphify_cache/
