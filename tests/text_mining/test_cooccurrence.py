@@ -432,7 +432,13 @@ class TestSaveOutputs:
     def test_all_files_created(
         self, cooc_config, test_settings, sample_corpus, tmp_path
     ):
-        """save_outputs() must create all six expected artifact files."""
+        """save_outputs() must create all expected artifact files.
+
+        Updated 2026-06-21: connectivity_table.csv and connectivity_heatmap.png
+        are no longer generated (supervisor decision); see
+        src/text_mining/cooccurrence.py::save_outputs for the rationale.
+        connectivity_table.parquet stays because the temporal track reads it.
+        """
         result = self._make_minimal_result(
             cooc_config, test_settings, sample_corpus, tmp_path
         )
@@ -443,9 +449,7 @@ class TestSaveOutputs:
             "concept_network.gexf",
             "concept_network.json",
             "community_summary.json",
-            "connectivity_table.csv",
             "connectivity_table.parquet",
-            "connectivity_heatmap.png",
         ]
         for fname in expected:
             fpath = out_dir / fname
@@ -499,18 +503,9 @@ class TestSaveOutputs:
         assert isinstance(data, list)
         assert len(data) > 0
 
-    def test_csv_readable_as_dataframe(
-        self, cooc_config, test_settings, sample_corpus, tmp_path
-    ):
-        """connectivity_table.csv must be readable by pandas with correct shape."""
-        result = self._make_minimal_result(
-            cooc_config, test_settings, sample_corpus, tmp_path
-        )
-        save_outputs(result)
-
-        csv_path = result.output_dir / "connectivity_table.csv"
-        df = pd.read_csv(csv_path, index_col="year")
-        assert df.shape == result.connectivity_df.shape
+    # test_csv_readable_as_dataframe removed 2026-06-21 along with the CSV
+    # output itself. The Parquet equivalent is covered by
+    # test_parquet_readable_as_dataframe below.
 
     def test_parquet_readable_as_dataframe(
         self, cooc_config, test_settings, sample_corpus, tmp_path

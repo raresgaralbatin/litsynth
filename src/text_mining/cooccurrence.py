@@ -1211,12 +1211,12 @@ def save_outputs(result: CooccurrenceResult) -> None:
       concept_network.json         — node-link JSON for programmatic use
       community_summary.json       — community names, top concepts, stats,
                                      plus second-order cohesion metrics
-      connectivity_table.csv       — Wilden A5 replication table
+      connectivity_table.csv       — REMOVED 2026-06-21 (Parquet is enough; temporal/ supersedes for display)
       connectivity_table.parquet   — same, for downstream use
       concept_neighbours.csv       — top-K paradigmatic (PPMI-cosine) neighbours
                                      per concept; surfaces second-order similarity
       concept_network.html         — interactive pyvis visualization
-      connectivity_heatmap.png     — static matplotlib figure
+      connectivity_heatmap.png     — REMOVED 2026-06-21 (temporal/viz/heatmap_cooccurrence.html supersedes it)
 
     Args:
         result: CooccurrenceResult from ConceptClustering.cluster().
@@ -1271,12 +1271,11 @@ def save_outputs(result: CooccurrenceResult) -> None:
         )
         logger.info("Saved stability summary: %s", stability_path)
 
-    # --- connectivity table CSV ---
-    csv_path = out_dir / "connectivity_table.csv"
-    result.connectivity_df.to_csv(csv_path, index_label="year")
-    logger.info("Saved connectivity table CSV: %s", csv_path)
-
-    # --- connectivity table Parquet ---
+    # --- connectivity table Parquet (KEPT — temporal track reads this) ---
+    # The Wilden-style connectivity surface lives in temporal/ now (across
+    # all four methods), but TemporalAnalyzer still loads cooc's own per-year
+    # per-concept table from here. The duplicate .csv and the .png heatmap
+    # were removed on 2026-06-21 (supervisor decision); the Parquet stays.
     parquet_path = out_dir / "connectivity_table.parquet"
     df_reset = result.connectivity_df.copy()
     df_reset.index.name = "year"
@@ -1287,11 +1286,6 @@ def save_outputs(result: CooccurrenceResult) -> None:
     html_path = out_dir / "concept_network.html"
     _build_pyvis_html(result, html_path)
     logger.info("Saved pyvis HTML: %s", html_path)
-
-    # --- connectivity heatmap PNG ---
-    heatmap_path = out_dir / "connectivity_heatmap.png"
-    _build_connectivity_heatmap(result.connectivity_df, heatmap_path)
-    logger.info("Saved heatmap PNG: %s", heatmap_path)
 
 
 def _build_pyvis_html(

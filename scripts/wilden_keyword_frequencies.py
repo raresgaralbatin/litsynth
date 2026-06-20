@@ -158,6 +158,28 @@ def _plot_family_lines(df_long: pd.DataFrame, families: dict[str, list[str]],
 # ---------------------------------------------------------------------------
 
 def main(dataset: str) -> None:
+    # Guard: this script's hardcoded vocabulary (exploration, exploitation,
+    # ambidexterity, search, variation, risk-taking, refinement, choice,
+    # production, efficiency, …) comes from March 1991 organizational
+    # learning. It IS the right vocabulary for the Wilden corpus (which
+    # cites March 1991 directly) — but it has NO thematic relevance for
+    # the Csikszentmihalyi flow-theory corpus, where the analogous concepts
+    # would be autotelic experience, challenge-skill balance, intrinsic
+    # motivation, etc. Running this script on csik produced noise figures
+    # that misled readers. Require explicit --i-know-this-is-wilden-only
+    # to run on anything other than the wilden corpus.
+    if dataset != "wilden":
+        log.error(
+            "This script's keyword families (exploration/exploitation/"
+            "ambidexterity + March 1991 sub-keywords) are Wilden-specific. "
+            "Running on dataset=%r produces meaningless figures. If you have "
+            "a deliberate methodological reason to run on a non-Wilden "
+            "corpus (e.g. showing the contrast in a methodology section), "
+            "re-invoke with the explicit confirmation flag --override.",
+            dataset,
+        )
+        raise SystemExit(2)
+
     cfg_path, data_rel, src_cfg_rel, loader_type = DATASET_PRESETS[dataset]
     config_path  = project_root / cfg_path
     data_path    = project_root / data_rel

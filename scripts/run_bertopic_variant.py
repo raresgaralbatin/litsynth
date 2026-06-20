@@ -264,7 +264,21 @@ def main() -> None:
     parser.add_argument("--min-samples", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42,
                         help="Random seed for UMAP / HDBSCAN")
+    parser.add_argument("--research", action="store_true",
+                        help="REQUIRED. Acknowledges this script is research-only — "
+                             "it produces a non-canonical BERTopic variant in "
+                             "bertopic_<suffix>/ that the production pipeline does "
+                             "NOT use. The supervisor-approved K=23 partition "
+                             "lives in bertopic/ and archive/bertopic_k23/.")
     args = parser.parse_args()
+
+    if not args.research:
+        parser.error(
+            "Variant runs are research-only and gated behind --research. "
+            "The supervisor-approved canonical BERTopic config is what the "
+            "production pipeline (`python scripts/run_pipeline.py --dataset NAME`) "
+            "already runs. Pass --research explicitly to confirm intent."
+        )
 
     from src.ingestion.base import ProcessedCorpus
     from gensim.corpora import Dictionary
