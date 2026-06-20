@@ -156,11 +156,10 @@ class RagWidget:
     # ------------------------------------------------------------------
 
     def _best_default_run(self) -> RunInfo:
-        """Most-tracks run wins (innovation tracks weighted 2×), tiebreak by paper count."""
+        """Most-tracks run wins, tiebreak by paper count."""
         def _score(r: RunInfo) -> tuple[int, int]:
             return (
-                int(r.has_bertopic) + int(r.has_classical) + int(r.has_cooccurrence)
-                + 2 * int(r.has_consensus) + 2 * int(r.has_drift),
+                int(r.has_bertopic) + int(r.has_classical) + int(r.has_cooccurrence),
                 r.n_papers or 0,
             )
         return max(self._runs, key=_score)

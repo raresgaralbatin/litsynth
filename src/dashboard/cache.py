@@ -86,60 +86,10 @@ def cached_cooccurrence_papers(
     return loaders.load_cooccurrence_papers(Path(run_dir), variant)
 
 
-# Consensus
-@st.cache_data(show_spinner="Loading consensus summary…")
-def cached_consensus_summary(run_dir: str) -> dict:
-    return loaders.load_consensus_summary(Path(run_dir))
-
-
-@st.cache_data(show_spinner=False)
-def cached_consensus_pairwise_ami(run_dir: str) -> pd.DataFrame:
-    return loaders.load_consensus_pairwise_ami(Path(run_dir))
-
-
-@st.cache_data(show_spinner="Loading boundary papers…")
-def cached_consensus_boundary_papers(run_dir: str) -> pd.DataFrame:
-    return loaders.load_consensus_boundary_papers(Path(run_dir))
-
-
-@st.cache_data(show_spinner="Loading co-association matrix…")
-def cached_consensus_co_association(
-    run_dir: str, variant: str = "hard"
-) -> np.ndarray | None:
-    return loaders.load_consensus_co_association(Path(run_dir), variant)
-
-
-@st.cache_data(show_spinner=False)
-def cached_consensus_dendrogram(
-    run_dir: str, variant: str = "hard"
-) -> dict | None:
-    return loaders.load_consensus_dendrogram(Path(run_dir), variant)
-
-
-# Drift
-@st.cache_data(show_spinner="Loading drift summary…")
-def cached_drift_summary(run_dir: str) -> dict:
-    return loaders.load_drift_summary(Path(run_dir))
-
-
-@st.cache_data(show_spinner=False)
-def cached_drift_centroid_cosine(run_dir: str) -> pd.DataFrame | None:
-    return loaders.load_drift_centroid_cosine(Path(run_dir))
-
-
-@st.cache_data(show_spinner=False)
-def cached_drift_neighbors(run_dir: str) -> pd.DataFrame | None:
-    return loaders.load_drift_neighbors(Path(run_dir))
-
-
-@st.cache_data(show_spinner=False)
-def cached_drift_jaccard(run_dir: str) -> pd.DataFrame | None:
-    return loaders.load_drift_jaccard(Path(run_dir))
-
-
-@st.cache_data(show_spinner=False)
-def cached_drift_llm_summaries(run_dir: str) -> str | None:
-    return loaders.load_drift_llm_summaries(Path(run_dir))
+# Consensus + Drift caches were removed on 2026-06-20 along with the tracks
+# themselves (Idea 1 and Idea 3 from INNOVATION_IDEAS.md). The supervisor-
+# facing tool no longer surfaces those analyses; git history preserves the
+# previous implementations if a future contributor wants to revive them.
 
 
 # =============================================================================
@@ -171,15 +121,5 @@ __all__ = [
     "cached_classical_doc_topics",
     "cached_cooccurrence_summary",
     "cached_cooccurrence_papers",
-    "cached_consensus_summary",
-    "cached_consensus_pairwise_ami",
-    "cached_consensus_boundary_papers",
-    "cached_consensus_co_association",
-    "cached_consensus_dendrogram",
-    "cached_drift_summary",
-    "cached_drift_centroid_cosine",
-    "cached_drift_neighbors",
-    "cached_drift_jaccard",
-    "cached_drift_llm_summaries",
     "cached_rag_retriever",
 ]

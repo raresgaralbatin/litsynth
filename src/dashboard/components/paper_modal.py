@@ -104,11 +104,6 @@ def _paper_dialog(uid: str, run_info: RunInfo) -> None:
     st.markdown("### Assignment across methods")
     _render_method_assignments(p, run_info)
 
-    # ---- consensus ----
-    if run_info.has_consensus:
-        st.divider()
-        _render_consensus_row(uid, run_info)
-
     st.divider()
     if st.button("Close", type="secondary"):
         state.clear_modal()
@@ -141,27 +136,6 @@ def _render_method_assignments(p: pd.Series, run_info: RunInfo) -> None:
         if run_info.has_classical and "lda_topic_id" in p and pd.notna(p["lda_topic_id"]):
             label = p.get("lda_topic_label", "")
             st.markdown(f"**LDA**\n\nTopic {int(p['lda_topic_id'])} — {label}")
-
-
-def _render_consensus_row(uid: str, run_info: RunInfo) -> None:
-    st.markdown("### Consensus partition")
-    try:
-        boundary = cache.cached_consensus_boundary_papers(str(run_info.path))
-    except FileNotFoundError:
-        st.info("Consensus not yet computed — run `scripts/run_consensus.py`.")
-        return
-    row = boundary[boundary["uid"] == uid]
-    if row.empty:
-        st.caption("Paper not in the consensus partition (likely filtered out).")
-        return
-    r = row.iloc[0]
-    cluster_id = int(r["consensus_cluster"])
-    score = float(r["agreement_score"])
-    is_boundary = bool(r["is_boundary"])
-    cols = st.columns(3)
-    cols[0].metric("Consensus cluster", f"#{cluster_id}")
-    cols[1].metric("Agreement", f"{score:.3f}")
-    cols[2].metric("Boundary?", "Yes" if is_boundary else "No")
 
 
 def _lookup_abstract(uid: str, run_info: RunInfo) -> str | None:

@@ -20,8 +20,6 @@ def _scaffold_run(
     bertopic: bool = True,
     classical: bool = False,
     cooccurrence: bool = False,
-    consensus: bool = False,
-    drift: bool = False,
     variants: tuple[str, ...] = (),
     summary: dict | None = None,
 ) -> Path:
@@ -36,12 +34,6 @@ def _scaffold_run(
     if cooccurrence:
         (run_dir / "cooccurrence").mkdir(parents=True)
         (run_dir / "cooccurrence" / "community_summary.json").write_text("[]")
-    if consensus:
-        (run_dir / "consensus").mkdir(parents=True)
-        (run_dir / "consensus" / "consensus_summary.json").write_text("{}")
-    if drift:
-        (run_dir / "drift").mkdir(parents=True)
-        (run_dir / "drift" / "drift_summary.json").write_text("{}")
     for v in variants:
         (run_dir / v).mkdir(parents=True)
         if v.startswith("bertopic_"):
@@ -64,22 +56,17 @@ class TestDiscoverRuns:
         assert r.run_id == "abc123def456"
         assert r.has_bertopic is True
         assert r.has_classical is False
-        assert r.has_consensus is False
 
     def test_full_run_with_all_tracks(self, tmp_path: Path) -> None:
         _scaffold_run(
             tmp_path, "run1",
             bertopic=True, classical=True, cooccurrence=True,
-            consensus=True, drift=True,
         )
         reg = discover_runs(tmp_path)
         r = reg.runs[0]
         assert r.has_bertopic
         assert r.has_classical
         assert r.has_cooccurrence
-        assert r.has_consensus
-        assert r.has_drift
-        assert r.has_innovation_tracks
         assert set(r.production_tracks_available) == {"bertopic", "classical", "cooccurrence"}
 
     def test_variants_discovered(self, tmp_path: Path) -> None:

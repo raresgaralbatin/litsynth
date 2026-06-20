@@ -19,7 +19,6 @@ from pathlib import Path
 
 # canonical track subfolder names produced by the pipeline
 PRODUCTION_TRACKS = ("cooccurrence", "bertopic", "classical")
-INNOVATION_TRACKS = ("consensus", "drift")
 
 
 @dataclass(frozen=True)
@@ -31,8 +30,6 @@ class RunInfo:
     has_bertopic: bool
     has_classical: bool
     has_cooccurrence: bool
-    has_consensus: bool
-    has_drift: bool
     bertopic_variants: tuple[str, ...] = ()
     cooccurrence_variants: tuple[str, ...] = ()
     classical_variants: tuple[str, ...] = ()
@@ -47,10 +44,6 @@ class RunInfo:
         if self.label:
             return f"{self.label}  [{self.run_id}]"
         return self.run_id
-
-    @property
-    def has_innovation_tracks(self) -> bool:
-        return self.has_consensus or self.has_drift
 
     @property
     def production_tracks_available(self) -> tuple[str, ...]:
@@ -109,9 +102,6 @@ def _inspect_run(run_dir: Path) -> RunInfo | None:
     if not (has_bertopic or has_classical or has_cooccurrence):
         return None
 
-    has_consensus = (run_dir / "consensus" / "consensus_summary.json").exists()
-    has_drift = (run_dir / "drift" / "drift_summary.json").exists()
-
     bertopic_variants = tuple(
         sorted(
             p.name for p in run_dir.glob("bertopic_*")
@@ -139,8 +129,6 @@ def _inspect_run(run_dir: Path) -> RunInfo | None:
         has_bertopic=has_bertopic,
         has_classical=has_classical,
         has_cooccurrence=has_cooccurrence,
-        has_consensus=has_consensus,
-        has_drift=has_drift,
         bertopic_variants=bertopic_variants,
         cooccurrence_variants=cooccurrence_variants,
         classical_variants=classical_variants,

@@ -77,10 +77,7 @@ def _pick_default_run_index(options: list[RunInfo], current_run_id: str | None) 
                 return i
 
     def _score(r: RunInfo) -> tuple[int, int]:
-        track_count = sum([
-            r.has_bertopic, r.has_classical, r.has_cooccurrence,
-            2 * r.has_consensus, 2 * r.has_drift,  # weight innovation tracks
-        ])
+        track_count = sum([r.has_bertopic, r.has_classical, r.has_cooccurrence])
         return (track_count, r.n_papers or 0)
 
     best_idx = 0
@@ -94,12 +91,11 @@ def _pick_default_run_index(options: list[RunInfo], current_run_id: str | None) 
 
 
 def _render_track_grid(run: RunInfo) -> None:
-    """Render the five track-availability badges as a clean two-column layout
-    so they don't wrap unpredictably across the narrow sidebar."""
+    """Render the three production track-availability badges as a clean
+    two-column layout (consensus + drift were removed 2026-06-20)."""
     rows = [
         [("BERTopic", run.has_bertopic), ("Classical", run.has_classical)],
-        [("Cooccurrence", run.has_cooccurrence), ("Consensus", run.has_consensus)],
-        [("Drift", run.has_drift), (None, None)],
+        [("Cooccurrence", run.has_cooccurrence), (None, None)],
     ]
     for left, right in rows:
         cols = st.columns(2)
