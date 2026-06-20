@@ -1,10 +1,13 @@
-# Three services share the same image; pick what you need:
+# Single service: the one-shot pipeline runner.
 #
-#   docker compose up dashboard          # Streamlit at http://localhost:8501
-#   docker compose up api                # FastAPI + Swagger at http://localhost:8000/docs
-#   docker compose run --rm pipeline run --dataset flow   # one-shot pipeline run
+#   docker compose run --rm pipeline run --dataset csikszentmihalyi
 #
-# Override ports via DASHBOARD_PORT, API_PORT environment variables.
+# The supervisor-facing tool no longer exposes long-running services:
+# CLI (`research-synthesis ask "…"`), Jupyter widget, and the Streamlit
+# Q&A page (`streamlit run src/dashboard/app.py`) are all launched
+# directly on the host — `git clone + pip install -e .` is the
+# supported delivery path. The previous `api`, `mcp`, and `dashboard`
+# services are preserved in git history if needed.
 
 x-base-service: &base
   build:
@@ -18,24 +21,7 @@ x-base-service: &base
     - ./config:/app/config:ro
 
 services:
-  dashboard:
-    <<: *base
-    container_name: research-synthesis-dashboard
-    command: ["dashboard", "--port", "8501"]
-    ports:
-      - "${DASHBOARD_PORT:-8501}:8501"
-    restart: unless-stopped
-
-  api:
-    <<: *base
-    container_name: research-synthesis-api
-    command: ["api", "--port", "8000", "--host", "0.0.0.0"]
-    ports:
-      - "${API_PORT:-8000}:8000"
-    restart: unless-stopped
-
   # One-shot pipeline runner — `docker compose run --rm pipeline run --dataset NAME`.
-  # No port mapping; exits when the pipeline finishes.
   pipeline:
     <<: *base
     container_name: research-synthesis-pipeline

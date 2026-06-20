@@ -65,7 +65,21 @@ topic = [
     "hdbscan>=0.8",
 ]
 llm = [
+    # Default LLM provider — the synthesizer + drift LLM step + extractor
+    # use anthropic by default. Add `llm-openai` or `llm-ollama` (see
+    # below) if you want to use OpenAI / a local model instead — the
+    # provider abstraction in src/llm/provider.py is provider-agnostic.
     "anthropic>=0.89",
+]
+llm-openai = [
+    # OpenAI GPT (and any OpenAI-compatible endpoint: vLLM, Together,
+    # Groq, Fireworks, OpenRouter, llama-cpp-python). Set OPENAI_BASE_URL
+    # in the environment to target a non-openai.com endpoint.
+    "openai>=1.50",
+]
+llm-ollama = [
+    # Ollama (local LLM daemon). Run `ollama pull <model>` before use.
+    "ollama>=0.4",
 ]
 rag = [
     # Retrieval-augmented Q&A over the corpus (see src/rag/).
@@ -76,16 +90,6 @@ rag = [
     # Modern UI styling for the dashboard (Phase 1 polish pass).
     "streamlit-shadcn-ui>=0.1",
     "streamlit-extras>=0.4",
-]
-api = [
-    # REST API at src/api/app.py — exposes RAG + pipeline over HTTP.
-    "fastapi>=0.110",
-    "uvicorn[standard]>=0.30",
-]
-mcp = [
-    # MCP server at src/mcp_server/ — exposes the RAG as a tool for Claude
-    # Desktop, Cursor, Claude Code, Continue, and other MCP-compatible clients.
-    "mcp>=0.9",
 ]
 cli = [
     # Unified CLI at src/cli.py with Click subcommands + Rich pretty-printing.
