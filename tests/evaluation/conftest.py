@@ -42,8 +42,14 @@ def run_id(project_root: Path) -> str:
         run_dir = outputs / rid
         if all((run_dir / t).is_dir() for t in ("bertopic", "classical", "cooccurrence")):
             return rid
-    # No "full" run found — fall through and let downstream tests skip.
-    return meta_files[0].stem.replace("meta_", "")
+    # No run has all three production tracks — skip rather than silently
+    # returning the most recent (potentially partial) run, which would make
+    # test_comparison assertions fail with a confusing "missing model"
+    # error instead of a clear skip reason.
+    pytest.skip(
+        "No run has all three production tracks (bertopic + classical + "
+        "cooccurrence). Run scripts/run_pipeline.py to produce one."
+    )
 
 
 @pytest.fixture(scope="session")

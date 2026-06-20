@@ -18,6 +18,7 @@ Format choices:
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from src.rag.retriever import RetrievedPaper
 
@@ -50,9 +51,25 @@ def _escape(text: str) -> str:
     return "".join(_LATEX_ESCAPE.get(c, c) for c in text)
 
 
+def _ascii_fold(text: str) -> str:
+    """Unicode → ASCII fold for cite keys.
+
+    NFKD decomposes accented letters into base + combining mark
+    ("Müller" → "Müller"); we then drop the combining marks. The
+    result is what most BibTeX styles produce by hand: "muller", not
+    "mller". Without this step, the regex strip in _cite_key would
+    delete the base letter along with the diacritic.
+    """
+    return "".join(
+        c for c in unicodedata.normalize("NFKD", text)
+        if not unicodedata.combining(c)
+    )
+
+
 def _slug(text: str) -> str:
     """First-noun slug for the cite key — lowercase alnum first word."""
-    for tok in re.findall(r"[A-Za-z]+", text):
+    folded = _ascii_fold(text)
+    for tok in re.findall(r"[A-Za-z]+", folded):
         if len(tok) >= 3:
             return tok.lower()
     return "paper"
@@ -68,7 +85,9 @@ def _cite_key(paper, existing: set[str]) -> str:
             surname = first.split(",", 1)[0].strip().split()[0]
         else:
             surname = first.strip().split()[-1]
-        surname = re.sub(r"[^A-Za-z]", "", surname).lower() or "anon"
+        # ASCII-fold FIRST so "Müller" → "muller" (not "mller"); only
+        # then strip non-letters.
+        surname = re.sub(r"[^A-Za-z]", "", _ascii_fold(surname)).lower() or "anon"
     year = str(paper.year) if paper.year else "ND"
     noun = _slug(paper.title or "paper")
     base = f"{surname}{year}{noun}"

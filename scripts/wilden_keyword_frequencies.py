@@ -172,10 +172,10 @@ def main(dataset: str) -> None:
         log.error(
             "This script's keyword families (exploration/exploitation/"
             "ambidexterity + March 1991 sub-keywords) are Wilden-specific. "
-            "Running on dataset=%r produces meaningless figures. If you have "
-            "a deliberate methodological reason to run on a non-Wilden "
+            "Running on dataset=%r produces meaningless figures. If you "
+            "have a deliberate methodological reason to run on a non-Wilden "
             "corpus (e.g. showing the contrast in a methodology section), "
-            "re-invoke with the explicit confirmation flag --override.",
+            "remove this guard locally — there is no --override flag.",
             dataset,
         )
         raise SystemExit(2)
