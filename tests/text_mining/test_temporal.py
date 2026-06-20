@@ -27,18 +27,28 @@ from src.text_mining.temporal import (
 # Fixtures and helpers
 # ---------------------------------------------------------------------------
 
-RUN_ID = "acb63d619148"
+# Repointed 2026-06-16 from acb63d619148 → 4c3f7a8047df so the temporal
+# tests run against the canonical supervisor-approved K=23 BERTopic
+# partition (per archive/bertopic_k23/PROVENANCE.md) rather than the
+# Phase-1 deferred run. The connectivity_table.parquet was reconstructed
+# from the existing .csv at the same path on the same date.
+RUN_ID = "4c3f7a8047df"
 OUTPUTS_BASE = Path("data/outputs")
 PROCESSED_DIR = Path("data/processed")
 CONFIG_PATH = Path("config/temporal.yaml")
 RUN_DIR = OUTPUTS_BASE / RUN_ID
 
-# Specific artefacts the TemporalAnalyzer needs at construction time.
-# Checking the directory alone is insufficient because the temporal/evaluation
-# tracks were deferred (see docs/reports/project_evolution.md §3) so the
-# cooccurrence parquet may not exist even when the run folder does.
+# Specific artefacts the TemporalAnalyzer needs at construction time
+# (per src/text_mining/temporal.py::TemporalAnalyzer.__init__). Checking
+# the directory alone is insufficient — the loader hard-fails on each
+# missing file individually.
 REQUIRED_ARTEFACTS = [
+    PROCESSED_DIR / f"papers_{RUN_ID}.parquet",
     RUN_DIR / "cooccurrence" / "connectivity_table.parquet",
+    RUN_DIR / "bertopic" / "doc_topics.parquet",
+    RUN_DIR / "bertopic" / "topic_keywords.json",
+    RUN_DIR / "classical" / "lda_doc_topics.parquet",
+    RUN_DIR / "classical" / "nmf_doc_topics.parquet",
 ]
 
 
@@ -60,6 +70,29 @@ def _require_run_dir():
             "Temporal track needs cached artefacts that aren't on disk: "
             + ", ".join(missing)
             + ". Regenerate with `python scripts/run_pipeline.py --dataset flow`."
+        )
+
+
+def _require_bertopic_model_dir():
+    """Skip test if the saved BERTopic model object isn't on disk.
+
+    Only test_dynamic_bertopic_runs needs the pickled model — it refits
+    BERTopic on year-windowed slices and compares against the canonical
+    model. The K=23 canonical run (4c3f7a8047df) was recovered from an
+    email backup (2026-06-14) that preserved the five output artefacts
+    but NOT the saved model directory; see
+    archive/bertopic_k23/PROVENANCE.md "Sourcing" section. The other
+    8 tests in this file do not need the model object and run normally.
+    """
+    model_path = RUN_DIR / "bertopic" / "bertopic_model"
+    if not model_path.exists():
+        pytest.skip(
+            f"BERTopic model directory not present at {model_path}. "
+            f"This artefact was lost in the K=23 cleanup and only the "
+            f"output parquets/JSON were recovered from email backup. "
+            f"Refitting would produce a non-canonical, supervisor-"
+            f"unapproved partition. Re-enable this test only on a "
+            f"future run that ships the model directory."
         )
 
 
@@ -215,6 +248,7 @@ def test_cross_track_correlation_range(
 # ---------------------------------------------------------------------------
 def test_dynamic_bertopic_runs(analyzer: TemporalAnalyzer):
     """topics_over_time_df must have Topic, Words, Frequency, Timestamp columns."""
+    _require_bertopic_model_dir()
     papers = analyzer.papers_valid.copy()
     papers_with_abs = papers[papers["abstract"].notna() & papers["abstract"].str.strip().ne("")]
     abstracts = papers_with_abs["abstract"].tolist()
