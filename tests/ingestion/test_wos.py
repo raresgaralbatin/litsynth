@@ -214,7 +214,12 @@ class TestComputeRunId:
         assert wos_loader.compute_run_id(data_file, config_a) != wos_loader.compute_run_id(data_file, config_b)
 
     def test_run_id_matches_expected_hash(self, wos_loader: WoSLoader, tmp_path: Path) -> None:
-        """run_id equals sha256(config_bytes + file_bytes)[:12]."""
+        """run_id equals sha256(config + data + stopwords + keep)[:12].
+
+        Updated 2026-06-19: the hash input now includes both stopword
+        files so that editing them deterministically invalidates the
+        ProcessedCorpus cache. See src/ingestion/wos.py::compute_run_id.
+        """
         data_file = tmp_path / "data.xls"
         config_file = tmp_path / "wos.yaml"
         data_bytes = b"test data"
@@ -222,5 +227,12 @@ class TestComputeRunId:
         data_file.write_bytes(data_bytes)
         config_file.write_bytes(config_bytes)
 
-        expected = hashlib.sha256(config_bytes + data_bytes).hexdigest()[:12]
+        # Mirror the loader's digest: config + data + stopwords (+ keep if present)
+        stop_bytes = wos_loader.settings.paths.stopwords.read_bytes()
+        keep_path = wos_loader.settings.paths.stopwords_keep
+        keep_bytes = keep_path.read_bytes() if keep_path.exists() else b""
+
+        expected = hashlib.sha256(
+            config_bytes + data_bytes + stop_bytes + keep_bytes
+        ).hexdigest()[:12]
         assert wos_loader.compute_run_id(data_file, config_file) == expected

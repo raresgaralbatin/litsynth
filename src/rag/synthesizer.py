@@ -1,10 +1,15 @@
 """LLM cited-answer synthesis over retrieved abstracts.
 
 Takes the top-K retrieved papers and produces a paragraph-length cited answer.
-Real path uses the Anthropic SDK (same pattern as src/llm/extractor.py and
-src/text_mining/drift.py). Mock path returns a deterministic templated answer
-listing the retrieved papers without making API calls — useful for testing the
-rest of the pipeline without spend.
+The real path goes through the provider-neutral ``BaseLLMProvider`` (see
+``src/llm/provider.py``) so the synthesizer works with Anthropic, OpenAI,
+Ollama, or any OpenAI-compatible endpoint. Select the provider via the
+``LLM_PROVIDER`` environment variable (default: ``anthropic``).
+
+Mock path returns a deterministic templated answer listing the retrieved
+papers without making API calls — useful for testing the rest of the
+pipeline without spend, and as a graceful fallback when no provider
+credential is available.
 """
 
 from __future__ import annotations
@@ -13,6 +18,7 @@ import logging
 import os
 from dataclasses import dataclass
 
+from src.llm.provider import BaseLLMProvider, get_llm_provider
 from src.rag.retriever import RetrievedPaper
 from src.rag.settings import RagSettings
 
@@ -31,10 +37,30 @@ class SynthesisResult:
 
 
 class Synthesizer:
-    """Wraps the Anthropic SDK; falls back to mock if no key or mock=true."""
+    """Generates a cited answer via a provider-neutral LLM abstraction.
 
-    def __init__(self, settings: RagSettings) -> None:
+    Falls back to a mock answer when the selected provider is unavailable
+    (missing API key, no daemon, etc.) or when ``synthesis.mock=true`` in
+    config. Provider selection itself comes from the ``LLM_PROVIDER`` env
+    var (anthropic / openai / ollama).
+    """
+
+    def __init__(
+        self,
+        settings: RagSettings,
+        provider: BaseLLMProvider | None = None,
+    ) -> None:
         self.settings = settings
+        # Provider is resolved lazily — passing one explicitly is useful
+        # for tests; otherwise we read env at synthesize() time so the
+        # value can change between calls in long-running processes.
+        self._provider = provider
+
+    def _resolve_provider(self) -> BaseLLMProvider:
+        if self._provider is not None:
+            return self._provider
+        self._provider = get_llm_provider()
+        return self._provider
 
     def synthesize(
         self, question: str, retrieved: list[RetrievedPaper]
@@ -48,11 +74,22 @@ class Synthesizer:
                 input_tokens=None,
                 output_tokens=None,
             )
-        use_mock = self.settings.synthesis.mock or not os.environ.get("ANTHROPIC_API_KEY")
-        if use_mock:
-            logger.info("Synthesizer: mock mode (no ANTHROPIC_API_KEY or mock=true)")
+        # `RAG_USE_LLM=1` overrides synthesis.mock=true from config — used by
+        # the CLI's `--llm` flag and by the widget/dashboard's opt-in toggle.
+        # Allows config to default to mock (zero-cost out of the box) while
+        # giving a single env-var lever to enable real LLM synthesis.
+        env_override = os.environ.get("RAG_USE_LLM", "").strip().lower() in ("1", "true", "yes")
+        if self.settings.synthesis.mock and not env_override:
+            logger.info("Synthesizer: mock mode (synthesis.mock=true in config)")
             return self._mock_answer(question, retrieved)
-        return self._real_answer(question, retrieved)
+        provider = self._resolve_provider()
+        if not provider.is_available():
+            logger.info(
+                "Synthesizer: mock mode (provider %s unavailable — missing "
+                "credential or daemon)", provider.name,
+            )
+            return self._mock_answer(question, retrieved)
+        return self._real_answer(question, retrieved, provider)
 
     # ------------------------------------------------------------------
     # Mock path
@@ -94,26 +131,29 @@ class Synthesizer:
     # ------------------------------------------------------------------
 
     def _real_answer(
-        self, question: str, retrieved: list[RetrievedPaper]
+        self,
+        question: str,
+        retrieved: list[RetrievedPaper],
+        provider: BaseLLMProvider,
     ) -> SynthesisResult:
-        import anthropic
-
-        client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from env
+        # Note: config-side `synthesis.model` is treated as a hint, not a
+        # mandate. The provider's own .model (from LLM_MODEL env or its
+        # default) wins because different providers need different model
+        # names ("claude-sonnet-4-5" vs "gpt-4o" vs "llama3.2"); a single
+        # YAML field cannot be valid across all of them.
         prompt = self._build_prompt(question, retrieved)
-        resp = client.messages.create(
-            model=self.settings.synthesis.model,
-            max_tokens=self.settings.synthesis.max_tokens,
+        result = provider.complete(
             system=self.settings.synthesis.system_prompt,
-            messages=[{"role": "user", "content": prompt}],
+            user=prompt,
+            max_tokens=self.settings.synthesis.max_tokens,
+            temperature=0.0,
         )
-        text = "".join(block.text for block in resp.content if hasattr(block, "text"))
-        usage = resp.usage
         return SynthesisResult(
-            answer_text=text,
+            answer_text=result.text,
             used_mock=False,
-            model_used=self.settings.synthesis.model,
-            input_tokens=getattr(usage, "input_tokens", None),
-            output_tokens=getattr(usage, "output_tokens", None),
+            model_used=result.model,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
         )
 
     @staticmethod

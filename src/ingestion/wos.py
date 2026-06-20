@@ -72,7 +72,14 @@ class WoSLoader(DataLoader):
                 file_bytes += sub.read_bytes()
         else:
             file_bytes = path.read_bytes()
-        digest = hashlib.sha256(config_bytes + file_bytes).hexdigest()
+        # Include the stopword files so editing them deterministically
+        # produces a new run_id and bypasses the ProcessedCorpus cache.
+        stop_bytes = self.settings.paths.stopwords.read_bytes()
+        keep_path = self.settings.paths.stopwords_keep
+        keep_bytes = keep_path.read_bytes() if keep_path.exists() else b""
+        digest = hashlib.sha256(
+            config_bytes + file_bytes + stop_bytes + keep_bytes
+        ).hexdigest()
         return digest[:12]
 
     def load(self, path: Path) -> list[Paper]:

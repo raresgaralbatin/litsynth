@@ -1,0 +1,18 @@
+# Words that appear in major public English stopword lists
+# (sklearn ENGLISH_STOP_WORDS, spaCy STOP_WORDS, gensim STOPWORDS) but
+# carry domain signal in this corpus (flow theory / consumer behaviour /
+# marketing research) and therefore must NOT be filtered.
+#
+# The build script (scripts/build_stopwords.py) subtracts every entry
+# here from the public-list union before writing src/preprocessing/
+# stopwords.txt. The Preprocessor (_load_stopwords) also subtracts at
+# load time as a defence-in-depth check, so the file is authoritative
+# even if the union file is regenerated without consulting it.
+#
+# Lines starting with # are ignored. Lowercase only. One word per line.
+# Seeded from data/processed/stopword_comparison.json (data-driven
+# audit, ≥9 corpus occurrences AND in ≥1 public list).
+
+computer
+system
+interest

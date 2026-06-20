@@ -40,10 +40,26 @@ class ScopusLoader(DataLoader):
         self._source_db: str = source_config.get("source_db", "scopus")
 
     def compute_run_id(self, path: Path, config_path: Path) -> str:
-        """Stable 12-char run_id: sha256(config_yaml_bytes + source_file_bytes)[:12]."""
+        """Stable 12-char run_id.
+
+        Digests:
+          - source config YAML bytes
+          - source data file bytes
+          - src/preprocessing/stopwords.txt bytes
+          - src/preprocessing/stopwords_keep.txt bytes (if present)
+
+        Stopword files are included so editing them deterministically
+        produces a new run_id, bypasses the ProcessedCorpus cache, and
+        forces fresh preprocessing on the next pipeline invocation.
+        """
         config_bytes = config_path.read_bytes()
         file_bytes = path.read_bytes()
-        digest = hashlib.sha256(config_bytes + file_bytes).hexdigest()
+        stop_bytes = self.settings.paths.stopwords.read_bytes()
+        keep_path = self.settings.paths.stopwords_keep
+        keep_bytes = keep_path.read_bytes() if keep_path.exists() else b""
+        digest = hashlib.sha256(
+            config_bytes + file_bytes + stop_bytes + keep_bytes
+        ).hexdigest()
         return digest[:12]
 
     def load(self, path: Path) -> list[Paper]:

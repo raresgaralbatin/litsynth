@@ -28,6 +28,11 @@ class PathSettings(BaseModel):
     data_processed: Path
     data_outputs: Path
     stopwords: Path
+    # Whitelist of public-list words that ARE domain signal and must
+    # NOT be filtered — subtracted from the public-list union both by
+    # scripts/build_stopwords.py at generation time and by the
+    # Preprocessor at load time (defence-in-depth).
+    stopwords_keep: Path = Path("src/preprocessing/stopwords_keep.txt")
 
 
 class PreprocessingSettings(BaseModel):
