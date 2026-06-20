@@ -17,6 +17,11 @@ gatherUsageStats = false
 # during development.
 runOnSave = false
 headless = true                    # for Docker/CI; locally you can still browse to localhost:8501
+# CRITICAL on macOS arm64: Streamlit's default file watcher uses a thread that
+# forks subprocesses. PyTorch + tokenizers + that fork collide on
+# _pthread_atfork_child_handlers, crashing with EXC_BAD_ACCESS. Setting the
+# watcher to "none" eliminates the fork-after-init entirely.
+fileWatcherType = "none"
 
 [client]
 # Keep the sidebar navigation visible — st.navigation() renders the page list

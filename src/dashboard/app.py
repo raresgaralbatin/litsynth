@@ -1,17 +1,46 @@
-"""Streamlit dashboard entrypoint.
+"""Streamlit Q&A entry point — supervisor-facing RAG over the corpus.
+
+Renamed from the previous multi-page dashboard (sunset 2026-06-16) to a
+single Q&A page on 2026-06-20. The other six pages (Overview, Topics
+browser, Cross-method consensus, Semantic drift, Paper explorer,
+Variant runs) were deleted because the supervisor-facing tool only
+needs the RAG Q&A surface alongside the CLI and Jupyter widget. Git
+history preserves the previous multi-page implementation if a future
+contributor wants to revive it.
 
 Run with:
     streamlit run src/dashboard/app.py
-
-Or via Docker:
-    docker compose up dashboard
-
-Multi-page navigation via the modern ``st.navigation`` API. Each page is a
-self-contained module under src/dashboard/views/ with a ``render()`` entry
-point; this file just wires them together.
 """
 
 from __future__ import annotations
+
+# ---- macOS fork-safety + multiprocessing start method (FIRST imports) -------
+# On macOS arm64, libdispatch (Grand Central Dispatch) crashes the child
+# of any fork() that happens after a Cocoa/Foundation initialization.
+# Streamlit + torch + tokenizers all initialize Foundation, then various
+# libraries may call subprocess.Popen() from worker threads → SIGSEGV in
+# `_pthread_atfork_child_handlers`. The crash report says:
+#   "asi": {"CoreFoundation": ["*** multi-threaded process forked ***"]}
+#
+# Defense in depth:
+#   1. Force `multiprocessing` to use spawn (no fork, no libdispatch crash).
+#      MUST happen before any other import that may touch multiprocessing.
+#   2. Set the env vars below in case Python honours them on init.
+#   3. The launcher script (scripts/run_dashboard.sh) sets the same vars
+#      AND additional thread-count caps in the shell — those are the ones
+#      that actually take effect (these in-Python sets are too late for
+#      libraries that read env at C-extension init time).
+import multiprocessing
+if multiprocessing.get_start_method(allow_none=True) != "spawn":
+    multiprocessing.set_start_method("spawn", force=True)
+
+import os
+os.environ.setdefault("OBJC_DISABLE_INITIALIZE_FORK_SAFETY", "YES")
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
 import sys
 from pathlib import Path
@@ -31,48 +60,51 @@ import streamlit as st  # noqa: E402
 # ---- page config -------------------------------------------------------------
 
 st.set_page_config(
-    page_title="Computational research-synthesis pipeline",
-    page_icon="🔬",
+    page_title="Corpus Q&A — research synthesis",
+    page_icon="💬",
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+# ---- environment check -------------------------------------------------------
+# If Streamlit was launched from an interpreter that's missing the
+# project's runtime deps (a common footgun when the user has Anaconda
+# active by default and the venv isn't sourced), surface a SINGLE clear
+# error in the Streamlit UI instead of a stack trace at first
+# `from src.rag import ...`. Failing here makes the cause obvious.
+_MISSING: list[str] = []
+for _pkg in ("rank_bm25", "sentence_transformers"):
+    try:
+        __import__(_pkg)
+    except ImportError:
+        _MISSING.append(_pkg)
+if _MISSING:
+    st.error(
+        "## Wrong Python environment\n\n"
+        f"Missing dependency: **`{', '.join(_MISSING)}`** — this Streamlit "
+        f"process is running on `{sys.executable}`, which doesn't have the "
+        f"project's RAG dependencies installed.\n\n"
+        "**Fix:** launch Streamlit from the project's virtualenv:\n\n"
+        "```bash\n"
+        "# Make sure the venv is activated first\n"
+        "source .venv312/bin/activate\n"
+        "streamlit run src/dashboard/app.py\n"
+        "```\n\n"
+        "Or use the CLI wrapper (auto-uses the right Python):\n\n"
+        "```bash\n"
+        ".venv312/bin/python -m src.cli dashboard\n"
+        "```"
+    )
+    st.stop()
 
 # ---- modern theme (Inter font + refined palette + shadcn-style components) --
 from src.dashboard.theme import apply_theme  # noqa: E402
 
 apply_theme()
 
-# ---- defer imports until after set_page_config -------------------------------
-# (Streamlit complains if set_page_config isn't first.)
+# ---- single-page render ------------------------------------------------------
+# No st.navigation — there's only one page. Render Q&A directly.
 
-from src.dashboard.views import (  # noqa: E402
-    consensus as consensus_page,
-    drift as drift_page,
-    overview as overview_page,
-    paper_explorer as paper_explorer_page,
-    qa as qa_page,
-    topics as topics_page,
-    variants as variants_page,
-)
+from src.dashboard.views import qa as qa_page  # noqa: E402
 
-
-# ---- navigation --------------------------------------------------------------
-
-
-def _page(label: str, icon: str, render_fn, url_path: str):
-    """Wrap a render() function as a Streamlit Page object."""
-    return st.Page(render_fn, title=label, icon=icon, url_path=url_path)
-
-
-pages = [
-    _page("Overview", "🏠", overview_page.render, "overview"),
-    _page("Topics browser", "🧭", topics_page.render, "topics"),
-    _page("Cross-method consensus", "🔗", consensus_page.render, "consensus"),
-    _page("Semantic drift", "📈", drift_page.render, "drift"),
-    _page("Q&A (RAG)", "💬", qa_page.render, "qa"),
-    _page("Paper explorer", "🔍", paper_explorer_page.render, "papers"),
-    _page("Variant runs", "📦", variants_page.render, "variants"),
-]
-
-nav = st.navigation(pages, position="sidebar")
-nav.run()
+qa_page.render()
