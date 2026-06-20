@@ -29,6 +29,35 @@ class DenseRetrievalSettings(BaseModel):
     fallback_model: str = "all-MiniLM-L6-v2"
 
 
+class RerankSettings(BaseModel):
+    """Cross-encoder reranking (Tier-1 RAG, added 2026-06-20).
+
+    Cross-encoders score (query, document) pairs jointly — slower than
+    bi-encoders (BM25/SPECTER) but typically +10-15 pp recall@5 on
+    academic corpora (Reimers & Gurevych 2019). Default model is the
+    de-facto small/fast ms-marco-MiniLM-L-6-v2 (~80 MB, ~50 ms / pair on
+    CPU). Switch to ``BAAI/bge-reranker-base`` for higher accuracy at
+    ~3× the cost.
+    """
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = True
+    model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    top_k: int = 30  # rerank only the top-N from RRF; the tail keeps its RRF order
+
+
+class SnippetSettings(BaseModel):
+    """Per-paper snippet highlighting (Tier-1 RAG, added 2026-06-20).
+
+    For each retrieved paper, find the single sentence in the abstract that
+    is most relevant to the query. Uses the cross-encoder if already loaded
+    (free, +0 ms model load); falls back to a query-token-overlap heuristic
+    otherwise. The chosen sentence is surfaced as ``RetrievedPaper.top_snippet``
+    and rendered by the CLI, Jupyter widget, and Streamlit Q&A page.
+    """
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = True
+
+
 class RetrievalSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     per_ranker_k: int = 30
@@ -36,6 +65,8 @@ class RetrievalSettings(BaseModel):
     rrf_k: int = 60
     bm25: BM25Settings = Field(default_factory=BM25Settings)
     dense: DenseRetrievalSettings = Field(default_factory=DenseRetrievalSettings)
+    rerank: RerankSettings = Field(default_factory=RerankSettings)
+    snippet: SnippetSettings = Field(default_factory=SnippetSettings)
 
 
 # ---- synthesis ---------------------------------------------------------------
@@ -106,6 +137,8 @@ __all__ = [
     "RetrievalSettings",
     "BM25Settings",
     "DenseRetrievalSettings",
+    "RerankSettings",
+    "SnippetSettings",
     "SynthesisSettings",
     "FilterSettings",
     "YearRangeFilter",

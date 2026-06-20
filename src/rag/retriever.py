@@ -45,12 +45,22 @@ class CorpusPaper:
 
 @dataclass
 class RetrievedPaper:
-    """One retrieved result with provenance: score + per-ranker ranks."""
+    """One retrieved result with provenance: score + per-ranker ranks.
+
+    Fields populated by the optional post-RRF passes:
+      - ``rerank_score``: cross-encoder relevance score (higher is better);
+        None when ``retrieval.rerank.enabled = false``.
+      - ``top_snippet``: highest cross-encoder-scoring sentence from the
+        abstract; None when snippet highlighting is disabled or the
+        cross-encoder isn't loaded.
+    """
 
     paper: CorpusPaper
     rrf_score: float
     bm25_rank: int | None  # 1-indexed; None if not retrieved by this ranker
     dense_rank: int | None
+    rerank_score: float | None = None
+    top_snippet: str | None = None
 
 
 # ---- retriever ---------------------------------------------------------------
@@ -95,6 +105,9 @@ class HybridRetriever:
 
         # Lazy: only load query-embedding model on first query.
         self._query_encoder: Any | None = None
+        # Lazy: cross-encoder reranker (e.g. ms-marco-MiniLM-L-6-v2). Loaded on
+        # the first rerank() call so retrieval works offline / on cold installs.
+        self._cross_encoder: Any | None = None
 
     # ------------------------------------------------------------------
     # Public entry point
@@ -120,7 +133,23 @@ class HybridRetriever:
 
         bm25_ranks = self._bm25_rank(query, candidates)
         dense_ranks = self._dense_rank(query, candidates)
-        return self._fuse_ranks(bm25_ranks, dense_ranks, candidates)
+        fused = self._fuse_ranks(bm25_ranks, dense_ranks, candidates)
+
+        # Optional post-RRF passes (Tier-1 RAG improvements):
+        # 1) Cross-encoder reranking — re-score the top-N with a cross-encoder
+        #    (BM25/SPECTER score query and doc independently; cross-encoders
+        #    score them jointly, which is more accurate for semantic relevance).
+        # 2) Snippet highlighting — for each survivor, pick the most query-
+        #    relevant sentence from its abstract for display.
+        rerank_cfg = getattr(self.settings.retrieval, "rerank", None)
+        if rerank_cfg and rerank_cfg.enabled and fused:
+            fused = self._rerank(query, fused, top_k=rerank_cfg.top_k)
+
+        snippet_cfg = getattr(self.settings.retrieval, "snippet", None)
+        if snippet_cfg and snippet_cfg.enabled and fused:
+            self._add_snippets(query, fused)
+
+        return fused
 
     # ------------------------------------------------------------------
     # Filtering
@@ -186,6 +215,71 @@ class HybridRetriever:
                                exc, fallback)
                 self._query_encoder = SentenceTransformer(fallback)
         return self._query_encoder.encode(query, show_progress_bar=False)
+
+    # ------------------------------------------------------------------
+    # Cross-encoder reranking (Tier-1 RAG, 2026-06-20)
+    # ------------------------------------------------------------------
+
+    def _load_cross_encoder(self) -> Any:
+        """Lazy-load the cross-encoder reranker.
+
+        Cross-encoders score (query, document) pairs jointly — they're slower
+        than bi-encoders but typically +10-15 pp recall@5 on academic corpora
+        (Reimers & Gurevych 2019). The default ms-marco-MiniLM-L-6-v2 is the
+        de-facto small/fast cross-encoder; bge-reranker-base would be larger
+        but stronger.
+        """
+        if self._cross_encoder is not None:
+            return self._cross_encoder
+        from sentence_transformers import CrossEncoder
+        model_name = self.settings.retrieval.rerank.model
+        logger.info("Loading cross-encoder reranker: %s", model_name)
+        self._cross_encoder = CrossEncoder(model_name)
+        return self._cross_encoder
+
+    def _rerank(
+        self,
+        query: str,
+        fused: list[RetrievedPaper],
+        top_k: int,
+    ) -> list[RetrievedPaper]:
+        """Re-score top-N fused results via cross-encoder and resort."""
+        n = min(top_k, len(fused))
+        head, tail = fused[:n], fused[n:]
+        cross = self._load_cross_encoder()
+        pairs = [(query, (p.paper.title or "") + ". " + p.paper.abstract) for p in head]
+        scores = cross.predict(pairs, show_progress_bar=False)
+        for p, s in zip(head, scores, strict=True):
+            p.rerank_score = float(s)
+        head.sort(key=lambda p: p.rerank_score, reverse=True)
+        return head + tail
+
+    # ------------------------------------------------------------------
+    # Snippet highlighting (Tier-1 RAG, 2026-06-20)
+    # ------------------------------------------------------------------
+
+    def _add_snippets(self, query: str, fused: list[RetrievedPaper]) -> None:
+        """Annotate each result with its most query-relevant sentence.
+
+        Uses the cross-encoder if it's already loaded (reranking happened)
+        so we get a second free pass; otherwise falls back to a cheap word-
+        overlap heuristic that doesn't require any extra model.
+        """
+        # Cheap path: word-overlap when no cross-encoder is available.
+        if self._cross_encoder is None:
+            q_tokens = set(_tokenise_query(query))
+            for p in fused:
+                p.top_snippet = _best_sentence_by_overlap(p.paper.abstract, q_tokens)
+            return
+        # Cross-encoder path: rescore each sentence per paper.
+        for p in fused:
+            sentences = _split_sentences(p.paper.abstract)
+            if not sentences:
+                continue
+            pairs = [(query, s) for s in sentences]
+            scores = self._cross_encoder.predict(pairs, show_progress_bar=False)
+            best_idx = int(np.argmax(scores))
+            p.top_snippet = sentences[best_idx].strip()
 
     # ------------------------------------------------------------------
     # RRF fusion
@@ -291,6 +385,42 @@ def _tokenise_query(query: str) -> list[str]:
     leans on the dense ranker.
     """
     return [t.lower() for t in query.split() if t.isalnum() or any(c.isalpha() for c in t)]
+
+
+_SENT_SPLIT = __import__("re").compile(r"(?<=[.!?])\s+(?=[A-Z])")
+
+
+def _split_sentences(text: str) -> list[str]:
+    """Cheap sentence splitter — good enough for academic abstracts.
+
+    Splits on ``.``, ``!``, ``?`` followed by whitespace + uppercase. Avoids
+    spaCy / nltk dependencies on the hot retrieval path. Falls back to
+    treating the entire text as one sentence if no terminator is found.
+    """
+    if not text:
+        return []
+    parts = [s.strip() for s in _SENT_SPLIT.split(text) if s.strip()]
+    return parts or [text.strip()]
+
+
+def _best_sentence_by_overlap(abstract: str, query_tokens: set[str]) -> str | None:
+    """Pick the sentence with the largest fraction of query-token overlap.
+
+    Cheap fallback for snippet highlighting when no cross-encoder is loaded.
+    Score = |query ∩ sentence_tokens| / |query| (Jaccard-style). Returns the
+    first sentence when no overlap is found anywhere, so the UI never shows
+    an empty snippet.
+    """
+    sentences = _split_sentences(abstract)
+    if not sentences or not query_tokens:
+        return sentences[0] if sentences else None
+    best, best_score = sentences[0], -1.0
+    for s in sentences:
+        toks = {t.lower() for t in s.split() if t.isalnum() or any(c.isalpha() for c in t)}
+        score = len(query_tokens & toks) / max(1, len(query_tokens))
+        if score > best_score:
+            best, best_score = s, score
+    return best
 
 
 __all__ = ["HybridRetriever", "RetrievedPaper", "CorpusPaper"]

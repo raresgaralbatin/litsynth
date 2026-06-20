@@ -42,7 +42,13 @@ synthesis:
   max_tokens: 1024
   # Mock fallback: when ANTHROPIC_API_KEY is unset OR mock=true, the synthesizer
   # returns a templated answer naming the retrieved papers without calling the API.
-  mock: false
+  # Default is mock=true so anyone running the tool offline (or without an
+  # Anthropic key) sees retrieved papers without API spend. Opt into real
+  # synthesis via:
+  #   - CLI:    `python -m src.cli ask "…" --llm`
+  #   - Widget: set environment variable `RAG_USE_LLM=1` before launching
+  #   - Dashboard: same env var, or the toggle in the Q&A page
+  mock: true
   # Prompt template — anchored on (1) cite by [N] for every claim, (2) say
   # "no relevant papers found" rather than fabricate, (3) ground in abstracts.
   system_prompt: |
