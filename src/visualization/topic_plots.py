@@ -1064,13 +1064,18 @@ def plot_irbo_heatmap(comparison: "ComparisonResult") -> go.Figure:
 
 
 def save_classical_plots(
-    lda: "ClassicalResult",
     nmf: "ClassicalResult",
+    lda: "ClassicalResult | None" = None,
     comparison: "ComparisonResult | None" = None,
     output_dir: Path | None = None,
     lsa: "ClassicalResult | None" = None,
 ) -> None:
     """Save all Track C visualization outputs to output_dir.
+
+    NMF is the production deterministic anchor and always required. LDA and
+    LSA are optional and skipped when None (gated by
+    ``config/models/classical.yaml::enabled_methods`` and the pipeline's
+    ``--research-classical`` override).
 
     When ``comparison`` is None, only single-method outputs (coherence grid,
     word-cloud grids) are written; cross-model comparison plots are skipped.
@@ -1083,14 +1088,17 @@ def save_classical_plots(
         raise ValueError("output_dir is required")
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Coherence grid: LDA and NMF on one chart (LSA excluded — different scale/units)
-    lda_opt = lda.n_topics
-    nmf_opt = nmf.n_topics
-    coh_fig = plot_coherence_grid(
-        lda.coherence_scores, nmf.coherence_scores, lda_opt, nmf_opt
-    )
-    coh_fig.write_html(str(output_dir / "coherence_grid.html"))
-    logger.info("Saved coherence_grid.html")
+    # Combined LDA+NMF coherence grid only when both ran (LSA excluded — different scale).
+    # When LDA is skipped (production NMF-only mode), the per-method coherence
+    # CSV (coherence_grid_nmf.csv) is the single source of truth.
+    if lda is not None:
+        lda_opt = lda.n_topics
+        nmf_opt = nmf.n_topics
+        coh_fig = plot_coherence_grid(
+            lda.coherence_scores, nmf.coherence_scores, lda_opt, nmf_opt
+        )
+        coh_fig.write_html(str(output_dir / "coherence_grid.html"))
+        logger.info("Saved coherence_grid.html")
 
     if comparison is not None:
         # Multi-metric comparison table (uses multi_metric_table if available)
@@ -1115,11 +1123,13 @@ def save_classical_plots(
             irbo_fig.write_html(str(output_dir / "irbo_heatmap.html"))
             logger.info("Saved irbo_heatmap.html")
 
-    # Word cloud grids — LSA, LDA, NMF
+    # Word cloud grids — per-method, only for methods that ran.
     results_for_wc = []
     if lsa is not None:
         results_for_wc.append(lsa)
-    results_for_wc.extend([lda, nmf])
+    if lda is not None:
+        results_for_wc.append(lda)
+    results_for_wc.append(nmf)
 
     for result in results_for_wc:
         wc_fig = plot_classical_wordcloud_grid(result)

@@ -466,7 +466,10 @@ class TestPersistence:
             lda_result, nmf_result, synthetic_bertopic_result, sample_corpus
         )
         output_dir = tmp_path / "classical_no_lsa"
-        save_classical_outputs(lda_result, nmf_result, tfidf_result, comparison, output_dir)
+        save_classical_outputs(
+            nmf_result, tfidf_result,
+            lda=lda_result, comparison=comparison, output_dir=output_dir,
+        )
 
         expected_files = [
             "lda_doc_topics.parquet",
@@ -503,7 +506,9 @@ class TestPersistence:
         )
         output_dir = tmp_path / "classical_with_lsa"
         save_classical_outputs(
-            lda_result, nmf_result, tfidf_result, comparison, output_dir, lsa=lsa_result
+            nmf_result, tfidf_result,
+            lda=lda_result, lsa=lsa_result,
+            comparison=comparison, output_dir=output_dir,
         )
 
         lsa_files = [
@@ -537,7 +542,10 @@ class TestPersistence:
             lda_result, nmf_result, synthetic_bertopic_result, sample_corpus
         )
         output_dir = tmp_path / "classical_rt"
-        save_classical_outputs(lda_result, nmf_result, tfidf_result, comparison, output_dir)
+        save_classical_outputs(
+            nmf_result, tfidf_result,
+            lda=lda_result, comparison=comparison, output_dir=output_dir,
+        )
 
         df = pd.read_parquet(output_dir / "lda_doc_topics.parquet")
         assert len(df) == len(sample_corpus.tokenized_docs)

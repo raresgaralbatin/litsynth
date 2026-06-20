@@ -17,6 +17,23 @@
 # to sklearn with a whitespace tokenizer — this is identical to using the token
 # lists directly, since tokens are already lowercase, lemmatized, and filtered.
 
+# ---------------------------------------------------------------------------
+# Production vs research mode (added 2026-06-20).
+#
+# NMF won the empirical comparison on this corpus (coherence 0.577 vs LDA
+# 0.383 and LSA 0.439). It is also the only Tier-A deterministic method in
+# this track — given a fixed seed it produces bit-identical output every
+# time. So the production pipeline runs NMF only by default.
+#
+# To enable LDA + LSA (e.g., when redoing the multi-method comparison
+# table for the report), either:
+#   - Override at the CLI:  python scripts/run_pipeline.py --research-classical
+#   - Or edit this list:    enabled_methods: ["nmf", "lda", "lsa"]
+#
+# The code for fit_lda / fit_lsa stays in src/text_mining/classical.py —
+# they were never deleted, just gated behind this list.
+enabled_methods: ["nmf"]
+
 tfidf:
   max_df: 0.95        # ignore terms in >95% of docs (only ultra-common function words)
   min_df: 3           # ignore terms in <3 docs (too rare to be meaningful)

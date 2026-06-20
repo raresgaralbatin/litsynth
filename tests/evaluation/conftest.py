@@ -24,12 +24,26 @@ def config_path(project_root: Path) -> Path:
 
 @pytest.fixture(scope="session")
 def run_id(project_root: Path) -> str:
-    """Active run_id — derived from the most recent meta_*.json."""
+    """Active run_id — picks the most recent run that has the full set of
+    production tracks (bertopic + classical + cooccurrence) so the evaluation
+    tests can actually compare models. Falls back to "any run with processed
+    data" only when nothing has the full set.
+    """
     processed = project_root / "data" / "processed"
-    meta_files = sorted(processed.glob("meta_*.json"))
+    outputs = project_root / "data" / "outputs"
+    meta_files = sorted(processed.glob("meta_*.json"),
+                        key=lambda p: p.stat().st_mtime, reverse=True)
     if not meta_files:
         pytest.skip("No processed data found — run Parts 1-2 first")
-    return meta_files[-1].stem.replace("meta_", "")
+
+    # Prefer runs with bertopic + classical + cooccurrence (production set).
+    for meta in meta_files:
+        rid = meta.stem.replace("meta_", "")
+        run_dir = outputs / rid
+        if all((run_dir / t).is_dir() for t in ("bertopic", "classical", "cooccurrence")):
+            return rid
+    # No "full" run found — fall through and let downstream tests skip.
+    return meta_files[0].stem.replace("meta_", "")
 
 
 @pytest.fixture(scope="session")

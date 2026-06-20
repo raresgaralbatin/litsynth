@@ -33,7 +33,11 @@ def report(comparator, discovered):
 # ---------------------------------------------------------------------------
 
 class TestDiscoverModels:
-    EXPECTED_MODELS = {"bertopic", "lda", "nmf", "lsa", "cooccurrence"}
+    # Production set after the 2026-06-20 Q4 refactor: only NMF runs by
+    # default (LDA + LSA are gated behind --research-classical). The eval
+    # tests therefore expect the three production tracks; legacy runs that
+    # still ship LDA/LSA are fine — they'd just produce extra entries.
+    EXPECTED_MODELS = {"bertopic", "nmf", "cooccurrence"}
 
     def test_discover_finds_all_expected(self, discovered):
         found = {m.name for m in discovered}
@@ -41,8 +45,8 @@ class TestDiscoverModels:
             assert expected in found, f"Expected model '{expected}' not discovered"
 
     def test_discover_models_count(self, discovered):
-        # Must find at least the 5 known models
-        assert len(discovered) >= 5
+        # Must find at least the 3 production-track models
+        assert len(discovered) >= 3
 
     def test_descriptor_n_topics_positive(self, discovered):
         for desc in discovered:

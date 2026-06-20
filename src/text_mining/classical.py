@@ -1202,39 +1202,45 @@ class ClassicalTopicModel:
 
 
 def save_classical_outputs(
-    lda: ClassicalResult,
     nmf: ClassicalResult,
     tfidf: TFIDFResult,
+    lda: ClassicalResult | None = None,
+    lsa: ClassicalResult | None = None,
     comparison: ComparisonResult | None = None,
     output_dir: Path | None = None,
-    lsa: ClassicalResult | None = None,
 ) -> None:
     """Write all Track C artifacts to output_dir.
 
-    Files written:
-      lsa_doc_topics.parquet          — uid, topic_id, topic_prob, topic_label, year (if lsa provided)
-      lda_doc_topics.parquet          — uid, topic_id, topic_prob, topic_label, year
-      nmf_doc_topics.parquet          — same structure
-      lsa_topic_words.json            — {topic_id: {label, top_words}} (if lsa provided)
-      lda_topic_words.json            — {topic_id: {label, top_words}}
-      nmf_topic_words.json            — same
+    NMF is required (production deterministic anchor). LDA and LSA are
+    optional — set them to None to skip those outputs entirely. The pipeline
+    driver controls this via ``config/models/classical.yaml::enabled_methods``.
+
+    Files written (per-method files are only emitted for non-None results):
+      lsa_doc_topics.parquet          — uid, topic_id, topic_prob, topic_label, year (if lsa)
+      lda_doc_topics.parquet          — same shape (if lda)
+      nmf_doc_topics.parquet          — same shape (always)
+      lsa_topic_words.json            — per-topic top-N words (if lsa)
+      lda_topic_words.json            — same (if lda)
+      nmf_topic_words.json            — same (always)
       tfidf_matrix.npz                — scipy sparse matrix
       tfidf_feature_names.json        — vocabulary list
-      coherence_grid_lsa.csv          — full grid search (if lsa provided)
-      coherence_grid_lda.csv          — full grid search (n_topics × mean coherence)
-      coherence_grid_nmf.csv          — same
-      comparison_report.json          — ComparisonResult serialized
+      coherence_grid_{lsa,lda,nmf}.csv — full grid search (per-method, only if present)
+      comparison_report.json          — ComparisonResult serialized (if provided)
       comparison_table.csv            — c_v coherence table as CSV
       multi_metric_table.csv          — c_v + c_umass + c_npmi + diversity + stability
       irbo_matrix.csv                 — rank-sensitive NMF × BERTopic overlap
     """
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Doc-topic parquets and topic-word JSONs for all classical models
-    results_to_save = []
+    # Doc-topic parquets and topic-word JSONs for whichever methods ran.
+    # NMF is the production anchor; LSA and LDA only appear when enabled
+    # in config/models/classical.yaml (or via --research-classical).
+    results_to_save: list[ClassicalResult] = []
     if lsa is not None:
         results_to_save.append(lsa)
-    results_to_save.extend([lda, nmf])
+    if lda is not None:
+        results_to_save.append(lda)
+    results_to_save.append(nmf)
 
     for result in results_to_save:
         result.doc_topics_df.to_parquet(
