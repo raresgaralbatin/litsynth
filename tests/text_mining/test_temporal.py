@@ -27,12 +27,12 @@ from src.text_mining.temporal import (
 # Fixtures and helpers
 # ---------------------------------------------------------------------------
 
-# Repointed 2026-06-16 from acb63d619148 → 4c3f7a8047df so the temporal
+# Repointed 2026-06-16 from acb63d619148 → fed396d79c96 so the temporal
 # tests run against the canonical supervisor-approved K=23 BERTopic
 # partition (per archive/bertopic_k23/PROVENANCE.md) rather than the
 # Phase-1 deferred run. The connectivity_table.parquet was reconstructed
 # from the existing .csv at the same path on the same date.
-RUN_ID = "4c3f7a8047df"
+RUN_ID = "fed396d79c96"
 OUTPUTS_BASE = Path("data/outputs")
 PROCESSED_DIR = Path("data/processed")
 CONFIG_PATH = Path("config/temporal.yaml")
@@ -78,7 +78,7 @@ def _require_bertopic_model_dir():
 
     Only test_dynamic_bertopic_runs needs the pickled model — it refits
     BERTopic on year-windowed slices and compares against the canonical
-    model. The K=23 canonical run (4c3f7a8047df) was recovered from an
+    model. The K=23 canonical run (fed396d79c96) was recovered from an
     email backup (2026-06-14) that preserved the five output artefacts
     but NOT the saved model directory; see
     archive/bertopic_k23/PROVENANCE.md "Sourcing" section. The other

@@ -45,11 +45,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("question", help="The question (natural language).")
     parser.add_argument("--config", default="config/rag.yaml",
                         help="Path to the RAG config YAML.")
-    parser.add_argument("--run-dir", default="data/outputs/4c3f7a8047df",
+    parser.add_argument("--run-dir", default="data/outputs/fed396d79c96",
                         help="Path to the run output folder.")
     parser.add_argument("--processed-dir", default="data/processed",
                         help="Path to the processed-corpus folder.")
-    parser.add_argument("--run-id", default="4c3f7a8047df",
+    parser.add_argument("--run-id", default="fed396d79c96",
                         help="run_id matching the processed-corpus parquet stem.")
     parser.add_argument("--year", type=_parse_year_range, default=None,
                         help="Year range filter, e.g. 2020-2026 / 2020- / -2010.")
