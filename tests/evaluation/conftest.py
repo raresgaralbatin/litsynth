@@ -71,6 +71,37 @@ def run_dir(outputs_base: Path, run_id: str) -> Path:
 
 
 # ---------------------------------------------------------------------------
+# Disk-side-effect containment
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_evaluation_outputs(outputs_base: Path, run_id: str):
+    """Tests in this directory call ModelComparator.run_all(), which writes
+    coherence/, diversity/, interpretability/, stability/, comparison/ + plots
+    under <outputs_base>/<run_id>/evaluation/. That's a real side effect on
+    the user's data tree — so we snapshot whether evaluation/ existed BEFORE
+    the test session and restore that initial state afterwards.
+
+    Behaviour:
+      - If evaluation/ existed before tests: leave it alone (the csik run's
+        report data must not be touched).
+      - If evaluation/ was absent (e.g. on the fresh wilden run after the
+        manual cleanup): remove what the test session wrote, so the disk
+        state at session end matches the disk state at session start.
+
+    This is a containment fix; the long-term fix is to make the comparator
+    write only on an explicit save() call rather than inside run_all(),
+    so unit tests don't need this guard at all.
+    """
+    import shutil
+    eval_dir = outputs_base / run_id / "evaluation"
+    existed_before = eval_dir.exists()
+    yield
+    if not existed_before and eval_dir.exists():
+        shutil.rmtree(eval_dir, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
 # Small synthetic topic_words fixture (no I/O needed)
 # ---------------------------------------------------------------------------
 
