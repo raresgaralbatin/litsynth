@@ -22,8 +22,13 @@ package and stdlib + yaml, so importing it is cheap.
 
 from __future__ import annotations
 
+import logging
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
+
+log = logging.getLogger(__name__)
 
 # Resolve the project root once. Importers don't need to think about cwd.
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -44,7 +49,14 @@ DATASET_PRESETS: dict[str, tuple[str, str, str, str]] = {
     ),
     "wilden": (
         "config/wilden_base.yaml",
-        "data/raw/wilden_source_enhanced",
+        # MUST match scripts/run_wilden_pipeline.py:DATA_PATH exactly —
+        # otherwise resolve_run_id() in this module returns a different
+        # run_id than the one the driver actually produces, and tools
+        # like scripts/cooccurrence_tables.py end up writing to the
+        # WRONG run directory. The .xlsx is the consolidated export used
+        # by the driver; the older data/raw/wilden_source_enhanced/ tree
+        # of 6 .txt files is its raw source and is no longer canonical.
+        "data/raw/wilden_march1991.xlsx",
         "config/sources/wos.yaml",
         "wos",
     ),
@@ -95,6 +107,44 @@ def resolve_run_id(dataset: str) -> tuple[str, Any, Any]:
 
     run_id = loader.compute_run_id(data_path, src_cfg_path)
     return run_id, settings, loader
+
+
+# ---------------------------------------------------------------------------
+# Cooccurrence supervisor-style community table
+# ---------------------------------------------------------------------------
+
+
+def generate_cooc_supervisor_table(dataset: str) -> bool:
+    """Generate the supervisor-style community table for the cooccurrence
+    track of the given dataset, by invoking the user-owned
+    ``scripts/cooccurrence_tables.py`` wrapper.
+
+    The wrapper itself is left untracked / personally maintained — this
+    helper just calls it as a subprocess, so both pipeline drivers
+    (``scripts/run_pipeline.py`` and ``scripts/run_wilden_pipeline.py``)
+    can share the integration without duplicating the boilerplate. Output
+    lands in ``data/outputs/<run_id>/cooccurrence/community_table.{md,csv,html}``.
+
+    Returns True on success, False on any failure (script missing, exit
+    code != 0, etc.) so callers can log and continue rather than abort.
+    """
+    tables_script = PROJECT_ROOT / "scripts" / "cooccurrence_tables.py"
+    if not tables_script.exists():
+        log.info(
+            "(scripts/cooccurrence_tables.py not present; skipping supervisor "
+            "community table — run it manually if desired)"
+        )
+        return False
+
+    log.info("Generating supervisor community table…")
+    cmd = [sys.executable, str(tables_script),
+           "--dataset", dataset, "--variant", "all"]
+    try:
+        subprocess.run(cmd, check=True, cwd=PROJECT_ROOT)
+        return True
+    except subprocess.CalledProcessError as exc:
+        log.warning("supervisor community table failed: %s (continuing)", exc)
+        return False
 
 
 # ---------------------------------------------------------------------------

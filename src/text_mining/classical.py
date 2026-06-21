@@ -193,6 +193,13 @@ class ClassicalSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    # Which classical methods run by default. Production set is ["nmf"]
+    # after the 2026-06-20 Q4 refactor (NMF is the deterministic anchor;
+    # LDA and LSA are gated behind --research-classical on the pipeline
+    # driver). The actual gating happens in scripts/run_pipeline.py;
+    # this field exists here purely so the pydantic schema accepts the
+    # YAML key without an extra_forbidden error.
+    enabled_methods: list[str] = ["nmf"]
     tfidf: TFIDFSettings = TFIDFSettings()
     lsa: LSASettings = LSASettings()
     lda: LDASettings = LDASettings()

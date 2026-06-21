@@ -257,9 +257,16 @@ class TemporalAnalyzer:
         )
         with open(self.run_dir / "bertopic/topic_keywords.json") as f:
             self._bt_keywords: dict[str, Any] = json.load(f)
-        self._lda_doc_topics: pd.DataFrame = pd.read_parquet(
-            self.run_dir / "classical/lda_doc_topics.parquet"
+        # LDA is optional since the production csik pipeline runs NMF-only
+        # (the --research-classical flag is required to fit LDA). When absent
+        # we skip the LDA connectivity track downstream rather than crashing
+        # on a missing parquet here.
+        lda_parquet = self.run_dir / "classical/lda_doc_topics.parquet"
+        self._lda_doc_topics: pd.DataFrame | None = (
+            pd.read_parquet(lda_parquet) if lda_parquet.exists() else None
         )
+        if self._lda_doc_topics is None:
+            log.info("Temporal: LDA artefacts absent — skipping LDA track.")
         self._nmf_doc_topics: pd.DataFrame = pd.read_parquet(
             self.run_dir / "classical/nmf_doc_topics.parquet"
         )
@@ -435,9 +442,14 @@ class TemporalAnalyzer:
             return topic_names[:n]
 
     def build_all_connectivity_tables(self) -> dict[str, ConnectivityTable]:
-        """Build connectivity tables for all four tracks."""
+        """Build connectivity tables for the tracks whose artefacts exist on
+        disk. LDA is skipped silently when the production NMF-only pipeline
+        was used (no lda_doc_topics.parquet); the other three always run."""
+        tracks = ["cooccurrence", "bertopic", "nmf"]
+        if self._lda_doc_topics is not None:
+            tracks.insert(2, "lda")  # keep historical ordering cooc, bt, lda, nmf
         tables: dict[str, ConnectivityTable] = {}
-        for track in ("cooccurrence", "bertopic", "lda", "nmf"):
+        for track in tracks:
             log.info("Building connectivity table: %s", track)
             tables[track] = self.build_connectivity_table(track)
         return tables
@@ -766,68 +778,43 @@ class TemporalAnalyzer:
         tables: dict[str, ConnectivityTable],
         output_dir: Path,
     ) -> dict[str, list[Path]]:
-        """Write connectivity tables and Wilden-formatted tables to output_dir.
+        """No-op since 2026-06-21.
 
-        Returns a dict mapping track → list of written file paths.
+        Previously wrote connectivity_<track>.{csv,parquet} and
+        wilden_table_<track>.{csv,xlsx} per topic-modeling track. Those
+        per-track exports were dropped from the supervisor-facing pipeline:
+        the cooccurrence-specific connectivity_table.parquet that the RAG
+        track actually reads lives at <run>/cooccurrence/, written by
+        src.text_mining.cooccurrence.save_outputs, not here.
+
+        Method signature preserved as a no-op so existing callers don't
+        crash; returns an empty dict (no paths written). The in-memory
+        `tables` argument is still useful to the caller for visualisation
+        if needed — it's just no longer persisted as the cruft we cleaned
+        up across runs.
         """
-        output_dir.mkdir(parents=True, exist_ok=True)
-        written: dict[str, list[Path]] = {}
-
-        for track, ct in tables.items():
-            paths: list[Path] = []
-            raw_df = ct.table.copy()
-            raw_df.index.name = "year"
-
-            if "parquet" in self.settings.formats:
-                p = output_dir / f"connectivity_{track}.parquet"
-                raw_df.to_parquet(p)
-                paths.append(p)
-
-            if "csv" in self.settings.formats:
-                p = output_dir / f"connectivity_{track}.csv"
-                raw_df.to_csv(p)
-                paths.append(p)
-
-            # Wilden-style table
-            wilden = self.build_wilden_table(ct, track)
-            p_csv = output_dir / f"wilden_table_{track}.csv"
-            wilden.to_csv(p_csv)
-            paths.append(p_csv)
-
-            if "xlsx" in self.settings.formats:
-                p_xlsx = output_dir / f"wilden_table_{track}.xlsx"
-                _write_wilden_xlsx(wilden, p_xlsx, ct.low_confidence_years)
-                paths.append(p_xlsx)
-
-            written[track] = paths
-
-        return written
+        log.debug(
+            "save_connectivity_outputs is a no-op since 2026-06-21 "
+            "(per-track connectivity / wilden_table exports were dropped)"
+        )
+        return {track: [] for track in tables}
 
     def save_cross_track_outputs(
         self, agreement: CrossTrackAgreement, output_dir: Path
     ) -> list[Path]:
-        """Write cross-track agreement outputs."""
-        output_dir.mkdir(parents=True, exist_ok=True)
-        paths: list[Path] = []
+        """No-op since 2026-06-21.
 
-        # Gini CSV
-        p = output_dir / "gini_by_year.csv"
-        agreement.gini_by_year.to_csv(p, index=False)
-        paths.append(p)
-
-        # Cross-track agreement JSON
-        p_json = output_dir / "cross_track_agreement.json"
-        payload: dict[str, Any] = {
-            "agreement_summary": agreement.agreement_summary,
-            "pairwise_correlations": {
-                k: v.to_dict(orient="records") for k, v in agreement.pairwise_correlations.items()
-            },
-        }
-        with p_json.open("w", encoding="utf-8") as f:
-            json.dump(payload, f, indent=2, default=str)
-        paths.append(p_json)
-
-        return paths
+        Previously wrote gini_by_year.csv and cross_track_agreement.json.
+        Both were dropped from the supervisor-facing pipeline as part of
+        the same cleanup that removed the per-track connectivity exports.
+        Signature preserved so existing callers don't crash; returns an
+        empty list.
+        """
+        log.debug(
+            "save_cross_track_outputs is a no-op since 2026-06-21 "
+            "(gini_by_year + cross_track_agreement exports were dropped)"
+        )
+        return []
 
     def save_temporal_metadata(self, output_dir: Path, is_mock: bool) -> Path:
         """Write a temporal_run_metadata.json with config, flags, and year range."""

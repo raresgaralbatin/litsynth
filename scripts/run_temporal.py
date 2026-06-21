@@ -30,7 +30,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.text_mining.temporal import TemporalAnalyzer  # noqa: E402
 
-DEFAULT_RUN_ID = "4c3f7a8047df"  # supervisor-approved K=23 partition
+DEFAULT_RUN_ID = "fed396d79c96"  # supervisor-approved K=23 partition
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 OUTPUTS_BASE = PROJECT_ROOT / "data" / "outputs"
 CONFIG_PATH = PROJECT_ROOT / "config" / "temporal.yaml"
@@ -165,54 +165,24 @@ def main() -> int:
     # tables (wilden_table_{track}.{csv,xlsx}); no separate step here.
 
     # ----------------------------------------------------------------------
-    # 4. LLM temporal analysis
+    # 4. LLM temporal analysis — REMOVED 2026-06-21
     # ----------------------------------------------------------------------
-    # build_llm_temporal_analysis(extractions) requires the Track-D
-    # extraction DataFrame as input — it aggregates pre-computed per-paper
-    # extractions by year. We try to load the real Track-D output if it
-    # exists for this run; otherwise we pass a one-row mock-flagged frame
-    # so the analyzer takes its documented mock path (same as the
-    # test_llm_mock_placeholder_structure fixture).
-    if args.skip_llm:
-        log.warning("LLM temporal analysis skipped via --skip-llm")
-    else:
-        import pandas as pd
-        track_d_path = run_dir / "llm" / "extractions.parquet"
-        if track_d_path.exists():
-            log.info("Loading Track-D extractions: %s", track_d_path)
-            extractions = pd.read_parquet(track_d_path)
-        else:
-            log.warning(
-                "Track-D extractions not on disk (%s) — building mock "
-                "placeholder; re-run after the LLM extraction track is "
-                "executed for this corpus.",
-                track_d_path,
-            )
-            extractions = pd.DataFrame({
-                "uid": ["mock:placeholder"],
-                "has_extraction": [True],
-                "model": ["mock:no-track-d-output"],
-                "extraction_notes": ["No data/outputs/{run_id}/llm/extractions.parquet on disk"],
-            })
-
-        llm_result = analyzer.build_llm_temporal_analysis(extractions)
-        llm_dir = out_dir / "llm_temporal"
-        llm_dir.mkdir(exist_ok=True)
-        llm_result.flow_engagement_by_year.to_parquet(llm_dir / "flow_engagement_by_year.parquet")
-        llm_result.methodology_by_year.to_parquet(llm_dir / "methodology_by_year.parquet")
-        llm_result.level_of_analysis_by_year.to_parquet(llm_dir / "level_of_analysis_by_year.parquet")
-        llm_result.flow_dimensions_by_year.to_parquet(llm_dir / "flow_dimensions_by_year.parquet")
-        llm_result.relationship_direction_by_year.to_parquet(llm_dir / "relationship_direction_by_year.parquet")
-        (llm_dir / "manifest.json").write_text(json.dumps({
-            "is_mock": llm_result.is_mock,
-            "track_d_path_checked": str(track_d_path),
-            "track_d_present": track_d_path.exists(),
-            "note": ("Mock placeholder — re-run scripts/run_temporal.py after "
-                     "the LLM extraction track has been executed for this run"
-                     if llm_result.is_mock
-                     else "Real LLM extractions aggregated by year"),
-        }, indent=2))
-        log.info("Wrote LLM temporal outputs (mock=%s)", llm_result.is_mock)
+    # The per-year aggregation of Track D extractions (flow_engagement,
+    # methodology, level_of_analysis, flow_dimensions, relationship_to_focal)
+    # has been removed from the pipeline. See docs/LLM_TEMPORAL_PLAN.md for
+    # the full design and a step-by-step revival checklist.
+    #
+    # build_llm_temporal_analysis() remains in src/text_mining/temporal.py
+    # and the schemas in src/llm/schemas.py — no code has been deleted, only
+    # the driver call. To revive, restore the block from git history before
+    # this commit (~20 LOC) and follow the LLM_TEMPORAL_PLAN checklist.
+    #
+    # The diachronic LLM narrative (data/outputs/<run>/diachronic/narratives.md)
+    # is a different feature and is INTENTIONALLY left in place — do not
+    # confuse the two.
+    if not args.skip_llm:
+        log.info("LLM temporal step removed 2026-06-21 — see "
+                 "docs/LLM_TEMPORAL_PLAN.md for revival steps.")
 
     # ----------------------------------------------------------------------
     # 5. Wilden-style interactive Plotly visualizations
@@ -263,9 +233,13 @@ def main() -> int:
     # ----------------------------------------------------------------------
     # 6. Metadata (record whether LLM step ran in mock mode)
     # ----------------------------------------------------------------------
-    metadata_is_mock = args.skip_llm or (not args.skip_llm and llm_result.is_mock)
-    analyzer.save_temporal_metadata(out_dir, is_mock=metadata_is_mock)
-    log.info("Wrote metadata (is_mock=%s)", metadata_is_mock)
+    # is_mock used to track the LLM-temporal placeholder state; now that
+    # the LLM-temporal step is removed, the temporal run is fully
+    # deterministic and "mock" no longer applies. Kept False for schema
+    # stability — any downstream consumer that read this flag still gets
+    # a defined value.
+    analyzer.save_temporal_metadata(out_dir, is_mock=False)
+    log.info("Wrote metadata.")
 
     # ----------------------------------------------------------------------
     # 7. Summary of what we produced
