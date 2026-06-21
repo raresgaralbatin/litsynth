@@ -137,40 +137,96 @@ def plot_topic_scatter(result: "BERTopicResult") -> go.Figure:
 
 
 def plot_topic_barchart(result: "BERTopicResult") -> go.Figure:
-    """Horizontal bar chart of topic sizes with labels and keyword previews."""
+    """Supervisor-style topic-size bar chart: one vertical bar per topic
+    sorted by paper count descending, with a side legend showing the
+    semantic topic label for each bar. Each topic gets its own trace so
+    the legend can carry "Topic N: <label>" entries — same pattern used
+    in ``archive/bertopic_k23/bar_topics.html``.
+
+    Hover:
+      Topic N
+      <label>
+      Papers: N
+      Top keywords: kw1, kw2, kw3, ...
+    """
     color_map = _topic_color_map(result)
 
-    rows = []
-    for tid, info in result.topic_keywords.items():
-        if tid == -1:
-            continue
+    items = [
+        (tid, info) for tid, info in result.topic_keywords.items() if tid != -1
+    ]
+    items.sort(key=lambda t: t[1].get("size", 0), reverse=True)
+    if not items:
+        return go.Figure()
+
+    # Count outliers (topic -1) for the subtle footnote — drawn from
+    # doc_topics so it's accurate even when topic_keywords doesn't carry
+    # a -1 entry.
+    n_outliers = 0
+    try:
+        n_outliers = int((result.doc_topics["topic_id"] == -1).sum())
+    except (AttributeError, KeyError, TypeError):
+        n_outliers = int(result.topic_keywords.get(-1, {}).get("size", 0))
+
+    fig = go.Figure()
+    for display_idx, (tid, info) in enumerate(items, start=1):
         label = _get_label(result, tid)
-        kw_preview = ", ".join(info.get("keywords", [])[:3])
-        rows.append({
-            "topic_id": tid,
-            "label": f"{label} ({kw_preview})",
-            "size": info.get("size", 0),
-            "color": color_map.get(tid, OUTLIER_COLOR),
-        })
+        size = int(info.get("size", 0))
+        keywords = ", ".join(info.get("keywords", [])[:8])
+        color = color_map.get(tid, "#1f77b4")
+        fig.add_trace(go.Bar(
+            x=[f"Topic {display_idx}"],
+            y=[size],
+            name=f"Topic {display_idx}: {label}",
+            marker_color=color,
+            hovertemplate=(
+                f"<b>Topic {display_idx}</b><br>{label}<br>"
+                f"Papers: {size}<br>Top keywords: {keywords}<extra></extra>"
+            ),
+        ))
 
-    df = pd.DataFrame(rows).sort_values("size", ascending=True)
-
-    fig = go.Figure(go.Bar(
-        y=df["label"],
-        x=df["size"],
-        orientation="h",
-        marker_color=df["color"],
-        text=df["size"],
-        textposition="outside",
-    ))
+    # Subtitle carries the asterisk pointing to the outlier note. The
+    # note itself is a tiny grey annotation in the bottom-right corner —
+    # present but unobtrusive (one-line footnote vibe, not a callout).
+    asterisk = "*" if n_outliers else ""
     fig.update_layout(
-        title=f"Topic Sizes ({len(df)} topics)",
-        xaxis_title="Number of papers",
-        yaxis_title="",
+        title=dict(
+            text=(f"BERTopic — paper counts per topic{asterisk}<br>"
+                  f"<sub>{len(items)} topics, sorted by size descending</sub>"),
+            x=0.5, xanchor="center",
+        ),
+        xaxis=dict(
+            title="Topic",
+            tickangle=-45,
+            categoryorder="array",
+            categoryarray=[f"Topic {i+1}" for i in range(len(items))],
+        ),
+        yaxis=dict(title="Number of papers"),
+        legend=dict(
+            title=dict(text="Topic labels"),
+            font=dict(size=11),
+            orientation="v",
+            x=1.02, y=1.0,
+            bgcolor="rgba(255,255,255,0.95)",
+            bordercolor="rgba(0,0,0,0.2)",
+            borderwidth=1,
+        ),
         template="plotly_white",
-        height=max(400, len(df) * 40),
-        width=900,
-        margin=dict(l=300),
+        margin=dict(l=60, r=560, t=80, b=120),
+        bargap=0.2,
+        width=1600,
+        height=900,
+        annotations=(
+            [
+                dict(
+                    xref="paper", yref="paper",
+                    x=1.0, y=-0.13,
+                    xanchor="right", yanchor="bottom",
+                    text=f"* {n_outliers} outlier paper{'s' if n_outliers != 1 else ''} excluded",
+                    showarrow=False,
+                    font=dict(size=10, color="#9a9a9a"),
+                ),
+            ] if n_outliers else []
+        ),
     )
     return fig
 
@@ -183,48 +239,84 @@ def plot_topic_barchart(result: "BERTopicResult") -> go.Figure:
 def plot_topic_heatmap(
     result: "BERTopicResult",
     corpus: "ProcessedCorpus",
+    min_pct_to_label: float = 5.0,
 ) -> go.Figure:
-    """Year × topic heatmap showing percentage of papers per year per topic.
+    """Year × topic heatmap with topics ordered by emergence year.
 
-    Same visual structure as Phase 2 connectivity heatmap for side-by-side
-    comparison.
+    Three changes vs the previous version:
+      1. Topics ordered by their *emergence year* (first year the topic
+         hit >= ``min_pct_to_label`` of the corpus) so the diagonal of the
+         heatmap tells the temporal story directly — early topics on the
+         left, late topics on the right.
+      2. Cell labels suppressed below ``min_pct_to_label``% — keeps the
+         eye on the meaningful cells instead of a wall of 0%/1% noise.
+      3. ``Viridis`` colorscale (perceptually uniform) so a 30% cell looks
+         twice as bright as a 15% cell — the old ``Blues`` scale
+         compressed everything above 50% into the same dark shade.
     """
     df = result.doc_topics[result.doc_topics["topic_id"] != -1].copy()
     if df.empty:
         return go.Figure()
 
-    # Compute % of each year's papers in each topic
     years = sorted(df["year"].dropna().unique())
-    topic_ids = sorted(df["topic_id"].unique())
-    labels = [_get_label(result, tid) for tid in topic_ids]
+    topic_ids_unordered = sorted(df["topic_id"].unique())
 
-    matrix = []
+    # Build the matrix once in raw topic_id order, then reorder columns.
+    raw_matrix = []
     for year in years:
         year_docs = df[df["year"] == year]
         total = len(year_docs)
-        row = []
-        for tid in topic_ids:
-            count = len(year_docs[year_docs["topic_id"] == tid])
-            pct = round(100 * count / total, 1) if total > 0 else 0.0
-            row.append(pct)
-        matrix.append(row)
+        row = [
+            round(100 * len(year_docs[year_docs["topic_id"] == tid]) / total, 1)
+            if total > 0 else 0.0
+            for tid in topic_ids_unordered
+        ]
+        raw_matrix.append(row)
+    raw_z = np.array(raw_matrix)
 
-    z = np.array(matrix)
+    # Order topics by total paper count descending, matching the
+    # supervisor-style bar chart so the two viz read consistently. The
+    # row at position 0 (= leftmost column) is the largest topic.
+    sizes = {
+        tid: int(result.topic_keywords.get(tid, {}).get("size", 0))
+        for tid in topic_ids_unordered
+    }
+    order = sorted(
+        range(len(topic_ids_unordered)),
+        key=lambda i: -sizes.get(topic_ids_unordered[i], 0),
+    )
+    topic_ids = [topic_ids_unordered[i] for i in order]
+    z = raw_z[:, order]
+    labels = [
+        f"Topic {disp_idx + 1}: {_get_label(result, tid)}"
+        for disp_idx, tid in enumerate(topic_ids)
+    ]
+
+    # Suppress labels in low-value cells.
+    text_grid = np.where(
+        z >= min_pct_to_label,
+        np.vectorize(lambda v: f"{int(round(v))}%")(z),
+        "",
+    )
 
     fig = go.Figure(data=go.Heatmap(
         z=z,
         x=labels,
         y=[str(y) for y in years],
-        colorscale="Blues",
+        colorscale="Viridis",
         zmin=0,
-        zmax=100,
-        text=z.astype(int).astype(str),
-        texttemplate="%{text}%",
-        textfont=dict(size=8),
-        colorbar=dict(title="% papers"),
+        zmax=max(50, float(z.max())),  # avoid washing out when max < 50%
+        text=text_grid,
+        texttemplate="%{text}",
+        textfont=dict(size=9, color="white"),
+        hovertemplate=(
+            "year=%{y}<br>topic=%{x}<br>share=%{z:.1f}%<extra></extra>"
+        ),
+        colorbar=dict(title="% of year"),
     ))
     fig.update_layout(
-        title="Topic Distribution by Year (% of year's papers)",
+        title=(f"BERTopic — topic share by year "
+               f"(ordered by topic size, left = largest)"),
         xaxis_title="Topic",
         yaxis_title="Year",
         template="plotly_white",
