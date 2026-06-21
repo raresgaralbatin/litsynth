@@ -1,0 +1,47 @@
+# Diachronic concept drift — year-windowed PMI shift + LLM narrative.
+#
+# The default lists below are dataset-specific because the supervisor's
+# "central terms" differ between corpora: flow vocabulary for csik,
+# March(1991) vocabulary for wilden. If neither key matches the dataset
+# name passed to scripts/run_diachronic.py, the analyzer auto-picks the
+# top-K concepts by degree from the cooccurrence track and uses those.
+
+central_terms:
+  # Each list must overlap with the actual cooc-track vocabulary for that
+  # dataset (read from <run>/cooccurrence/community_summary.json:top_concepts).
+  # Terms not in the vocab are dropped at runtime; if no configured term
+  # survives the analyzer falls back to top-K by frequency.
+  csikszentmihalyi:
+    - flow                  # central flow-theory concept
+    - flow_experience       # specific construct
+    - enjoyment             # hedonic experience
+    - immersion             # related experiential state
+    - materialism           # alternative motivation contrast
+    - customer_experience   # late-period applied context
+  wilden:
+    - innovativeness        # core community label in our wilden run
+    - inertia               # adaptation/exploration vocabulary
+    - similarity            # alliance / ambidexterity vocabulary
+    - employee              # individual-level learning
+    - rule                  # capability/dynamic-capability adjacent
+
+# Fallback when no dataset-specific list matches.
+auto_top_k_central_terms: 5
+
+windows:
+  # Non-overlapping 5-year windows over the corpus year range.
+  # Set step_years < size_years for rolling windows.
+  size_years: 5
+  step_years: 5
+
+neighbors:
+  top_k: 15            # rows per (term, window) in neighbors_by_year.csv
+  min_pmi: 0.0         # neighbors below this PMI threshold are dropped
+
+llm:
+  enable: true         # set false to skip narrative generation entirely
+  max_tokens: 600
+  # Provider comes from LLM_PROVIDER env var (default: anthropic). Mock
+  # mode is automatic when no credential is available — the narrative
+  # then reads "Mock placeholder: re-run with RAG_USE_LLM=1 …".
+  cache_path: data/processed/diachronic_llm_cache.json
