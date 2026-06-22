@@ -122,9 +122,18 @@ def _topic_filter() -> list[int] | None:
 
 def _render_main_input() -> tuple[str, bool]:
     """Main pane: question text area + Ask/Clear buttons. Returns (question, submit)."""
+    # Single source of truth for the widget's text: st.session_state
+    # ["qa_input_widget"]. We seed it from state.QA_QUESTION on first
+    # render only, then let the widget read from its own key. Passing
+    # value= AND assigning the key externally (which the example-query
+    # buttons do) would trigger Streamlit's "dual-source-of-truth"
+    # warning — so we skip the value= argument entirely.
+    if "qa_input_widget" not in st.session_state:
+        st.session_state["qa_input_widget"] = st.session_state.get(
+            state.QA_QUESTION, ""
+        )
     question = st.text_area(
         "Your question",
-        value=st.session_state.get(state.QA_QUESTION, ""),
         height=80,
         placeholder="e.g. How is flow used in virtual reality after 2020?",
         key="qa_input_widget",
