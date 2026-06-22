@@ -66,7 +66,13 @@ if [ ! -x ".venv312/bin/python" ]; then
   exit 1
 fi
 
-exec .venv312/bin/python -m streamlit run src/dashboard/app.py \
-  --server.fileWatcherType none \
-  --server.runOnSave false \
-  "$@"
+# Use the Python launcher (scripts/streamlit_launch.py) instead of
+# `streamlit run` directly. The launcher pre-imports numpy.testing /
+# sklearn / scipy.sparse / sentence_transformers on the actual process
+# main thread, then calls streamlit.web.bootstrap.run() programmatically.
+# This is required to avoid the macOS arm64 worker-thread fork crash in
+# libnetworkextension's atfork handler — `streamlit run` runs the user
+# script in a ScriptRunner WORKER thread, so any heavy module that does
+# subprocess.run() at import time crashes the fork. See the launcher's
+# docstring for the full explanation.
+exec .venv312/bin/python scripts/streamlit_launch.py "$@"
