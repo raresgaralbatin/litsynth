@@ -109,42 +109,12 @@ def resolve_run_id(dataset: str) -> tuple[str, Any, Any]:
     return run_id, settings, loader
 
 
-# ---------------------------------------------------------------------------
-# Cooccurrence supervisor-style community table
-# ---------------------------------------------------------------------------
-
-
-def generate_cooc_supervisor_table(dataset: str) -> bool:
-    """Generate the supervisor-style community table for the cooccurrence
-    track of the given dataset, by invoking the user-owned
-    ``scripts/cooccurrence_tables.py`` wrapper.
-
-    The wrapper itself is left untracked / personally maintained — this
-    helper just calls it as a subprocess, so both pipeline drivers
-    (``scripts/run_pipeline.py`` and ``scripts/run_wilden_pipeline.py``)
-    can share the integration without duplicating the boilerplate. Output
-    lands in ``data/outputs/<run_id>/cooccurrence/community_table.{md,csv,html}``.
-
-    Returns True on success, False on any failure (script missing, exit
-    code != 0, etc.) so callers can log and continue rather than abort.
-    """
-    tables_script = PROJECT_ROOT / "scripts" / "cooccurrence_tables.py"
-    if not tables_script.exists():
-        log.info(
-            "(scripts/cooccurrence_tables.py not present; skipping supervisor "
-            "community table — run it manually if desired)"
-        )
-        return False
-
-    log.info("Generating supervisor community table…")
-    cmd = [sys.executable, str(tables_script),
-           "--dataset", dataset, "--variant", "all"]
-    try:
-        subprocess.run(cmd, check=True, cwd=PROJECT_ROOT)
-        return True
-    except subprocess.CalledProcessError as exc:
-        log.warning("supervisor community table failed: %s (continuing)", exc)
-        return False
+# NOTE: ``generate_cooc_supervisor_table`` used to live here as a
+# subprocess wrapper around scripts/cooccurrence_tables.py. The logic
+# now lives in src/text_mining/community_tables.py and runs inline from
+# CooccurrenceResult.save_outputs(), so neither pipeline driver needs a
+# separate hook anymore. scripts/cooccurrence_tables.py is kept as a
+# thin CLI wrapper for ad-hoc regeneration.
 
 
 # ---------------------------------------------------------------------------

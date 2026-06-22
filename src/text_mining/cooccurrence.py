@@ -1287,6 +1287,21 @@ def save_outputs(result: CooccurrenceResult) -> None:
     _build_pyvis_html(result, html_path)
     logger.info("Saved pyvis HTML: %s", html_path)
 
+    # --- supervisor-facing community tables -----------------------------
+    # community_table.{md,csv,html} + community_year_activity.html.
+    # Replaces the previous scripts/cooccurrence_tables.py subprocess hook
+    # — the logic now lives in src/text_mining/community_tables.py and runs
+    # inline like every other artefact above.
+    from src.text_mining.community_tables import write_community_tables
+    table_meta = write_community_tables(out_dir)
+    if table_meta:
+        logger.info(
+            "Saved community tables: %d substantive of %d communities "
+            "(modularity=%.3f, ARI=%.3f)",
+            table_meta["n_substantive"], table_meta["total_communities"],
+            table_meta["modularity"], table_meta["ari"],
+        )
+
 
 def _build_pyvis_html(
     result: CooccurrenceResult,

@@ -203,13 +203,10 @@ def main(
         save_cooc(cooc_result)
         log.info("Communities: %d", len(cooc_result.community_summaries))
 
-        # Supervisor-style community table — community # | label | size |
-        # quality | concepts. Helper lives in scripts/_common.py and wraps a
-        # subprocess call to the user-owned scripts/cooccurrence_tables.py.
-        # Written to cooc_dir as community_table.{md,csv,html}.
-        if args.dataset:
-            from scripts._common import generate_cooc_supervisor_table
-            generate_cooc_supervisor_table(args.dataset)
+        # community_table.{md,csv,html} + community_year_activity.html are
+        # now produced inline by CooccurrenceResult.save_outputs() via
+        # src.text_mining.community_tables — no separate driver hook
+        # needed (this used to subprocess-call scripts/cooccurrence_tables.py).
     log.info("Part 3a done in %.1fs", time.time() - t0)
 
     # -------------------------------------------------------------------
