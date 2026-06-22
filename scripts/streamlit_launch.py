@@ -67,6 +67,15 @@ os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
 # entirely. Belt for the pre-import + subprocess intercept below.
 os.environ.setdefault("NPY_DISABLE_CPU_FEATURES", "SVE")
 
+# Disable HuggingFace + transformers progress bars. tqdm's progress bar
+# lazily creates a multiprocessing.RLock for thread-safety; the underlying
+# resource_tracker bootstrap uses spawnv_passfds, which on macOS arm64
+# crashes in a worker thread the same way the SVE check did. No progress
+# bars = no tqdm = no mp.RLock = no resource_tracker = no crash.
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
+os.environ.setdefault("DISABLE_TELEMETRY", "1")
+
 # ===========================================================================
 # 2. sys.path bootstrap so `from src import ...` works regardless of cwd.
 # ===========================================================================
@@ -138,6 +147,45 @@ except ImportError as exc:
     print("[launcher] dashboard env-check banner will surface the issue", flush=True)
 
 print("[launcher] pre-imports done.", flush=True)
+
+# ===========================================================================
+# 5b. Main-thread bootstrap of multiprocessing's resource_tracker + tqdm.
+#
+#     The just-fixed crash trace showed:
+#
+#       multiprocessing.util.spawnv_passfds
+#       multiprocessing.resource_tracker.ensure_running
+#       multiprocessing.synchronize.RLock.__init__
+#       tqdm.std.create_mp_lock                      <-- tqdm asks mp for lock
+#       transformers.core_model_loading.convert_..   <-- triggered by model load
+#
+#     tqdm lazily creates a multiprocessing.RLock for thread-safety on its
+#     progress bar. mp.RLock construction triggers resource_tracker daemon
+#     spawn via spawnv_passfds, which on macOS arm64 fork+exec's even
+#     when set_start_method("spawn") is in force (stdlib edge case).
+#     From a worker thread that fork crashes libnetworkextension.
+#
+#     Two defenses applied here:
+#
+#       a) Construct an mp.RLock ON THE MAIN THREAD now so resource_tracker
+#          launches once, from the main thread, before any worker thread
+#          exists. Subsequent mp.RLock calls reuse the running tracker.
+#       b) Force tqdm to use a threading.RLock instead of an mp.RLock so
+#          even if a worker thread does ask tqdm for its lock, no mp call
+#          fires.
+# ===========================================================================
+print("[launcher] bootstrapping mp.resource_tracker on main thread...", flush=True)
+import multiprocessing as _mp  # noqa: E402, F811
+_RLOCK_BOOTSTRAP = _mp.RLock()  # forces resource_tracker.ensure_running here
+del _RLOCK_BOOTSTRAP
+
+print("[launcher] overriding tqdm lock with threading.RLock...", flush=True)
+import threading                # noqa: E402
+try:
+    import tqdm                 # noqa: E402
+    tqdm.tqdm.set_lock(threading.RLock())
+except ImportError:
+    pass
 
 # ===========================================================================
 # 6. Launch Streamlit programmatically. Equivalent to:
