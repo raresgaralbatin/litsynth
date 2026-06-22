@@ -53,33 +53,16 @@ project_root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(project_root))
 
 
-DATASET_PRESETS = {
-    "flow":   ("config/base.yaml",        "data/raw/wos.xls",                       "config/sources/wos.yaml",    "wos"),
-    "wilden": ("config/wilden_base.yaml", "data/raw/wilden_source_enhanced",         "config/sources/wos.yaml",    "wos"),
-    "csikszentmihalyi": (
-        "config/base.yaml",
-        "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated.csv",
-        "config/sources/scopus.yaml",
-        "scopus",
-    ),
-}
+# Dataset presets + run-id resolution are owned by scripts/_common.py
+# so every script in scripts/ sees the same dataset → run_id mapping.
+# Previously this file hardcoded a stale preset that pointed at the
+# deleted wilden_source_enhanced/ folder; now we just delegate.
+from scripts._common import DATASET_PRESETS, resolve_run_id  # noqa: E402
 
 
 def _resolve_run_id(dataset: str) -> str:
-    """Compute the run_id for a dataset preset."""
-    cfg, data, src_cfg_path, loader_type = DATASET_PRESETS[dataset]
-    from src.config import get_settings, load_source_config
-    settings = get_settings(project_root / cfg)
-    src_cfg = load_source_config(project_root / src_cfg_path)
-    if loader_type == "scopus":
-        from src.ingestion.scopus import ScopusLoader
-        loader = ScopusLoader(src_cfg, settings)
-    else:
-        from src.ingestion.wos import WoSLoader
-        loader = WoSLoader(src_cfg, settings)
-    return loader.compute_run_id(
-        project_root / data, project_root / src_cfg_path
-    )
+    """Compute the run_id for a dataset preset (thin wrapper for back-compat)."""
+    return resolve_run_id(dataset)[0]
 
 # Column widths (chars) for the Excel sheet.
 _EXCEL_COL_WIDTHS: dict[str, int] = {

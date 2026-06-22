@@ -377,6 +377,30 @@ def main(
     else:
         log.info("\n[PART 5] Diachronic — SKIPPED (no cooc output)")
 
+    # -------------------------------------------------------------------
+    # Part 6: All-methods paper index (uid × method × topic_id × label)
+    # -------------------------------------------------------------------
+    # Cross-method join required by the dashboard's paper-detail modal:
+    # one row per paper, one column group per topic-modeling method. Saved
+    # at <run>/all_methods_papers.{csv,xlsx} plus per-method sidecars in
+    # <run>/<method>/papers.csv. Skipped when bertopic is absent (the
+    # method joins need at least one method's per-paper assignments to
+    # be useful).
+    bt_keywords = output_base / "bertopic" / "topic_keywords.json"
+    if bt_keywords.exists() and args.dataset:
+        log.info("\n[PART 6] All-methods paper index")
+        t0 = time.time()
+        import subprocess
+        cmd = [sys.executable, str(project_root / "scripts" / "build_paper_topic_index.py"),
+               "--dataset", args.dataset]
+        try:
+            subprocess.run(cmd, check=True, cwd=project_root)
+            log.info("Part 6 done in %.1fs", time.time() - t0)
+        except subprocess.CalledProcessError as exc:
+            log.warning("paper index build failed: %s (continuing)", exc)
+    else:
+        log.info("\n[PART 6] Paper index — SKIPPED (no bertopic output)")
+
     # Part 6 (legacy cross-track evaluation) was removed from the pipeline
     # on 2026-06-21. ModelComparator remains in src/evaluation/ for ad-hoc
     # analysis; the existing csik comparison data on disk is referenced by

@@ -1417,35 +1417,43 @@ def _build_pyvis_html(
         notebook=False,
     )
 
-    # Stronger repulsion + longer springs → cleaner community separation.
+    # Wilden-style physics — very strong repulsion + long springs + low
+    # central gravity so the Louvain communities visibly fly apart into
+    # clear, well-separated clusters. Combined with the per-community
+    # label anchor nodes added below, the result reads like Wilden et
+    # al. (2018) Figure 2: distinct cluster regions, each annotated with
+    # the community name in big type at its center.
     net.set_options("""
     {
       "physics": {
         "enabled": true,
         "barnesHut": {
-          "gravitationalConstant": -8000,
-          "centralGravity": 0.25,
-          "springLength": 180,
-          "springConstant": 0.03,
-          "damping": 0.5,
-          "avoidOverlap": 0.6
+          "gravitationalConstant": -22000,
+          "centralGravity": 0.05,
+          "springLength": 260,
+          "springConstant": 0.02,
+          "damping": 0.45,
+          "avoidOverlap": 0.85
         },
         "solver": "barnesHut",
-        "stabilization": {"iterations": 250, "fit": true},
+        "stabilization": {"iterations": 400, "fit": true, "updateInterval": 25},
         "minVelocity": 0.5
       },
       "interaction": {
         "hover": true,
         "navigationButtons": true,
-        "tooltipDelay": 100
+        "tooltipDelay": 100,
+        "hideEdgesOnDrag": true
       },
       "edges": {
         "smooth": {"type": "continuous"},
-        "selectionWidth": 2
+        "selectionWidth": 2,
+        "color": {"opacity": 0.55}
       },
       "nodes": {
-        "borderWidth": 1,
-        "shadow": false,
+        "borderWidth": 1.5,
+        "borderWidthSelected": 3,
+        "shadow": {"enabled": true, "color": "rgba(0,0,0,0.15)", "size": 6, "x": 1, "y": 2},
         "font": {"size": 14, "color": "#1a1a1a", "strokeWidth": 2, "strokeColor": "#ffffff"}
       }
     }
@@ -1494,6 +1502,69 @@ def _build_pyvis_html(
             title=tooltip,
             group=str(comm_id),
         )
+
+    # --- Community-label anchor nodes -----------------------------------
+    # For each visible community, add a small "anchor" node carrying the
+    # community name in big type. Anchors are connected to the top-K
+    # highest-degree members of their community by weak invisible edges,
+    # so the physics layout naturally drags each anchor to its cluster's
+    # visual center — same effect as the dashed ellipses + handwritten
+    # labels in Wilden et al. (2018) Figure 2.
+    ANCHORS_PER_COMM_LINKS = 4  # weak edges per anchor → cluster centroid pull
+    visible_by_community: dict[int, list[str]] = {}
+    for node in visible_nodes:
+        visible_by_community.setdefault(partition.get(node, 0), []).append(node)
+
+    for comm_id, members in visible_by_community.items():
+        if len(members) < min_community_size:
+            continue
+        anchor_id = f"__label__{comm_id}"
+        label_text = community_names.get(comm_id, str(comm_id)).upper()
+        color = comm_color.get(comm_id, "#aaaaaa")
+        # Light tint version of the community color for the anchor body
+        # so it reads as "belongs to this community" without distracting
+        # from the concept nodes.
+        net.add_node(
+            anchor_id,
+            label=label_text,
+            color={
+                "background": color + "33",  # 33 = ~20% opacity hex
+                "border": color,
+                "highlight": {"background": color + "55", "border": color},
+            },
+            size=22,
+            shape="box",
+            font={
+                "size": 26,
+                "color": "#1a1a1a",
+                "face": "Inter, system-ui, sans-serif",
+                "bold": True,
+                "strokeWidth": 4,
+                "strokeColor": "#ffffff",
+            },
+            borderWidth=2,
+            title=f"<b>Community: {community_names.get(comm_id, comm_id)}</b><br>"
+                  f"{len(members)} visible concepts",
+            mass=3.0,  # heavier so it sits near centroid, harder to push around
+        )
+
+        # Pick the top members by document_frequency to bind the anchor to —
+        # connecting to ALL members would dominate the layout; connecting to
+        # the top few keeps the anchor near the cluster's centre of mass.
+        scored = sorted(
+            members,
+            key=lambda n: graph.nodes[n].get("document_frequency", 0),
+            reverse=True,
+        )[:ANCHORS_PER_COMM_LINKS]
+        for member in scored:
+            net.add_edge(
+                anchor_id,
+                member,
+                width=0.1,
+                color={"color": "#ffffff", "opacity": 0.0},  # invisible
+                physics=True,
+                length=120,  # short pull so anchor stays close
+            )
 
     for u, v, data in visible_edges:
         pmi = data.get("pmi_score", 0.0)

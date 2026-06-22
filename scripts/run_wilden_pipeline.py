@@ -263,7 +263,25 @@ def main(skip_bertopic: bool = False, only_fast: bool = False) -> None:
     else:
         log.info("\n[PART 5] Diachronic — SKIPPED (no cooc output)")
 
-    # Part 6 (legacy cross-track evaluation) removed 2026-06-21 — see csik comment.
+    # -------------------------------------------------------------------
+    # Part 6: All-methods paper index (per-paper cross-method assignments)
+    # -------------------------------------------------------------------
+    bt_keywords = output_base / "bertopic" / "topic_keywords.json"
+    if bt_keywords.exists():
+        log.info("\n[PART 6] All-methods paper index")
+        t0 = time.time()
+        import subprocess
+        cmd = [sys.executable, str(project_root / "scripts" / "build_paper_topic_index.py"),
+               "--dataset", "wilden"]
+        try:
+            subprocess.run(cmd, check=True, cwd=project_root)
+            log.info("Part 6 done in %.1fs", time.time() - t0)
+        except subprocess.CalledProcessError as exc:
+            log.warning("paper index build failed: %s (continuing)", exc)
+    else:
+        log.info("\n[PART 6] Paper index — SKIPPED (no bertopic output)")
+
+    # Part 7 (legacy cross-track evaluation) removed 2026-06-21 — see csik comment.
     # -------------------------------------------------------------------
 
     # -------------------------------------------------------------------
