@@ -70,6 +70,47 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
+# Disable NumPy's runtime SVE / CPU-feature detection. It uses subprocess.run
+# at import time, which is exactly the call that crashed in the wild on
+# macOS arm64. Belt for the eager-import fix below.
+os.environ.setdefault("NPY_DISABLE_CPU_FEATURES", "SVE")
+
+# ---- main-thread pre-import (CRITICAL on macOS arm64) ------------------------
+# Faulthandler trace of the crash we just hit:
+#
+#   File "subprocess.py", line 1885 in _execute_child
+#   File "subprocess.py", line 1026 in __init__
+#   File "src/_fork_safety.py", line 99 in _safe_init      ← our patch ran
+#   File "subprocess.py", line 548 in run
+#   File "numpy/testing/_private/utils.py", line 1247 in check_support_sve
+#   File "numpy/testing/_private/utils.py", line 1253 in <module>  ← TOP-LEVEL
+#   ...
+#   (chain through scipy._lib._array_api, sklearn, sentence_transformers)
+#
+# Crashed thread: 0x17071f000.  Main thread: 0x1ed2f5e80.  So Streamlit's
+# watcher worker thread did the heavy import, and the module-level
+# subprocess.run in numpy.testing forked from a non-main thread. On macOS
+# any fork() from a non-main thread after CoreFoundation has been
+# initialized in the parent invokes libnetworkextension's atfork handler,
+# which crashes the child trying to refresh os_log preferences. posix_spawn
+# in theory bypasses this — and our patch does force the close_fds=False
+# route — but the actual behavior in 3.12.13 on Darwin still ends up
+# calling fork() on the worker-thread path.
+#
+# The fix that ACTUALLY works: pre-import the heavy chain HERE on the main
+# thread, BEFORE `import streamlit` starts its event loop. Each import's
+# module-level subprocess.run runs once, from the main thread, before any
+# worker threads exist. Later imports from Streamlit's worker threads see
+# the modules in sys.modules and skip the heavy init.
+import numpy.testing       # noqa: E402, F401  -- triggers SVE detection now
+import sklearn             # noqa: E402, F401  -- triggers CPU detection now
+import scipy.sparse        # noqa: E402, F401
+try:                                                                       # noqa: E402
+    import sentence_transformers   # noqa: F401
+    import transformers            # noqa: F401
+except ImportError:
+    pass  # the env-check banner below will surface this
+
 import streamlit as st  # noqa: E402
 
 # ---- page config -------------------------------------------------------------
