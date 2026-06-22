@@ -51,6 +51,26 @@ def _escape(text: str) -> str:
     return "".join(_LATEX_ESCAPE.get(c, c) for c in text)
 
 
+def _clean_str(value) -> str | None:
+    """Return ``value`` as a proper non-empty string, else None.
+
+    Defensive against pandas NaN values that can leak through when the
+    Paper schema is constructed from a parquet row with a missing string
+    cell — pandas reads those as ``float('nan')`` and Pydantic v2's
+    ``str | None`` doesn't always catch them depending on how the dict
+    was built. Treats the literal lowercase string "nan" the same way
+    for safety.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        return None
+    s = value.strip()
+    if not s or s.lower() == "nan":
+        return None
+    return s
+
+
 def _ascii_fold(text: str) -> str:
     """Unicode → ASCII fold for cite keys.
 
@@ -124,17 +144,22 @@ def to_bibtex(papers: list[RetrievedPaper], *, header: str | None = None) -> str
     for rp in papers:
         p = rp.paper
         key = _cite_key(p, seen)
+        # _clean_str defends against pandas NaN values that may leak through
+        # when Paper is constructed from a parquet row (NaN -> float, not str).
+        title = _clean_str(p.title)
+        doi = _clean_str(p.doi)
+        authors = [a for a in (_clean_str(a) for a in p.authors or []) if a]
         fields: list[tuple[str, str]] = []
-        if p.title:
-            fields.append(("title", "{" + _escape(p.title) + "}"))
-        if p.authors:
-            joined = " and ".join(_escape(a) for a in p.authors)
+        if title:
+            fields.append(("title", "{" + _escape(title) + "}"))
+        if authors:
+            joined = " and ".join(_escape(a) for a in authors)
             fields.append(("author", "{" + joined + "}"))
         if p.year is not None:
             fields.append(("year", "{" + str(p.year) + "}"))
-        if p.doi:
-            fields.append(("doi", "{" + p.doi + "}"))
-            fields.append(("url", "{https://doi.org/" + p.doi + "}"))
+        if doi:
+            fields.append(("doi", "{" + doi + "}"))
+            fields.append(("url", "{https://doi.org/" + doi + "}"))
         # uid as a note so the link back to the corpus is preserved
         fields.append(("note", "{" + _escape(f"corpus uid: {p.uid}") + "}"))
 

@@ -89,7 +89,15 @@ def _render_sidebar(run: RunInfo) -> tuple[int | None, int | None, list[int] | N
         st.subheader("Example queries")
         for ex in EXAMPLE_QUERIES:
             if st.button(ex, key=f"ex_{hash(ex)}", width="stretch"):
+                # Streamlit holds the text_area's state under its own key
+                # ("qa_input_widget"), not under state.QA_QUESTION. Writing
+                # only to QA_QUESTION doesn't update the visible widget —
+                # we have to assign the widget's own key BEFORE the
+                # text_area re-instantiates, then trigger a rerun so the
+                # next pass picks up the new value.
                 st.session_state[state.QA_QUESTION] = ex
+                st.session_state["qa_input_widget"] = ex
+                st.rerun()
     return year_start, year_end, topic_ids
 
 
