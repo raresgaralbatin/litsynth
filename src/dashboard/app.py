@@ -14,46 +14,61 @@ Run with:
 
 from __future__ import annotations
 
-# ---- macOS fork-safety + multiprocessing start method (FIRST imports) -------
-# On macOS arm64, libdispatch (Grand Central Dispatch) crashes the child
-# of any fork() that happens after a Cocoa/Foundation initialization.
-# Streamlit + torch + tokenizers all initialize Foundation, then various
-# libraries may call subprocess.Popen() from worker threads → SIGSEGV in
-# `_pthread_atfork_child_handlers`. The crash report says:
-#   "asi": {"CoreFoundation": ["*** multi-threaded process forked ***"]}
+# ---- macOS fork-safety: defense-in-depth, applied BEFORE every other import -
+# Crash signature on macOS arm64:
+#   *** multi-threaded process forked ***
+#   crashed on child side of fork pre-exec
+#   Thread 0: libnetworkextension's atfork handler ->
+#             nw_settings_child_has_forked -> NEFlowDirectorDestroy ->
+#             _os_log_preferences_refresh -> SEGV
+# Triggered when ANY subprocess.Popen() call is made by a library that
+# was imported into a CoreFoundation/Network-initialized parent process.
+# `sentence_transformers`, `transformers`, `huggingface_hub`, even the
+# Streamlit file watcher in some configurations, all do this during
+# their own init / first-use.
 #
-# Defense in depth:
-#   1. Force `multiprocessing` to use spawn (no fork, no libdispatch crash).
-#      MUST happen before any other import that may touch multiprocessing.
-#   2. Set the env vars below in case Python honours them on init.
-#   3. The launcher script (scripts/run_dashboard.sh) sets the same vars
-#      AND additional thread-count caps in the shell — those are the ones
-#      that actually take effect (these in-Python sets are too late for
-#      libraries that read env at C-extension init time).
-import multiprocessing
+# Four-layer defense, applied in order so each layer is in place before
+# the next thing that needs it runs:
+#
+#   1. faulthandler.enable() — convert any future segfault into a Python
+#      traceback so the next bug is debuggable, not a crash dump.
+#   2. sys.path bootstrap — make `from src...` resolvable regardless of
+#      how Streamlit was launched.
+#   3. `from src import _fork_safety` — MUST be the first src.* import
+#      (and the first heavy import overall, before streamlit even). It
+#      monkey-patches subprocess.Popen to inject close_fds=False on
+#      Darwin so subprocess routes through posix_spawn() instead of
+#      fork(); posix_spawn skips the atfork handlers entirely. Also kills
+#      HF/transformers telemetry env vars at the source.
+#   4. multiprocessing.set_start_method("spawn") — different code path
+#      from subprocess; both can crash for the same root reason, so we
+#      cover both.
+import faulthandler
+faulthandler.enable()
+
+import sys
+from pathlib import Path
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+from src import _fork_safety  # noqa: F401, E402  -- side-effect: patches subprocess
+
+import multiprocessing  # noqa: E402
 if multiprocessing.get_start_method(allow_none=True) != "spawn":
     multiprocessing.set_start_method("spawn", force=True)
 
-import os
+import os  # noqa: E402
+# Belt for env vars _fork_safety didn't already set (it covers HF
+# telemetry + thread caps; these add the offline + GCD fork-safety
+# flags). setdefault so a deliberate override from the shell wins.
 os.environ.setdefault("OBJC_DISABLE_INITIALIZE_FORK_SAFETY", "YES")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-
-import sys
-from pathlib import Path
-
-# ---- sys.path bootstrap ------------------------------------------------------
-# Streamlit's launcher imports this file directly, so the project root is not
-# on sys.path unless the package was installed via `pip install -e .`. Add it
-# explicitly here so `from src.dashboard...` works whether the user installed
-# the project, ran it from inside an Anaconda env, or just invoked
-# `streamlit run src/dashboard/app.py` from the repo root.
-_PROJECT_ROOT = Path(__file__).resolve().parents[2]
-if str(_PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(_PROJECT_ROOT))
 
 import streamlit as st  # noqa: E402
 

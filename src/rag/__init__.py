@@ -11,16 +11,12 @@ Three interfaces:
   - Library:   from src.rag import answer
 """
 
-# IMPORTANT: ``_fork_safety`` MUST be imported FIRST, before any other
-# RAG module can indirectly trigger ``sentence_transformers``,
-# ``transformers``, or ``huggingface_hub`` imports. Those libraries
-# spawn ``subprocess.Popen`` calls (telemetry, git probe, tokenizer
-# compile) during their own import / first-use, and on macOS the
-# default ``fork()`` path crashes inside libnetworkextension's
-# ``_pthread_atfork_child_handlers``. The ``_fork_safety`` module
-# monkey-patches ``subprocess`` to route through ``posix_spawn``
-# instead — read its docstring for the full story.
-from src.rag import _fork_safety  # noqa: F401  -- side-effect import
+# IMPORTANT: ``_fork_safety`` MUST be imported FIRST. It lives at
+# ``src/_fork_safety.py`` (top of src/) so the Streamlit dashboard entry
+# point can install the same patch BEFORE ``import streamlit`` without
+# having to drag in the full ``src.rag`` import chain. See its docstring
+# for the macOS fork()/posix_spawn rationale.
+from src import _fork_safety  # noqa: F401  -- side-effect import
 
 from src.rag.api import RagAnswer, RetrievedPaper, answer
 
