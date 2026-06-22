@@ -93,16 +93,39 @@ def page_hero(title: str, subtitle: str, accent: str | None = None) -> None:
 
 
 _CSS = f"""
-<!-- Inter from Google Fonts (system-fallback used in production) -->
+<!-- Inter + Material Symbols from Google Fonts -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 
 <style>
 /* ---- root + typography -------------------------------------------------- */
 
 html, body, [data-testid="stAppViewContainer"] * {{
     font-family: {FONT_STACK} !important;
+}}
+
+/* Restore Streamlit's icon font on every icon span — the global rule above
+   force-applied Inter to everything, including the elements that need the
+   Material Symbols ligature font; that broke the expander chevrons, the
+   sidebar collapse arrows, the dialog close button etc. and showed the
+   raw ligature names ("arrow_drop_down", "keyboard_double_arrow_left").
+   The selectors below cover Streamlit 1.58's three icon mount points. */
+.material-symbols-rounded,
+.material-icons,
+[data-testid="stIconMaterial"],
+span[data-baseweb="icon"] svg,
+.stMarkdown .material-symbols-rounded,
+[class*="material-symbols-"],
+[class*="material-icons-"] {{
+    font-family: 'Material Symbols Rounded',
+                 'Material Icons',
+                 'Material Symbols Outlined' !important;
+    font-feature-settings: 'liga' !important;
+    -webkit-font-feature-settings: 'liga' !important;
+    font-display: block !important;
 }}
 
 code, pre, [data-testid="stCode"] * {{
@@ -207,6 +230,63 @@ h2, h3 {{
     padding: 1rem 1.25rem;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }}
+
+/* ---- sidebar run-metadata strip + track chips ------------------------- */
+
+.rs-meta-strip {{
+    margin: 0.4rem 0 0.9rem 0;
+    font-size: 0.85rem;
+    color: {COLORS["text_muted"]};
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}}
+
+.rs-meta-num {{
+    color: {COLORS["text"]};
+    font-weight: 600;
+    margin-right: 0.25rem;
+}}
+
+.rs-meta-label {{
+    color: {COLORS["text_muted"]};
+    font-weight: 400;
+    margin-right: 0.15rem;
+}}
+
+.rs-meta-dot {{
+    color: {COLORS["border_strong"]};
+    margin: 0 0.5rem;
+}}
+
+.rs-chip-row {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.3rem 0 0.6rem 0;
+}}
+
+.rs-chip {{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: {COLORS["bg"]};
+    border: 1px solid {COLORS["border"]};
+    font-size: 0.78rem;
+    color: {COLORS["text"]};
+    line-height: 1;
+    font-weight: 500;
+}}
+
+.rs-chip-dot {{
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+}}
+.rs-chip-dot-on  {{ background: {COLORS["success"]}; }}
+.rs-chip-dot-off {{ background: {COLORS["border_strong"]}; }}
 
 [data-testid="stMetricLabel"] {{
     color: {COLORS["text_muted"]} !important;

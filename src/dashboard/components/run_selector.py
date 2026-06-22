@@ -42,16 +42,14 @@ def render_run_selector(outputs_root: Path = Path("data/outputs")) -> RunInfo | 
         if chosen.run_id != current:
             state.set_current_run_id(chosen.run_id)
 
-        # Compact metadata strip
-        cols = st.columns(2)
-        if chosen.n_papers is not None:
-            cols[0].metric("Papers", f"{chosen.n_papers:,}")
-        if chosen.year_min is not None and chosen.year_max is not None:
-            cols[1].metric("Years", f"{chosen.year_min}–{chosen.year_max}")
+        # Compact one-line stat strip — replaces the heavy st.metric cards
+        # that wrapped/truncated "1984–2026" in the narrow sidebar column.
+        # Uses subtle inline markup so the eye reads it as run metadata
+        # rather than another widget.
+        _render_run_meta_inline(chosen)
 
-        # Track availability — neat two-column grid (no wrap drama)
-        st.caption("Tracks on disk")
-        _render_track_grid(chosen)
+        # Track availability — small pill-style chips, single row.
+        _render_track_chips(chosen)
 
         if chosen.bertopic_variants or chosen.cooccurrence_variants or chosen.classical_variants:
             n_v = (
@@ -90,18 +88,54 @@ def _pick_default_run_index(options: list[RunInfo], current_run_id: str | None) 
     return best_idx
 
 
-def _render_track_grid(run: RunInfo) -> None:
-    """Render the three production track-availability badges as a clean
-    two-column layout (consensus + drift were removed 2026-06-20)."""
-    rows = [
-        [("BERTopic", run.has_bertopic), ("Classical", run.has_classical)],
-        [("Cooccurrence", run.has_cooccurrence), (None, None)],
+def _render_run_meta_inline(run: RunInfo) -> None:
+    """Minimal one-line metadata strip: papers · year-range · run_id slug.
+
+    Replaces the previous two-card st.metric layout. The cards were
+    visually heavy for the narrow sidebar and truncated the year range
+    to "198…" because the column couldn't fit "1984–2026". This inline
+    strip uses subdued color + tabular numerics so the numbers read as
+    metadata, not headlines.
+    """
+    parts: list[str] = []
+    if run.n_papers is not None:
+        parts.append(
+            f'<span class="rs-meta-num">{run.n_papers:,}</span>'
+            f'<span class="rs-meta-label">papers</span>'
+        )
+    if run.year_min is not None and run.year_max is not None:
+        parts.append(
+            f'<span class="rs-meta-num">{run.year_min}–{run.year_max}</span>'
+        )
+    if not parts:
+        return
+    st.markdown(
+        '<div class="rs-meta-strip">'
+        + '<span class="rs-meta-dot">·</span>'.join(parts)
+        + '</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def _render_track_chips(run: RunInfo) -> None:
+    """Render the three production track flags as pill-style chips on one
+    row. Each chip has a dot + name; the dot is colored green when the
+    track is present on disk and grey when absent. Wraps naturally if the
+    sidebar narrows."""
+    tracks = [
+        ("BERTopic", run.has_bertopic),
+        ("Classical", run.has_classical),
+        ("Cooccurrence", run.has_cooccurrence),
     ]
-    for left, right in rows:
-        cols = st.columns(2)
-        for col, (name, present) in zip(cols, [left, right]):
-            if name is None:
-                continue
-            icon = "✅" if present else "○"
-            with col:
-                st.markdown(f"{icon}&nbsp;&nbsp;{name}", unsafe_allow_html=True)
+    chips = []
+    for name, present in tracks:
+        dot_class = "rs-chip-dot-on" if present else "rs-chip-dot-off"
+        chips.append(
+            f'<span class="rs-chip">'
+            f'<span class="rs-chip-dot {dot_class}"></span>{name}'
+            f'</span>'
+        )
+    st.markdown(
+        '<div class="rs-chip-row">' + "".join(chips) + '</div>',
+        unsafe_allow_html=True,
+    )
