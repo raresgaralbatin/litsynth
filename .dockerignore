@@ -1,0 +1,12 @@
+# Allow-list: the image needs only the lock file, the package and the configuration.
+# The data is mounted at run time, never baked in.
+*
+!pyproject.toml
+!README.md
+!requirements/lock.txt
+!src/
+!config/
+!.streamlit/
+**/__pycache__
+**/*.pyc
+.streamlit/secrets.toml

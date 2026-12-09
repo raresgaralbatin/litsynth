@@ -3,13 +3,11 @@
 # (Blocks the 5.4M word trap from raw bibliographic data)
 # ====================================================================
 
-# 1. Pipeline I/O folders (bulk data, not source code)
-bibliometric/
+# 1. Pipeline I/O folders (bulk data, not source code) and generated graphs
 data/
-outputs/
-run_folders/
-evaluation_reports/
 graphify-out/
+.code-review-graph/
+lib/
 
 # 2. Binary / columnar / structured data
 *.parquet

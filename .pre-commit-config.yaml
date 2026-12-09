@@ -1,0 +1,22 @@
+# pre-commit install   (once; then the hooks run on every commit)
+#
+# Only hooks that check: none of them rewrite files. That matters here because
+# the bytes of config/stopwords/** and config/sources/*.yaml are part of every
+# run id, so a whitespace "fix" would silently change the reported run ids.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6            # keep in step with ruff in requirements/lock.txt
+    hooks:
+      - id: ruff
+        args: [--no-fix]
+        files: ^(src|tests|scripts)/
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+      - id: detect-private-key

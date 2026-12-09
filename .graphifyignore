@@ -15,7 +15,6 @@ venv/
 
 # --- Bibliographic data trap (5.4M words, would dwarf real code) ---
 data/
-bibliometric/
 archive/
 graphify-out/
 logs/

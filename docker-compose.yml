@@ -1,29 +1,35 @@
-# Single service: the one-shot pipeline runner.
+# litsynth in a container, with data/ from the host and a persistent model cache.
 #
-#   docker compose run --rm pipeline run --dataset csikszentmihalyi
+#   docker compose build
+#   docker compose run --rm litsynth models download   # once: fills the hf-cache volume
+#   docker compose up dashboard                         # http://localhost:8501
+#   docker compose run --rm litsynth run flow           # any other CLI command
 #
-# The supervisor-facing tool no longer exposes long-running services:
-# CLI (`research-synthesis ask "…"`), Jupyter widget, and the Streamlit
-# Q&A page (`streamlit run src/dashboard/app.py`) are all launched
-# directly on the host — `git clone + pip install -e .` is the
-# supported delivery path. The previous `api`, `mcp`, and `dashboard`
-# services are preserved in git history if needed.
+# The dashboard and the tests run with Hugging Face offline mode on, so the
+# models must be downloaded into the cache volume first (the line above).
 
-x-base-service: &base
-  build:
-    context: .
-    dockerfile: Dockerfile
-  image: research-synthesis:latest
-  environment:
-    ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+x-litsynth: &litsynth
+  build: .
+  image: litsynth:latest
+  env_file:
+    - path: .env          # LLM provider and API key (copy .env.example); optional
+      required: false
   volumes:
-    - ./data:/app/data:rw
-    - ./config:/app/config:ro
+    - ./data:/app/data
+    - hf-cache:/home/litsynth/.cache/huggingface
 
 services:
-  # One-shot pipeline runner — `docker compose run --rm pipeline run --dataset NAME`.
-  pipeline:
-    <<: *base
-    container_name: research-synthesis-pipeline
-    entrypoint: ["research-synthesis", "pipeline"]
+  # One-shot CLI: `docker compose run --rm litsynth <command> ...`
+  litsynth:
+    <<: *litsynth
+    profiles: ["cli"]
     command: ["--help"]
+
+  dashboard:
+    <<: *litsynth
+    command: ["dashboard", "--port", "8501"]
+    ports:
+      - "8501:8501"
+
+volumes:
+  hf-cache:
