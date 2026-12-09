@@ -69,7 +69,7 @@ def _write_markdown(df: pd.DataFrame, variant_dir: Path,
         f"{header_meta['total_communities']} total  ",
         f"**Source:** `{relative}/community_summary.json`",
         "",
-        "Each row is one Louvain community. *Mean PMI* is the average "
+        "Each row is one community of the reported partition (the algorithm is recorded in stability_summary.json). *Mean PMI* is the average "
         "PPMI of edges between concepts in the community (higher = "
         "concepts genuinely co-occur). *Intra-cosine* is the mean PPMI-"
         "vector cosine similarity between concept pairs inside the "

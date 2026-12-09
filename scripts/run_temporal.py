@@ -46,6 +46,12 @@ def parse_args() -> argparse.Namespace:
         help=f"Run identifier under data/outputs/ (default: {DEFAULT_RUN_ID})",
     )
     p.add_argument(
+        "--dataset",
+        default=None,
+        help="Dataset name selecting the per-dataset time windows in config/temporal.yaml "
+             "(e.g. wilden_scopus); default uses the generic `windows`.",
+    )
+    p.add_argument(
         "--skip-llm",
         action="store_true",
         help="Skip LLM temporal analysis entirely (saves nothing for that section).",
@@ -80,6 +86,7 @@ def main() -> int:
         outputs_base=OUTPUTS_BASE,
         processed_dir=PROCESSED_DIR,
         config_path=CONFIG_PATH,
+        dataset=args.dataset,
     )
     log.info(
         "Analyzer ready. Years: %d–%d. %d low-confidence years.",
@@ -129,6 +136,7 @@ def main() -> int:
         (dyn_dir / "manifest.json").write_text(json.dumps({
             "nr_bins": dyn_result.nr_bins,
             "bin_edges": dyn_result.bin_edges,
+            "windows": dyn_result.windows,
             "n_papers_with_abstracts": len(abstracts),
         }, indent=2))
 

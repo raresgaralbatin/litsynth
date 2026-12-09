@@ -57,8 +57,34 @@ export:
     - "xlsx"
 
 dynamic_bertopic:
-  # Number of time bins for BERTopic's topics_over_time().
-  # With a 50-year corpus, 10 bins ≈ 5 years each.
+  # Explicit time windows, [first_year, last_year] inclusive; they replace
+  # nr_bins (equal-width bins over the year range) when present. Set
+  # 2026-09-12: ten four-year windows counted from the citation side's
+  # period boundary (2010/2011) in both directions, the sparse first years
+  # merged into the first window, so that these windows nest within the
+  # citation side's two periods (1984-2010, 2011-2026) and within the three
+  # concept-drift windows of config/diachronic.yaml.
+  windows:
+    - [1984, 1990]
+    - [1991, 1994]
+    - [1995, 1998]
+    - [1999, 2002]
+    - [2003, 2006]
+    - [2007, 2010]
+    - [2011, 2014]
+    - [2015, 2018]
+    - [2019, 2022]
+    - [2023, 2026]
+  # Per-dataset override of `windows`, keyed on the --dataset name given to
+  # scripts/run_temporal.py. The Wilden corpus uses the reference study's own
+  # periods (Wilden et al. 2018, Appendix A4).
+  windows_by_dataset:
+    wilden_scopus:
+      - [1991, 2000]
+      - [2001, 2010]
+      - [2011, 2016]
+  # Number of equal-width time bins for topics_over_time(); used only when
+  # `windows` is absent.
   nr_bins: 10
   global_tuning: true      # smooth topics globally across time
   evolution_tuning: true   # allow topic representations to evolve

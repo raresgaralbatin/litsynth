@@ -1,0 +1,15 @@
+# Keep-list for the Wilden (March 1991) corpus: public-list words that are subject matter
+# there and are therefore subtracted from the union of the published English lists.
+# Checked 2026-09-12 by counting every public-list word in the corpus's abstracts.
+computer
+system
+interest
+# "top" occurs 261 times in the abstracts, almost always in "top management (team)";
+# it is an adjective the part-of-speech filter keeps, so the phrase can form.
+top
+# Shared-list exceptions on evidence from the reference study (2026-09-13): its Table 1 lists
+# "relationships" (24% of cluster 2) and "effect" (40% of cluster 5) as extracted concepts of
+# this literature, so both are returned to the corpus's vocabulary by the same rule that
+# returns "resource" and "control" in the concept list.
+relationship
+effect

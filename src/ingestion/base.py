@@ -15,6 +15,7 @@ Persistence layout for ProcessedCorpus (run_id is sha256[:12]):
 
 from __future__ import annotations
 
+import hashlib
 import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -23,6 +24,7 @@ from typing import TYPE_CHECKING, Any, Iterator
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
 if TYPE_CHECKING:
@@ -273,10 +275,64 @@ class DataLoader(ABC):
     def compute_run_id(self, path: Path, config_path: Path) -> str:
         """Compute a reproducible 12-char run identifier.
 
-        run_id = sha256(config_yaml_bytes + source_file_bytes)[:12]
-        The same inputs always produce the same run_id.
+        Subclasses read the source file bytes (a single file, or a sorted
+        directory walk for chunked exports) and delegate to
+        ``_digest_run_inputs`` so every adapter shares ONE digest contract.
         """
         ...
+
+    def _digest_run_inputs(self, config_path: Path, file_bytes: bytes) -> str:
+        """Shared run_id digest — the single definition of "what identifies a run".
+
+        run_id = sha256( source_config_bytes
+                       ‖ source_file_bytes
+                       ‖ stopwords.txt ‖ stopwords_keep.txt ‖ concept_stoplist.txt
+                       ‖ canonical-JSON(preprocessing settings)
+                       ‖ for each config/models/*.yaml (sorted): name ‖ canonical-JSON(content)
+                       )[:12]
+
+        Why each part is included:
+          - source config + data file: the corpus definition (original contract).
+          - the three stop-word files: editing them must invalidate the cached
+            ProcessedCorpus (added 2026-06-19 / 2026-09-03).
+          - preprocessing settings: the spaCy model, POS filter and phrase
+            thresholds determine the token stream; hashed as canonical JSON
+            of the validated model so a comment edit in base.yaml does NOT
+            churn the id but a value change does.
+          - model configs: previously NOT hashed, so changing e.g.
+            min_cluster_size wrote into the SAME output directory and
+            overwrote the previous run (added 2026-09-03). Hashed as
+            canonical JSON for the same reason as above.
+
+        Known gap: the per-dataset ``bertopic_override`` in
+        scripts/run_pipeline.py::DATASET_PRESETS lives in code, not YAML, and
+        is therefore not part of the digest. It IS recorded in the run's
+        bertopic/run_metadata.json, so the artefact is truthful even though
+        the identifier does not see it.
+        """
+        paths = self.settings.paths
+        parts: list[bytes] = [config_path.read_bytes(), file_bytes]
+
+        parts.append(paths.stopwords.read_bytes())
+        parts.append(paths.stopwords_keep.read_bytes() if paths.stopwords_keep.exists() else b"")
+        parts.append(paths.concept_stoplist.read_bytes() if paths.concept_stoplist.exists() else b"")
+
+        parts.append(
+            self.settings.preprocessing.model_dump_json(exclude_none=True).encode("utf-8")
+        )
+
+        model_dir = paths.model_configs
+        if model_dir.is_dir():
+            for yml in sorted(model_dir.glob("*.yaml")):
+                with yml.open("r", encoding="utf-8") as fh:
+                    data = yaml.safe_load(fh) or {}
+                parts.append(yml.name.encode("utf-8"))
+                parts.append(
+                    json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
+                    .encode("utf-8")
+                )
+
+        return hashlib.sha256(b"".join(parts)).hexdigest()[:12]
 
     @abstractmethod
     def iter_papers(self, path: Path) -> Iterator[Paper]:

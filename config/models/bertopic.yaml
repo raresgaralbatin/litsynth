@@ -1,3 +1,7 @@
+# NOTE (2026-09-09): these values are the production parameters for the flow corpus.
+# They used to be overridden per dataset in scripts/run_pipeline.py (code, not hashed);
+# now every corpus reads its own models directory (config/base.yaml paths.model_configs),
+# so the run identifier covers the parameters actually used.
 # BERTopic configuration — Track B (modern topic modeling).
 #
 # BERTopic pipeline: sentence embeddings → UMAP dimensionality reduction →
@@ -30,7 +34,7 @@ umap:
   # thematically distinct clusters. The previous value of 10 over-fragmented
   # the corpus into 25+ topics; 20 yields ~11 well-separated themes with the
   # highest composite (coherence × diversity × topic-count penalty) score.
-  n_neighbors: 20
+  n_neighbors: 30          # final (2026-09-11): chosen by the seed-aware grid search (scripts/tune_bertopic_seedaware.py) and confirmed over 10 seeds — K 14–24, pairwise AMI 0.77, no collapsed fit
   # n_components=5: latent dimensions for HDBSCAN clustering input.
   # Higher than the typical 2D visualization reduction because HDBSCAN needs
   # richer distance information. 5 dims retains more structure than 2-3 while
@@ -54,7 +58,7 @@ hdbscan:
   # research streams but large enough to be statistically stable. The previous
   # value of 8 produced 25+ topics where several were near-duplicates that
   # confused the supervisor's manual review.
-  min_cluster_size: 15
+  min_cluster_size: 20     # final (2026-09-11): with n_neighbors=30; the previous n_neighbors=50 cell collapsed to 2 topics on 12 of 30 fits once the embedding-cache defect was fixed
   # min_samples=5: chosen by the tuner. Larger values mark more documents as
   # outliers (which we then re-assign with reduce_outliers below). 5 produces
   # cleaner cluster cores than 3 and pairs well with min_cluster_size=15.
@@ -96,7 +100,7 @@ representation:
 llm_labeling:
   # Use Claude API to generate natural-language topic labels.
   # Falls back gracefully to auto-generated c-TF-IDF labels if API unavailable.
-  enabled: true
+  enabled: false           # off since 2026-09-09: no language model anywhere in the pipeline (report Section 3.3.5)
   model: "claude-sonnet-4-6"
   max_tokens: 100
 

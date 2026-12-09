@@ -18,6 +18,39 @@ central_terms:
     - immersion             # related experiential state
     - materialism           # alternative motivation contrast
     - customer_experience   # late-period applied context
+  # Corrected corpus (2026-09-03) — SAME terms, so the two runs are comparable.
+  # Keys are matched on the exact dataset name; without this entry the v2 run
+  # would silently fall back to auto-picked top-K terms.
+  csikszentmihalyi_v2:
+    - flow
+    - flow_experience
+    - enjoyment
+    - immersion
+    - materialism
+    - customer_experience
+  # v3/v4 (2026-09-08): same set minus customer_experience, which does not
+  # survive the 200-concept cap on these corpora and was silently dropped.
+  # Without an entry for the dataset name the module auto-picks the five
+  # most frequent concepts, which on v4 included heading residue ("design").
+  csikszentmihalyi_v3:
+    - flow
+    - flow_experience
+    - enjoyment
+    - immersion
+    - materialism
+  csikszentmihalyi_v4:
+    - flow
+    - flow_experience
+    - enjoyment
+    - immersion
+    - materialism
+  wilden_scopus:            # Scopus secondary-document export (2026-09-08), March (1991) vocabulary
+    - exploration
+    - exploitation
+    - ambidexterity
+    - innovation
+    - knowledge
+    - learning
   wilden:
     - innovativeness        # core community label in our wilden run
     - inertia               # adaptation/exploration vocabulary
@@ -29,10 +62,37 @@ central_terms:
 auto_top_k_central_terms: 5
 
 windows:
-  # Non-overlapping 5-year windows over the corpus year range.
-  # Set step_years < size_years for rolling windows.
+  # Explicit windows take precedence over size/step. Each entry is
+  # [first_year, last_year], both inclusive. Set since 2026-09-12 so that
+  # every windowing on the text side nests within the two periods of the
+  # citation side (1984-2010 and 2011-2026): the three windows below are
+  # unions of the ten dynamic-topic windows in config/temporal.yaml, and
+  # their first window is the citation side's first period. Three windows
+  # rather than five-year steps because the flow vocabulary is thin before
+  # 2011 (e.g. `flow` in 4-14 papers per five-year window), and a PPMI
+  # neighbourhood estimated from that few papers is noise.
+  explicit:
+    - [1984, 2010]
+    - [2011, 2018]
+    - [2019, 2026]
+  # Per-dataset override of `explicit`, keyed on the dataset name given to
+  # scripts/run_diachronic.py. The Wilden corpus uses the reference study's
+  # own periods (Wilden et al. 2018, Appendix A4), which the citation half
+  # of the report also uses for that corpus.
+  explicit_by_dataset:
+    wilden_scopus:
+      - [1991, 2000]
+      - [2001, 2010]
+      - [2011, 2016]
+  # Fallback when `explicit` is absent: non-overlapping windows of
+  # size_years over the corpus year range (step_years < size_years rolls).
   size_years: 5
   step_years: 5
+  # A window may serve as a term's BASELINE only if the term occurs in at
+  # least this many papers there (2026-09-03). Before this rule the anchor
+  # could be a single paper and cosine_to_baseline was 0.000 throughout for
+  # four of the six csik terms. cosine_to_prev is unaffected.
+  min_baseline_df: 5
 
 neighbors:
   top_k: 15            # rows per (term, window) in neighbors_by_year.csv

@@ -77,6 +77,19 @@ DATASET_PRESETS = {
         "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated.csv",
         "config/sources/scopus.yaml", "scopus",
     ),
+    # v3 corpus (2026-09-08): placeholder abstracts recovered where they
+    # exist, near-duplicates removed. See scripts/curate_csikszentmihalyi.py.
+    "csikszentmihalyi_v3": (
+        "config/base.yaml",
+        "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated_v3.csv",
+        "config/sources/scopus.yaml", "scopus",
+    ),
+    # v4 (2026-09-08): corrected citation check and near-duplicate key.
+    "csikszentmihalyi_v4": (
+        "config/base.yaml",
+        "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated_v4.csv",
+        "config/sources/scopus.yaml", "scopus",
+    ),
 }
 
 

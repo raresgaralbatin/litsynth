@@ -14,7 +14,7 @@ varies BERTopic embeddings). Together they answer:
 
 Tokenizer pipelines compared:
 
-    spacy_sci    — spaCy en_core_sci_lg (scientific domain, current default).
+    spacy_sci    — spaCy en_core_sci_lg (scientific domain; production uses spacy_web).
                    Lemmatize + POS filter (NOUN/PROPN/ADJ).
     spacy_web    — spaCy en_core_web_lg (general English).
                    Same lemma + POS filter, but general vocabulary.
@@ -81,13 +81,27 @@ DATASET_PRESETS = {
         "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated.csv",
         "config/sources/scopus.yaml", "scopus",
     ),
+    # v3 corpus (2026-09-08): placeholder abstracts recovered where they
+    # exist, near-duplicates removed. See scripts/curate_csikszentmihalyi.py.
+    "csikszentmihalyi_v3": (
+        "config/base.yaml",
+        "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated_v3.csv",
+        "config/sources/scopus.yaml", "scopus",
+    ),
+    # v4 (2026-09-08): corrected citation check and near-duplicate key.
+    "csikszentmihalyi_v4": (
+        "config/base.yaml",
+        "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated_v4.csv",
+        "config/sources/scopus.yaml", "scopus",
+    ),
 }
 
-# Fixed n_topics per algorithm (taken from the previously-run grid search on
-# csik-curated). For wilden/flow use whatever the saved topic_words.json has.
+# Fixed n_topics per algorithm = the K selected by the production c_v grid on the
+# final corpus (run 45b2eb8f2142, corpus v4): K = 7 for LDA, NMF and LSA.
+# (Before 2026-09-09 this was 19 / 8 / 7, from the v1 grid.)
 N_TOPICS_PER_METHOD = {
-    "lda": 19,
-    "nmf": 8,
+    "lda": 7,
+    "nmf": 7,
     "lsa": 7,
 }
 # 30 seeds matches the embedding ablation for consistency. NMF with
@@ -102,6 +116,17 @@ TOPN = 10
 MIN_TOKEN_FREQ = 2
 MAX_VOCAB = 50_000
 
+
+def _production_classical() -> dict:
+    """The production tf-idf and model settings (config/models/classical.yaml).
+
+    Since 2026-09-12 every fit in this ablation uses them, so that the value for the
+    production tokeniser is the production coherence and the other rows differ from it
+    by the tokeniser alone."""
+    import yaml
+    cfg = yaml.safe_load((project_root / "config" / "models" / "classical.yaml").read_text())
+    return cfg
+
 # Project's custom stopwords — load once
 STOPWORDS_PATH = project_root / "src" / "preprocessing" / "stopwords.txt"
 
@@ -112,6 +137,7 @@ class TokenizerResult:
     method: str
     n_topics: int = 0
     n_vocab: int = 0
+    n_features: int = 0     # tf-idf columns after the production bounds and cap
     coherence_c_v_mean: float = float("nan")
     coherence_c_v_std:  float = float("nan")
     coherence_c_npmi_mean: float = float("nan")
@@ -151,7 +177,7 @@ def _tokenize_spacy(model_name: str, texts: list[str]) -> list[list[str]]:
             and not t.is_stop
             and not t.is_punct
             and not t.is_space
-            and not t.like_num
+            and t.lemma_.isalpha()          # as the production filter
         ]
         out.append(tokens)
     return out
@@ -267,20 +293,22 @@ def _tokenize_stanza(texts: list[str]) -> list[list[str]]:
     return out
 
 
-def _apply_bigrams(docs: list[list[str]]) -> list[list[str]]:
-    """Apply gensim Phrases to detect bigram collocations.
+def _apply_bigrams(docs: list[list[str]], settings=None) -> list[list[str]]:
+    """Phrase detection and vocabulary exactly as the production preprocessor does them.
 
-    Held constant across all tokenizers so the comparison isolates
-    tokenization quality, not phrase detection quality.
+    Held constant across all tokenizers so the comparison isolates tokenization quality.
+    Since 2026-09-12 this delegates to Preprocessor._apply_phrases (bigrams then trigrams
+    with the thresholds of config/base.yaml) and Preprocessor._build_vocab, so that the
+    production tokeniser's row reproduces the production token stream.
     """
-    from gensim.models.phrases import Phrases
-    try:
-        from gensim.models.phrases import ENGLISH_CONNECTOR_WORDS
-        bigram = Phrases(docs, min_count=5, threshold=10.0,
-                         connector_words=ENGLISH_CONNECTOR_WORDS)
-    except (ImportError, TypeError):
-        bigram = Phrases(docs, min_count=5, threshold=10.0)
-    return [bigram[d] for d in docs]
+    from src.preprocessing.pipeline import Preprocessor
+    if settings is None:
+        from src.config import get_settings
+        settings = get_settings()
+    pre = Preprocessor(settings)
+    phrased = pre._apply_phrases(docs)
+    vocab = set(pre._build_vocab(phrased))
+    return [[t for t in d if t in vocab] for d in phrased]
 
 
 # ---------------------------------------------------------------------------
@@ -288,27 +316,42 @@ def _apply_bigrams(docs: list[list[str]]) -> list[list[str]]:
 # ---------------------------------------------------------------------------
 
 def _fit_classical(method: str, tfidf_matrix, feature_names, n_topics: int,
-                   seed: int) -> tuple[list[list[str]], float]:
-    """Return (top_words_per_topic, fit_seconds) for the given method+seed."""
+                   seed: int, count_matrix=None) -> tuple[list[list[str]], float]:
+    """Return (top_words_per_topic, fit_seconds) for the given method+seed.
+
+    LDA is a model of word counts and is fitted on ``count_matrix`` (raw term
+    counts over the same vocabulary), as in the production pipeline since
+    2026-09-08; fitting it on TF-IDF depresses coherence. NMF and LSA use TF-IDF.
+    """
     t0 = time.time()
     if method == "lda":
         from sklearn.decomposition import LatentDirichletAllocation
+        if count_matrix is None:
+            raise ValueError("LDA needs the raw count matrix")
+        c = _production_classical()["lda"]
         model = LatentDirichletAllocation(
-            n_components=n_topics, random_state=seed, learning_method="online",
-            max_iter=20, n_jobs=1,
+            n_components=n_topics, random_state=seed,
+            learning_method=c.get("learning_method", "online"),
+            learning_offset=float(c.get("learning_offset", 50.0)),
+            doc_topic_prior=float(c.get("doc_topic_prior", 0.1)),
+            topic_word_prior=float(c.get("topic_word_prior", 0.01)),
+            max_iter=int(c.get("max_iter", 200)), n_jobs=1,
         )
-        model.fit(tfidf_matrix)
+        model.fit(count_matrix)
         components = model.components_
     elif method == "nmf":
         from sklearn.decomposition import NMF
-        model = NMF(n_components=n_topics, random_state=seed, init="nndsvd",
-                    max_iter=400, tol=1e-4)
+        c = _production_classical()["nmf"]
+        model = NMF(n_components=n_topics, random_state=seed, init=c.get("init", "nndsvda"),
+                    solver=c.get("solver", "mu"), beta_loss=c.get("beta_loss", "frobenius"),
+                    max_iter=int(c.get("max_iter", 500)), tol=float(c.get("tol", 1e-4)))
         model.fit(tfidf_matrix)
         components = model.components_
     elif method == "lsa":
         from sklearn.decomposition import TruncatedSVD
+        c = _production_classical()["lsa"]
         model = TruncatedSVD(n_components=n_topics, random_state=seed,
-                             algorithm="randomized", n_iter=10)
+                             algorithm=c.get("algorithm", "randomized"), n_iter=int(c.get("n_iter", 10)))
         model.fit(tfidf_matrix)
         components = model.components_
     else:
@@ -379,10 +422,8 @@ def main(dataset: str) -> None:
 
     # Same input as the production pipeline
     papers = [p for p in corpus.papers if p.abstract]
-    texts = [
-        ((p.title + " ") if p.title else "") + p.abstract
-        for p in papers
-    ]
+    from src.preprocessing.pipeline import Preprocessor
+    texts = [Preprocessor._get_text(p) for p in papers]   # title + abstract, normalised as in production
     log.info("Benchmarking %d abstracts (run_id=%s)", len(texts), run_id)
 
     # ---- Define the tokenizer pipelines, detect availability ---------------
@@ -445,7 +486,12 @@ def main(dataset: str) -> None:
                     notes=f"tokenization failed: {exc}"))
             continue
         # Apply bigram detection (held constant)
-        docs = _apply_bigrams(docs)
+        docs = _apply_bigrams(docs, settings)
+        # Alignment check: the production tokeniser must reproduce the cached token stream.
+        cached = [corpus.tokenized_docs.get(p.uid, []) for p in papers]
+        same = sum(1 for a, b in zip(docs, cached) if a == b)
+        log.info("  identical to the cached production token stream: %d of %d documents (%.1f%%)",
+                 same, len(docs), 100 * same / max(len(docs), 1))
         log.info("  tokenized + bigram in %.1fs; avg %.1f tokens/doc",
                  time.time() - t_tok, np.mean([len(d) for d in docs]))
 
@@ -466,12 +512,22 @@ def main(dataset: str) -> None:
         # on whitespace and our bigrams get split).
         allowed = set(dictionary.token2id)
         joined = [" ".join(t for t in d if t in allowed) for d in docs]
+        # The production tf-idf: document-frequency bounds, vocabulary cap and sublinear
+        # term frequency as in config/models/classical.yaml, applied to each tokeniser's
+        # own token stream.
+        tf_cfg = _production_classical()["tfidf"]
         vec = TfidfVectorizer(
-            vocabulary=list(allowed),
             lowercase=False, token_pattern=r"\S+",
+            max_df=float(tf_cfg.get("max_df", 0.95)), min_df=int(tf_cfg.get("min_df", 3)),
+            max_features=int(tf_cfg.get("max_features", 3000)),
+            sublinear_tf=bool(tf_cfg.get("sublinear_tf", True)),
         )
         tfidf = vec.fit_transform(joined)
         feature_names = vec.get_feature_names_out()
+        # Raw counts over the identical vocabulary, for LDA (see _fit_classical).
+        from sklearn.feature_extraction.text import CountVectorizer
+        counts = CountVectorizer(vocabulary=vec.vocabulary_, lowercase=False,
+                                 token_pattern=r"\S+").fit_transform(joined)
         log.info("  TF-IDF: %s (sparsity %.1f%%)", tfidf.shape,
                  100 * (1 - tfidf.nnz / (tfidf.shape[0] * tfidf.shape[1])))
 
@@ -485,7 +541,7 @@ def main(dataset: str) -> None:
             for seed in (SEEDS[:n_seeds]):
                 try:
                     top_words, dt = _fit_classical(method, tfidf, feature_names,
-                                                   n_topics, seed)
+                                                   n_topics, seed, count_matrix=counts)
                     coh = _coherence_set(top_words, docs, dictionary)
                     cv_runs.append(coh["c_v"])
                     npmi_runs.append(coh["c_npmi"])
@@ -497,7 +553,7 @@ def main(dataset: str) -> None:
             if not cv_runs:
                 results.append(TokenizerResult(
                     tokenizer=tok_name, method=method.upper(),
-                    n_topics=n_topics, n_vocab=len(dictionary),
+                    n_topics=n_topics, n_vocab=len(dictionary), n_features=int(tfidf.shape[1]),
                     n_seeds=n_seeds, notes="all seeds failed"))
                 continue
 
@@ -541,12 +597,13 @@ def main(dataset: str) -> None:
         "## Method",
         "",
         "All tokenizer pipelines share the same downstream: project stopwords, "
-        "gensim Phrases bigram detection, `min_freq=2`, `max_vocab=50,000`. "
-        "Coherence is computed against each tokenizer's own reference corpus "
-        "— **absolute c_v values are not directly comparable across "
-        "tokenizers**, but within-tokenizer ranking (LDA vs NMF vs LSA) "
-        "is fair. The cross-tokenizer takeaway should be vocabulary size, "
-        "stability spread, and relative method ranking.",
+        "gensim Phrases bigram detection, then the production tf-idf (document-frequency "
+        "bounds, vocabulary cap and sublinear tf of config/models/classical.yaml) and the "
+        "production model settings (LDA on counts; NMF nndsvda/mu; randomised SVD), at the "
+        "production topic count. Coherence is computed against each tokenizer's own reference "
+        "corpus — **absolute c_v values are not directly comparable across tokenizers**, but "
+        "within-tokenizer ranking (LDA vs NMF vs LSA) is fair, and the production tokeniser's "
+        "row is the production coherence.",
         "",
         "## Per-algorithm tokenizer ranking",
         "",
@@ -557,7 +614,7 @@ def main(dataset: str) -> None:
             continue
         md.append(f"### {method}")
         md.append("")
-        cols = ["tokenizer", "n_vocab", "coherence_c_v_mean",
+        cols = ["tokenizer", "n_vocab", "n_features", "coherence_c_v_mean",
                 "coherence_c_v_std", "coherence_c_npmi_mean",
                 "coherence_u_mass_mean", "topic_diversity_mean",
                 "fit_seconds_mean"]

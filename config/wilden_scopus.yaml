@@ -1,0 +1,83 @@
+# Wilden (2018) replication corpus — Scopus secondary-document export, curated by
+# scripts/curate_wilden.py. Identical preprocessing to config/base.yaml (same spaCy model,
+# stop lists, phrase thresholds, trailer/heading stripping) so that differences between the
+# two runs are attributable to the corpus. Only the model directory differs: the BERTopic
+# parameters tuned for this corpus live in config/models_wilden/bertopic.yaml.
+paths:
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  data_outputs: "data/outputs"
+  stopwords: "src/preprocessing/stopwords_wilden.txt"
+  # Concept-level list applied by the co-occurrence track only (generic
+  # network hubs that are still content words for the topic models).
+  concept_stoplist: "src/preprocessing/concept_stoplist_wilden.txt"
+  # Per-method hyperparameter YAMLs. Every file here is digested into run_id.
+  model_configs: "config/models_wilden"
+
+preprocessing:
+  min_token_length: 3
+  max_vocab_size: 50000
+  bigram_min_count: 5
+  bigram_threshold: 10.0
+  trigram_min_count: 3
+  trigram_threshold: 8.0
+  # -------------------------------------------------------------------------
+  # spaCy model selection — accuracy matters, not speed (544 papers, run once)
+  # -------------------------------------------------------------------------
+  # Option A — CURRENT (recommended): en_core_sci_lg
+  #   ScispaCy large model: 785k-token scientific vocabulary, lemmatizer trained
+  #   on biomedical/scientific text, NER for genes/diseases/chemicals.
+  #   Best balance of scientific accuracy and runtime for this corpus size.
+  #   Install: pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_core_sci_lg-0.5.4.tar.gz
+  #
+  # Option B — HIGHEST ACCURACY: en_core_sci_scibert
+  #   ScispaCy + SciBERT (BERT pretrained on 18M scientific papers, Lo et al. 2020).
+  #   Contextual embeddings → superior lemmatization for ambiguous scientific terms
+  #   (e.g., "play" as noun vs verb correctly resolved by context).
+  #   ~30× slower than en_core_sci_lg (context-dependent BERT inference).
+  #   For 544 abstracts this is ~10–20 min on CPU vs ~30s for en_core_sci_lg.
+  #   Requires: pip install spacy-transformers
+  #             pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_core_sci_scibert-0.5.4.tar.gz
+  #   Then change spacy_model below to "en_core_sci_scibert".
+  #   Note: uses "parser" component — remove "parser" from pipeline.py disabled list
+  #         or keep disabled (parser not used in preprocessing, just tagger+lemmatizer).
+  #
+  # Option C — FALLBACK: en_core_web_* (non-scientific, general English)
+  #   en_core_web_lg/md/sm: general English vocabulary, not trained on scientific text.
+  #   Scientific terms (e.g., "autotelic", "csikszentmihalyi") may lemmatize incorrectly.
+  #   Use only when scispacy models are unavailable.
+  # -------------------------------------------------------------------------
+  # 2026-09-03: set to what the production run actually used. The scientific
+  # model was nominated above but was not installed in the production
+  # environment, so every production run fell back to en_core_web_lg — and
+  # the 7-tokeniser ablation (data/benchmark/benchmark_tokenizers.md) ranks
+  # scispacy 5th/7 for LDA, 5th/7 for NMF and last for LSA on this corpus.
+  # The config now states the truth rather than an aspiration.
+  spacy_model: "en_core_web_lg"
+  # Fallback chain: tried in order when spacy_model is not installed.
+  spacy_fallback_models:
+    - "en_core_web_md"
+    - "en_core_web_sm"
+  batch_size: 64
+  allowed_pos: ["NOUN", "PROPN", "ADJ"]
+  # 2026-09-07: cut the publisher copyright trailer ("© 2019 Elsevier Ltd",
+  # "© The Author(s) 2024. This article is distributed under …") from every
+  # abstract before tokenisation, noun-chunking or embedding. 94.6% of Scopus
+  # abstracts in this corpus carry one. This replaces the earlier attempt to
+  # stop-list publisher names, which removed "elsevier" but left the rest of
+  # the trailer ("limited", "nature", "right") in the vocabulary.
+  strip_copyright_trailer: true
+  # Remove the section labels that structured (Emerald-style) abstracts carry
+  # inside the text — "Purpose:", "Design/methodology/approach:", "Findings:",
+  # "Research limitations/implications:", "Practical implications:",
+  # "Originality/value:". 165 of the 1,925 v4 abstracts (8.6%) use this format;
+  # without the strip the labels become tokens ("originality" in 8.7% of
+  # documents, "design" inflated to 11.1%). The prose under each label stays.
+  strip_structured_headings: true
+
+ingestion:
+  source: "scopus"
+  source_config: "config/sources/scopus.yaml"
+
+reproducibility:
+  random_seed: 42

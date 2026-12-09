@@ -65,22 +65,15 @@ class WoSLoader(DataLoader):
         Returns:
             12-character hex string.
         """
-        config_bytes = config_path.read_bytes()
         if path.is_dir():
             file_bytes = b""
             for sub in sorted(p for p in path.iterdir() if p.suffix.lower() == ".txt"):
                 file_bytes += sub.read_bytes()
         else:
             file_bytes = path.read_bytes()
-        # Include the stopword files so editing them deterministically
-        # produces a new run_id and bypasses the ProcessedCorpus cache.
-        stop_bytes = self.settings.paths.stopwords.read_bytes()
-        keep_path = self.settings.paths.stopwords_keep
-        keep_bytes = keep_path.read_bytes() if keep_path.exists() else b""
-        digest = hashlib.sha256(
-            config_bytes + file_bytes + stop_bytes + keep_bytes
-        ).hexdigest()
-        return digest[:12]
+        # Digest contract lives in DataLoader._digest_run_inputs (base.py) so
+        # every adapter identifies a run the same way.
+        return self._digest_run_inputs(config_path, file_bytes)
 
     def load(self, path: Path) -> list[Paper]:
         """Load all papers from a WoS XLS export.

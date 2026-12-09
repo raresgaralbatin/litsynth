@@ -32,7 +32,7 @@
 #
 # The code for fit_lda / fit_lsa stays in src/text_mining/classical.py —
 # they were never deleted, just gated behind this list.
-enabled_methods: ["nmf"]
+enabled_methods: ["nmf", "lda", "lsa"]   # all three run in production since 2026-09-08 (LDA on counts, see below)
 
 tfidf:
   max_df: 0.95        # ignore terms in >95% of docs (only ultra-common function words)
@@ -76,7 +76,7 @@ nmf:
   n_topics_max: 20
   n_topics_step: 1
   max_iter: 500        # NMF converges more slowly than LDA; 500 is conservative
-  init: "nndsvda"      # non-negative double SVD with zero fill: deterministic init,
+  init: "nndsvda"      # NNDSVD with zeros replaced by the matrix mean (Boutsidis & Gallopoulos 2008);
                        # avoids random seed dependency. Works correctly WITHOUT regularization.
   solver: "mu"         # multiplicative update: more robust than cd (coordinate descent)
                        # for NMF topic modeling; cd can get stuck with zero updates

@@ -79,16 +79,25 @@ from scripts._common import (  # noqa: E402
     PROJECT_ROOT, resolve_run_id,
 )
 
-# Hyperparameters for BERTopic that the per-dataset tuner already chose for
-# csikszentmihalyi. Kept fixed across embedding variants so the comparison
-# isolates the embedding choice.
-BERTOPIC_FIXED = {
-    "umap_n_neighbors": 20,
-    "umap_n_components": 5,
-    "umap_min_dist": 0.0,
-    "hdbscan_min_cluster_size": 20,
-    "hdbscan_min_samples": 5,
-}
+# BERTopic hyperparameters held fixed across embedding variants so the comparison
+# isolates the embedding choice. Read from the production model file rather than
+# typed here (2026-09-10): the shared-configuration run must use the setting the
+# report describes (n_neighbors=50, min_cluster_size=20 since the seed sweep), and
+# a value living in code would silently drift from it.
+def _production_bertopic_fixed() -> dict[str, float]:
+    import yaml
+    with (PROJECT_ROOT / "config" / "models" / "bertopic.yaml").open() as fh:
+        cfg = yaml.safe_load(fh)
+    return {
+        "umap_n_neighbors": int(cfg["umap"]["n_neighbors"]),
+        "umap_n_components": int(cfg["umap"]["n_components"]),
+        "umap_min_dist": float(cfg["umap"]["min_dist"]),
+        "hdbscan_min_cluster_size": int(cfg["hdbscan"]["min_cluster_size"]),
+        "hdbscan_min_samples": int(cfg["hdbscan"]["min_samples"]),
+    }
+
+
+BERTOPIC_FIXED = _production_bertopic_fixed()
 
 # Embedding models — name + huggingface id + loader kind.
 #
@@ -265,6 +274,76 @@ def _embed_with_transformers(
     return np.vstack(all_embs)
 
 
+RUN_ID_FOR_CACHE: str | None = None   # set by main(); locates the run's own SPECTER embeddings
+
+
+def _production_specter_embeddings(n_docs: int):
+    """The SPECTER vectors the reported run used, if they are on disk for a corpus of n_docs.
+
+    Two places are tried: the run's seed-sweep directory, which keeps a copy of the
+    embeddings it was given, and the pipeline's shared cache, which holds whichever corpus
+    was embedded last. Either is accepted only when its row count equals n_docs.
+    Returns the array or None.
+    """
+    candidates = []
+    if RUN_ID_FOR_CACHE:
+        candidates.append(project_root / "data" / "outputs" / RUN_ID_FOR_CACHE / "bertopic_stability" / "embeddings.npy")
+    candidates.append(project_root / "data" / "processed" / "embeddings_specter.npy")
+    for path in candidates:
+        if path.exists():
+            arr = np.load(path)
+            if arr.shape[0] == n_docs:
+                log.info("  using the reported run's SPECTER embeddings: %s", path.relative_to(project_root))
+                return arr
+    return None
+
+
+def _production_vectorizer():
+    """The production keyword vectoriser (src/text_mining/bertopic_model.py): unigrams to
+    trigrams over the raw text, sklearn English stop words plus the project stop list."""
+    from sklearn.feature_extraction.text import CountVectorizer, ENGLISH_STOP_WORDS
+    stops = set(ENGLISH_STOP_WORDS)
+    sw = project_root / "src" / "preprocessing" / "stopwords.txt"
+    if sw.exists():
+        stops.update(w for line in sw.read_text(encoding="utf-8").splitlines()
+                     if (w := line.strip()) and not w.startswith("#"))
+    return CountVectorizer(ngram_range=(1, 3), stop_words=list(stops), min_df=2)
+
+
+def _fit_bertopic_like_production(embeddings, texts, nn: int, mc: int, ms: int, seed: int):
+    """One BERTopic fit with the production settings the report describes.
+
+    Aligned 2026-09-10 with src/text_mining/bertopic_model.py and
+    scripts/bertopic_stability_sweep.py: UMAP and HDBSCAN restricted to one thread
+    (parallel execution reorders ties and makes a fixed seed non-deterministic — the
+    property Section 4.6 of the report documents), the production keyword vectoriser,
+    and the production outlier reassignment (topic distributions, threshold 0.1) so that
+    the topic words are computed from the same assignments the pipeline reports.
+    Returns (assignments_before_reassignment, assignments_after, top-N words per topic).
+    """
+    from bertopic import BERTopic
+    from umap import UMAP
+    from hdbscan import HDBSCAN
+    umap_model = UMAP(n_neighbors=nn, n_components=BERTOPIC_FIXED["umap_n_components"],
+                      min_dist=BERTOPIC_FIXED["umap_min_dist"], metric="cosine",
+                      random_state=seed, n_jobs=1, verbose=False)
+    hdbscan_model = HDBSCAN(min_cluster_size=mc, min_samples=ms, cluster_selection_method="eom",
+                            prediction_data=True, core_dist_n_jobs=1)
+    model = BERTopic(umap_model=umap_model, hdbscan_model=hdbscan_model,
+                     vectorizer_model=_production_vectorizer(),
+                     top_n_words=TOPN_FOR_COHERENCE, calculate_probabilities=False, verbose=False)
+    raw_assignments, _ = model.fit_transform(texts, embeddings=embeddings)
+    assignments = list(raw_assignments)
+    try:
+        assignments = model.reduce_outliers(texts, raw_assignments, strategy="distributions", threshold=0.1)
+        model.update_topics(texts, topics=assignments, vectorizer_model=model.vectorizer_model)
+    except Exception as exc:  # keep the raw assignment rather than lose the seed
+        log.warning("  reduce_outliers failed (seed=%d): %s", seed, exc)
+    topics = [[w for w, _ in model.get_topic(t)[:TOPN_FOR_COHERENCE]]
+              for t in sorted(t for t in model.get_topics() if t != -1)]
+    return list(raw_assignments), list(assignments), topics
+
+
 def _aggregate_seed_runs(
     cv_runs: list[float],
     npmi_runs: list[float],
@@ -321,6 +400,11 @@ def _aggregate_seed_runs(
     }
 
 
+TUNE_SEEDS = SEEDS[:5]          # seeds per grid cell during tuning
+TUNE_MIN_SAMPLES = 5            # held at the production value; the least influential parameter
+TUNE_COLLAPSE_K = 3             # a fit with at most this many topics has not segmented the corpus
+
+
 def _tune_bertopic_params(
     embeddings: np.ndarray,
     texts: list[str],
@@ -328,59 +412,56 @@ def _tune_bertopic_params(
     dictionary,
     embedding_name: str,
 ) -> tuple[int, int, int, list[dict]]:
-    """Grid-search UMAP × HDBSCAN params for this specific embedding.
+    """Grid-search UMAP x HDBSCAN for one encoder, scoring every cell over several seeds.
 
-    Scored on c_v × diversity × topic_count_penalty (same composite used by
-    `scripts/tune_bertopic.py` and `run_bertopic_variant.py`). Returns the
-    best (mc, nn, ms) triple + the full grid for the report.
+    Each cell (n_neighbors, min_cluster_size) is fitted at TUNE_SEEDS seeds through the
+    production path and scored on
+
+        c_v x diversity x penalty(median K) x mean pairwise AMI between the seeds,
+
+    the same rule as scripts/tune_bertopic_seedaware.py, so that the per-encoder design and
+    the production setting are chosen by one criterion. A cell with any collapsed fit
+    (K <= TUNE_COLLAPSE_K) is excluded: a configuration that segments the corpus at one seed
+    and not at another is not a usable configuration. Returns the best (mc, nn, ms) and the
+    full grid for the report.
     """
-    from itertools import product
-    from bertopic import BERTopic
-    from umap import UMAP
-    from hdbscan import HDBSCAN
+    from itertools import combinations, product
+    from sklearn.metrics import adjusted_mutual_info_score as ami
 
-    cells = list(product(*TUNE_GRID.values()))
-    log.info("  tuning grid: %d cells for %s", len(cells), embedding_name)
+    cells = list(product(TUNE_GRID["n_neighbors"], TUNE_GRID["min_cluster_size"]))
+    log.info("  tuning grid: %d cells x %d seeds for %s", len(cells), len(TUNE_SEEDS), embedding_name)
     rows = []
-    for i, (mc, nn, ms) in enumerate(cells, start=1):
-        umap_m = UMAP(n_neighbors=nn, n_components=5, min_dist=0.0,
-                      metric="cosine", random_state=42, verbose=False)
-        hdb_m = HDBSCAN(min_cluster_size=mc, min_samples=ms,
-                        cluster_selection_method="eom", prediction_data=True)
+    for i, (nn, mc) in enumerate(cells, start=1):
+        Ks, cvs, divs, assigns = [], [], [], []
         try:
-            model = BERTopic(umap_model=umap_m, hdbscan_model=hdb_m,
-                             top_n_words=TOPN_FOR_COHERENCE,
-                             calculate_probabilities=False, verbose=False)
-            model.fit_transform(texts, embeddings=embeddings)
-            topics = [[w for w, _ in model.get_topic(t)[:TOPN_FOR_COHERENCE]]
-                      for t in sorted(t for t in model.get_topics() if t != -1)]
-            n_topics = len(topics)
-            coh = compute_coherences(topics, tokenized_corpus, dictionary)
-            cv = coh["c_v"]
-            div = topic_diversity(topics)
-            # topic-count penalty: prefer 8 ≤ K ≤ 30
-            if n_topics < 8:
-                pen = n_topics / 8
-            elif n_topics > 30:
-                pen = max(0.2, 30 / n_topics)
-            else:
-                pen = 1.0
-            score = (0 if np.isnan(cv) else cv) * \
-                    (0 if np.isnan(div) else div) * pen
+            for seed in TUNE_SEEDS:
+                _, assignments, topics = _fit_bertopic_like_production(
+                    embeddings, texts, nn, mc, TUNE_MIN_SAMPLES, seed)
+                Ks.append(len(topics))
+                coh = compute_coherences(topics, tokenized_corpus, dictionary)
+                cvs.append(coh["c_v"]); divs.append(topic_diversity(topics))
+                assigns.append(np.asarray(assignments))
+            pair = [float(ami(a, b)) for a, b in combinations(assigns, 2)]
+            k_med = float(np.median(Ks)); cv = float(np.nanmean(cvs)); dv = float(np.nanmean(divs))
+            stab = float(np.mean(pair)) if pair else 1.0
+            pen = 1.0 if 8 <= k_med <= 30 else (k_med / 8 if k_med < 8 else max(0.2, 30 / k_med))
+            collapsed = int(sum(1 for k in Ks if k <= TUNE_COLLAPSE_K))
+            score = (0 if np.isnan(cv) else cv) * (0 if np.isnan(dv) else dv) * pen * max(0.0, stab)
         except Exception as exc:
-            n_topics, cv, div, score = 0, float("nan"), float("nan"), 0
-            log.warning("    [%d/%d] mc=%d nn=%d ms=%d failed: %s",
-                        i, len(cells), mc, nn, ms, exc)
-        rows.append({"min_cluster_size": mc, "n_neighbors": nn,
-                     "min_samples": ms, "n_topics": n_topics,
-                     "c_v": cv, "diversity": div, "score": score})
-    rows_sorted = sorted(rows, key=lambda r: -r["score"])
-    best = rows_sorted[0]
-    log.info("  → tuned pick: mc=%d nn=%d ms=%d K=%d c_v=%.3f score=%.3f",
-             best["min_cluster_size"], best["n_neighbors"],
-             best["min_samples"], best["n_topics"], best["c_v"], best["score"])
-    return (int(best["min_cluster_size"]), int(best["n_neighbors"]),
-            int(best["min_samples"]), rows)
+            k_med, cv, dv, stab, collapsed, score, Ks = 0, float("nan"), float("nan"), float("nan"), len(TUNE_SEEDS), 0, []
+            log.warning("    [%d/%d] nn=%d mc=%d failed: %s", i, len(cells), nn, mc, exc)
+        rows.append({"min_cluster_size": mc, "n_neighbors": nn, "min_samples": TUNE_MIN_SAMPLES,
+                     "n_topics": k_med, "K_per_seed": Ks, "n_collapsed": collapsed,
+                     "c_v": cv, "diversity": dv, "ami_pairwise": stab, "score": score})
+        log.info("    [%2d/%d] nn=%-2d mc=%-2d K=%s collapsed=%d c_v=%.3f AMI=%.3f score=%.4f",
+                 i, len(cells), nn, mc, Ks, collapsed, cv, stab, score)
+    usable = [r for r in rows if r["n_collapsed"] == 0 and r["score"] > 0]
+    pool = usable if usable else rows
+    best = sorted(pool, key=lambda r: -r["score"])[0]
+    log.info("  → tuned pick for %s: nn=%d mc=%d ms=%d  K=%s  c_v=%.3f  AMI=%.3f  score=%.4f  (%d usable cells)",
+             embedding_name, best["n_neighbors"], best["min_cluster_size"], best["min_samples"],
+             best["K_per_seed"], best["c_v"], best["ami_pairwise"], best["score"], len(usable))
+    return (int(best["min_cluster_size"]), int(best["n_neighbors"]), int(best["min_samples"]), rows)
 
 
 def eval_bertopic(
@@ -403,6 +484,10 @@ def eval_bertopic(
     # Embed once (the expensive step) and reuse across all seeds.
     if loader_kind == "transformers":
         embeddings = _embed_with_transformers(embedding_id, texts)
+    elif embedding_id == "allenai-specter" and _production_specter_embeddings(len(texts)) is not None:
+        # The reported run's own SPECTER vectors, so the SPECTER row is fitted on exactly
+        # what the pipeline used (2026-09-10).
+        embeddings = _production_specter_embeddings(len(texts))
     else:  # sbert
         from sentence_transformers import SentenceTransformer
         encoder = SentenceTransformer(embedding_id)
@@ -438,26 +523,8 @@ def eval_bertopic(
 
     for seed in SEEDS[:N_SEEDS_FOR_STABILITY]:
         t_run = time.time()
-        umap_model = UMAP(
-            n_neighbors=use_nn,
-            n_components=BERTOPIC_FIXED["umap_n_components"],
-            min_dist=BERTOPIC_FIXED["umap_min_dist"],
-            metric="cosine", random_state=seed, verbose=False,
-        )
-        hdbscan_model = HDBSCAN(
-            min_cluster_size=use_mc, min_samples=use_ms,
-            cluster_selection_method="eom", prediction_data=True,
-        )
-        model = BERTopic(
-            umap_model=umap_model, hdbscan_model=hdbscan_model,
-            top_n_words=TOPN_FOR_COHERENCE,
-            calculate_probabilities=False, verbose=False,
-        )
-        assignments, _ = model.fit_transform(texts, embeddings=embeddings)
-        topics = [
-            [w for w, _ in model.get_topic(t)[:TOPN_FOR_COHERENCE]]
-            for t in sorted(t for t in model.get_topics() if t != -1)
-        ]
+        raw_assignments, assignments, topics = _fit_bertopic_like_production(
+            embeddings, texts, use_nn, use_mc, use_ms, seed)
         coh = compute_coherences(topics, tokenized_corpus, dictionary)
         n_topics_runs.append(len(topics))
         cv_runs.append(coh["c_v"])
@@ -465,9 +532,12 @@ def eval_bertopic(
         umass_runs.append(coh["u_mass"])
         div_runs.append(topic_diversity(topics))
         fit_time_runs.append(time.time() - t_run)
-        n_total = len(assignments)
-        n_out = int(sum(1 for t in assignments if t == -1))
+        n_total = len(raw_assignments)
+        n_out = int(sum(1 for t in raw_assignments if t == -1))   # HDBSCAN's share, before reassignment
         outlier_pct_runs.append(100.0 * n_out / n_total if n_total else float("nan"))
+        log.info("    seed=%-6d K=%2d c_v=%s outliers(raw)=%.1f%% (%.0fs)", seed, len(topics),
+                 "nan" if np.isnan(coh["c_v"]) else f"{coh['c_v']:.3f}",
+                 outlier_pct_runs[-1], fit_time_runs[-1])
 
     # Aggregate: mean/median/std/95% CI/etc. via the shared helper used by
     # Top2Vec and CTM, so all three methods compute statistics identically.
@@ -495,7 +565,7 @@ def eval_bertopic(
         n_seeds_run=N_SEEDS_FOR_STABILITY,
         c_v_per_seed=[round(c, 4) for c in cv_runs],
         notes=(f"{N_SEEDS_FOR_STABILITY} seeds; embed once, fit per seed; "
-               f"n_valid_for_coherence={agg['n_valid']}; "
+               f"n_valid_for_coherence={agg['n_valid']}; K_per_seed={n_topics_runs}; "
                + (f"tuned params mc={use_mc}/nn={use_nn}/ms={use_ms}"
                   if tune_per_embedding else
                   f"shared params mc={use_mc}/nn={use_nn}/ms={use_ms}")),
@@ -997,12 +1067,14 @@ def write_reports(results: list[VariantResult], dataset: str, out_dir: Path,
 # ---------------------------------------------------------------------------
 
 def main(dataset: str, tune_per_embedding: bool = False,
-         output_suffix: str = "") -> None:
+         output_suffix: str = "", skip_methods: frozenset[str] = frozenset()) -> None:
     from src.ingestion.base import ProcessedCorpus
     from gensim.corpora import Dictionary
 
     run_id, settings, _loader = resolve_run_id(dataset)
     log.info("Dataset: %s, run_id: %s", dataset, run_id)
+    global RUN_ID_FOR_CACHE
+    RUN_ID_FOR_CACHE = run_id
 
     processed_dir = PROJECT_ROOT / settings.paths.data_processed
     if not ProcessedCorpus.cache_exists(run_id, processed_dir):
@@ -1050,29 +1122,36 @@ def main(dataset: str, tune_per_embedding: bool = False,
     # When `--tune-per-embedding` is set we skip them and let the reader
     # cross-reference the shared-config report for those rows.
     if not tune_per_embedding:
+        log.info("BERTopic fixed configuration (from config/models/bertopic.yaml): %s", BERTOPIC_FIXED)
         # --- Top2Vec (BERTopic competitor) ---
-        try:
+        if "top2vec" in skip_methods:
+            log.info("  Top2Vec skipped (--skip-methods)")
+        else:
+          try:
             r = eval_top2vec(texts=texts, tokenized_corpus=tokenized_corpus,
                              dictionary=dictionary)
             log.info("  → Top2Vec %d topics (mean), c_v=%.3f, div=%.3f, %.1fs",
                      r.n_topics, r.coherence_c_v, r.topic_diversity, r.fit_seconds)
-        except Exception as exc:
+          except Exception as exc:
             log.warning("  Top2Vec failed: %s", exc)
             r = VariantResult(method="Top2Vec", embedding="all-MiniLM-L6-v2",
                               notes=f"failed: {exc}")
-        results.append(r)
+          results.append(r)
 
         # --- CTM (CombinedTM — neural + BoW hybrid) ---
-        try:
+        if "ctm" in skip_methods:
+            log.info("  CTM skipped (--skip-methods)")
+        else:
+          try:
             r = eval_ctm(texts=texts, tokenized_corpus=tokenized_corpus,
                          dictionary=dictionary)
             log.info("  → CTM %d topics, c_v=%.3f, div=%.3f, %.1fs",
                      r.n_topics, r.coherence_c_v, r.topic_diversity, r.fit_seconds)
-        except Exception as exc:
+          except Exception as exc:
             log.warning("  CTM failed: %s", exc)
             r = VariantResult(method="CTM", embedding="all-MiniLM-L6-v2",
                               notes=f"failed: {exc}")
-        results.append(r)
+          results.append(r)
 
         # --- Classical variants — score the already-fitted models in data/outputs/ ---
         classical_dir = project_root / "data" / "outputs" / run_id / "classical"
@@ -1117,7 +1196,13 @@ if __name__ == "__main__":
         help="Suffix for output filenames. Default empty for the shared-config "
              "run; use --output-suffix=_tuned to keep both side by side."
     )
+    parser.add_argument(
+        "--skip-methods", default="",
+        help="Comma-separated non-BERTopic methods to leave out, e.g. 'top2vec,ctm' "
+             "(CTM alone costs over an hour); run them separately later."
+    )
     args = parser.parse_args()
     main(args.dataset,
          tune_per_embedding=args.tune_per_embedding,
-         output_suffix=args.output_suffix)
+         output_suffix=args.output_suffix,
+         skip_methods=frozenset(m.strip().lower() for m in args.skip_methods.split(",") if m.strip()))

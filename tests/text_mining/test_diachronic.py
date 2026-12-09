@@ -45,6 +45,11 @@ def baseline_settings() -> DiachronicSettings:
         auto_top_k_central_terms=3,
         window_size_years=2,  # tiny windows so the synthetic corpus has signal
         window_step_years=2,
+        # The synthetic corpora below have 1–2 term papers per window; the
+        # production floor of 5 (added 2026-09-03) would leave no baseline
+        # window and make every cosine NaN. These tests exercise the drift
+        # mechanics, not the baseline rule, so use the pre-2026-09-03 floor.
+        min_baseline_df=1,
         top_k_neighbors=5,
         min_pmi=0.0,
         llm_enable=False,  # never call out from unit tests

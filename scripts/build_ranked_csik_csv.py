@@ -64,6 +64,50 @@ def _count_references(value: object) -> int:
     return sum(1 for part in value.split(";") if part.strip())
 
 
+RANK_REQUIRED_COLUMNS = ["Cited by", "References", "Year", "DOI", "Title"]
+
+
+def rank_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+    """Return a copy of ``df`` in canonical citation-rank order.
+
+    THE single definition of the row order that both project halves treat
+    as ``paper_id`` (row number). Sort keys, stable mergesort:
+
+      1. ``Cited by`` DESC
+      2. ``References_count`` DESC  (semicolon-separated entries in ``References``)
+      3. ``Year`` DESC
+      4. ``DOI`` ASC
+      5. ``Title`` ASC
+
+    Helper columns are attached to a working copy only and dropped before
+    returning, so the output schema matches the input. Imported by
+    scripts/curate_csikszentmihalyi.py so the curated file is written
+    already ranked (2026-09-03) — previously ranking was a separate step.
+    """
+    missing = [c for c in RANK_REQUIRED_COLUMNS if c not in df.columns]
+    if missing:
+        raise ValueError(
+            f"Source CSV is missing expected Scopus columns: {missing}. "
+            f"Available columns: {list(df.columns)[:15]}..."
+        )
+    references_count = df["References"].map(_count_references)
+    cited_by = pd.to_numeric(df["Cited by"], errors="coerce").fillna(0).astype(int)
+    year = pd.to_numeric(df["Year"], errors="coerce")
+    df_sort = df.assign(
+        _cited_by_int=cited_by,
+        _refs_count=references_count,
+        _year_num=year,
+    )
+    df_sorted = df_sort.sort_values(
+        by=["_cited_by_int", "_refs_count", "_year_num", "DOI", "Title"],
+        ascending=[False, False, False, True, True],
+        na_position="last",
+        kind="mergesort",
+    ).drop(columns=["_cited_by_int", "_refs_count", "_year_num"]).reset_index(drop=True)
+    assert len(df_sorted) == len(df), "row count drifted during sort"
+    return df_sorted
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -90,58 +134,16 @@ def main() -> int:
     n_rows = len(df)
     log.info("Loaded %d rows", n_rows)
 
-    # ------------------------------------------------------------------
-    # Schema check — fail loud if the expected columns are missing.
-    # ------------------------------------------------------------------
-    required = ["Cited by", "References", "Year", "DOI", "Title"]
-    missing = [c for c in required if c not in df.columns]
-    if missing:
-        parser.error(
-            f"Source CSV is missing expected Scopus columns: {missing}. "
-            f"Available columns: {list(df.columns)[:15]}..."
-        )
-
-    # ------------------------------------------------------------------
-    # Derive the secondary sort key without persisting it.
-    # ------------------------------------------------------------------
-    references_count = df["References"].map(_count_references)
+    # Schema check + canonical sort live in rank_dataframe() so the curation
+    # script and this CLI can never disagree about the row order.
+    try:
+        df_sorted = rank_dataframe(df)
+    except ValueError as exc:
+        parser.error(str(exc))
     log.info(
-        "References_count: mean=%.1f, max=%d, n_zero=%d / %d (%.0f%%)",
-        references_count.mean(),
-        references_count.max(),
-        (references_count == 0).sum(),
-        n_rows,
-        100 * (references_count == 0).mean(),
-    )
-
-    # ------------------------------------------------------------------
-    # Coerce Cited by / Year to numeric defensively. Scopus exports
-    # occasionally have blanks; treat them as 0 / NaN respectively so the
-    # sort is well-defined.
-    # ------------------------------------------------------------------
-    cited_by = pd.to_numeric(df["Cited by"], errors="coerce").fillna(0).astype(int)
-    year = pd.to_numeric(df["Year"], errors="coerce")
-
-    # We attach the helper columns to a working copy ONLY for sorting; they
-    # are dropped before write so the output schema matches the input.
-    df_sort = df.assign(
-        _cited_by_int=cited_by,
-        _refs_count=references_count,
-        _year_num=year,
-    )
-
-    log.info(
-        "Sorting by Cited by DESC, References_count DESC, Year DESC, "
+        "Sorted by Cited by DESC, References_count DESC, Year DESC, "
         "DOI ASC, Title ASC (stable mergesort)"
     )
-    df_sorted = df_sort.sort_values(
-        by=["_cited_by_int", "_refs_count", "_year_num", "DOI", "Title"],
-        ascending=[False, False, False, True, True],
-        na_position="last",
-        kind="mergesort",
-    ).drop(columns=["_cited_by_int", "_refs_count", "_year_num"]).reset_index(drop=True)
-
-    assert len(df_sorted) == n_rows, "row count drifted during sort"
 
     # ------------------------------------------------------------------
     # Write the output. We deliberately use ``index=False`` and the default

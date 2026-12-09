@@ -242,3 +242,6 @@ __marimo__/
 tags
 graphify-out/
 .graphify_cache/
+
+# assembled copies for the supervisor (rebuild with scripts/build_supervisor_package.py)
+deliverables/

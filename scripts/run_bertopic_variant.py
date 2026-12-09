@@ -176,9 +176,23 @@ def _fit_and_save(embeddings: np.ndarray, texts: list[str], uids: list[str],
     artefacts to `out_dir`."""
     from bertopic import BERTopic
     from bertopic.vectorizers import ClassTfidfTransformer
+    from sklearn.feature_extraction.text import CountVectorizer, ENGLISH_STOP_WORDS
     from umap import UMAP
     from hdbscan import HDBSCAN
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Same keyword vectoriser as production (src/text_mining/bertopic_model.py).
+    # Without it BERTopic's default CountVectorizer keeps function words and the
+    # topic labels come out as "0_the_of_and_to" — which is what this variant
+    # runner produced before 2026-09-07.
+    custom_stops = set(ENGLISH_STOP_WORDS)
+    sw_path = project_root / "src" / "preprocessing" / "stopwords.txt"
+    if sw_path.exists():
+        custom_stops.update(
+            w for line in sw_path.read_text(encoding="utf-8").splitlines()
+            if (w := line.strip()) and not w.startswith("#")
+        )
+    vectorizer = CountVectorizer(ngram_range=(1, 3), stop_words=list(custom_stops), min_df=2)
 
     umap = UMAP(n_neighbors=nn, n_components=5, min_dist=0.0,
                 metric="cosine", random_state=seed, verbose=False, n_jobs=1)
@@ -186,6 +200,7 @@ def _fit_and_save(embeddings: np.ndarray, texts: list[str], uids: list[str],
                   cluster_selection_method="eom", prediction_data=True,
                   core_dist_n_jobs=1)
     model = BERTopic(umap_model=umap, hdbscan_model=hdb,
+                     vectorizer_model=vectorizer,
                      top_n_words=TOPN_FOR_COHERENCE,
                      calculate_probabilities=False, verbose=False)
     log.info("Fitting BERTopic (mc=%d nn=%d ms=%d seed=%d)…", mc, nn, ms, seed)
@@ -195,7 +210,13 @@ def _fit_and_save(embeddings: np.ndarray, texts: list[str], uids: list[str],
         assignments = model.reduce_outliers(texts, assignments,
                                             strategy="distributions",
                                             threshold=0.1)
-        model.update_topics(texts, topics=assignments)
+        # NB: update_topics does `self.vectorizer_model = vectorizer_model or
+        # CountVectorizer(...)` — passing None SILENTLY REPLACES the fitted
+        # stop-word vectoriser with a bare default, and the topic labels come
+        # back as "0_the_of_and_to". Pass it through explicitly, as
+        # src/text_mining/bertopic_model.py::_reduce_outliers does.
+        model.update_topics(texts, topics=assignments,
+                            vectorizer_model=model.vectorizer_model)
     except Exception as exc:
         log.warning("reduce_outliers failed: %s", exc)
 

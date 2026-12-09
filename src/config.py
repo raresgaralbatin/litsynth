@@ -33,6 +33,14 @@ class PathSettings(BaseModel):
     # scripts/build_stopwords.py at generation time and by the
     # Preprocessor at load time (defence-in-depth).
     stopwords_keep: Path = Path("src/preprocessing/stopwords_keep.txt")
+    # Concept-level stop list applied ONLY by the co-occurrence track, after
+    # noun-phrase extraction (generic network hubs that are still legitimate
+    # content words for the topic models). Digested into run_id.
+    concept_stoplist: Path = Path("src/preprocessing/concept_stoplist.txt")
+    # Directory of per-method hyperparameter YAMLs. Every *.yaml here is
+    # digested into run_id so that changing a model parameter can never
+    # silently overwrite an existing run directory.
+    model_configs: Path = Path("config/models")
 
 
 class PreprocessingSettings(BaseModel):
@@ -50,6 +58,17 @@ class PreprocessingSettings(BaseModel):
     spacy_fallback_models: list[str] = ["en_core_web_lg", "en_core_web_md", "en_core_web_sm"]
     batch_size: int = 64
     allowed_pos: list[str] = ["NOUN", "PROPN", "ADJ"]
+    # Cut the publisher copyright/licence trailer ("© 2019 Elsevier Ltd …")
+    # from abstracts before any text is used. See
+    # src/preprocessing/pipeline.py::strip_copyright_trailer. Part of run_id.
+    strip_copyright_trailer: bool = True
+    # Remove the section labels of structured abstracts ("Purpose:",
+    # "Design/methodology/approach:", "Findings:", "Originality/value:" …)
+    # that Emerald journals print inside the abstract text. The labels are
+    # not content; left in, they become tokens ("originality" reached 8.7%
+    # of documents on corpus v4). The text under each label is kept. See
+    # src/preprocessing/pipeline.py::strip_structured_headings. Part of run_id.
+    strip_structured_headings: bool = True
 
 
 class IngestionSettings(BaseModel):

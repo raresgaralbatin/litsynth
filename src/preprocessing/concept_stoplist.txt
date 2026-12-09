@@ -1,0 +1,141 @@
+# Concept-level stop list for the co-occurrence track (Track A) ONLY.
+#
+# WHY A SEPARATE FILE
+#   The global list (stopwords.txt) is applied at tokenisation and therefore
+#   reaches every method: co-occurrence, NMF/LDA/LSA and BERTopic's keyword
+#   vectoriser. The words below are generic *hubs* in a concept network —
+#   they connect to everything and flatten modularity — but several of them
+#   are legitimate content words for a topic model ("work", "time",
+#   "practice", "individual" all appear in NMF top-10 lists). So they are
+#   removed from the concept vocabulary only, after noun-phrase extraction.
+#
+# PROVENANCE
+#   Consolidated 2026-09-03 from EXTRA_STOPWORDS_V1/V2/V3 + EXACT_DROP_V3 in
+#   scripts/run_cooccurrence_variant.py (the `clean_v3` / `combined_v3`
+#   variants, see data/outputs/*/cooccurrence_variants_comparison.md). The
+#   geographic and academic-residue entries from those lists were promoted
+#   to the GLOBAL list instead (scripts/build_stopwords.py, section
+#   "Promoted from concept filters") because they are not content for any
+#   method. Publisher names are handled at the source: the copyright trailer
+#   is cut from the abstract text (preprocessing.strip_copyright_trailer).
+#
+# FORMAT
+#   one entry per line; lowercase; '#' starts a comment.
+#   plain entry   -> PART match: drop any concept equal to it OR containing it
+#                    as an underscore-separated part ("participant" also drops
+#                    "participant_observation").
+#   =entry        -> EXACT match only: drop the concept if it is exactly this
+#                    string; leave longer concepts containing it alone
+#                    ("=academic" drops "academic" but keeps
+#                    "academic_performance").
+#
+# CACHE NOTE: this file is digested into run_id (see
+#   src/ingestion/base.py::DataLoader._digest_run_inputs). Editing it
+#   changes run_id and triggers fresh preprocessing on the next run.
+
+# --- supervisor's verbatim examples (v1) ---------------------------------
+participant
+control
+outcome
+
+# --- generic nouns observed in the polluted community (v1) -----------------
+object
+place
+question
+relation
+order
+way
+direction
+condition
+addition
+
+# --- generic abstract nouns common in academic writing (v1) ----------------
+people
+individual
+thing
+person
+case
+context
+background
+issue
+problem
+
+# --- measurement-related filler (v1) ---------------------------------------
+measurement
+indicator
+metric
+
+# --- mid-frequency filler from the document-frequency printout (v2) --------
+#   5-15% of papers each; rank highly but are not substantive as network hubs
+time
+theory
+turn
+work
+use
+practice
+resource
+account
+decision
+part
+contrast
+everyday_life
+trading
+
+# --- exact-only drops (v3): remove the bare concept, keep compounds ---------
+=academic
+=marketing_science
+=management_journal
+=recent_year
+=considerable_attention
+=new_avenue
+=limited
+=right
+
+# ---------------------------------------------------------------------------
+# Section 2 — Relational and attribute nouns (added 2026-09-08, corpus v4)
+#
+# WHY
+#   On the v4 concept network these nouns behave as connectors: they sit in
+#   few documents but are linked to a large share of the other concepts,
+#   because each mention pairs them with whatever the paper is about. Their
+#   network degree divided by their document frequency is 2.5–5 ("dimension"
+#   90/20, "impact" 75/15, "focus" 69/14, "need" 70/15), against 0.4–1.1 for
+#   topical concepts ("creativity" 59/154, "flow" 73/107, "materialism" 45/41).
+#   They denote a relation or an attribute ("the impact of", "a dimension of",
+#   "the nature of") rather than a theme. Domain nouns that also connect
+#   widely — feedback, task, activity, reward, team, culture, self — are
+#   deliberately kept.
+#
+# EFFECT (30 seeds, v4 graph, measured before adoption)
+#   Louvain modularity 0.220 → 0.267, pairwise ARI 0.46 → 0.61;
+#   Leiden   modularity 0.226 → 0.275, pairwise ARI 0.49 → 0.68;
+#   modal community count 5 (21 of 30 Leiden seeds).
+#   Applies to the co-occurrence track only; the topic models still see
+#   these words.
+# ---------------------------------------------------------------------------
+impact
+focus
+characteristic
+need
+dimension
+nature
+concept
+role
+application
+state
+benefit
+situation
+driver
+success
+development
+sense
+evaluation
+choice
+effort
+understanding
+response
+expectation
+day
+student
+access
+efficiency

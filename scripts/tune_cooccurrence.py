@@ -3,8 +3,10 @@
 Co-occurrence quality has no single c_v-style metric. Instead we score each
 grid cell on a composite of three signals from the constructed graph:
 
-  modularity Q             — Newman–Girvan modularity of the Louvain partition
-                             (≥ 0.4 ⇒ clear community structure)
+  modularity Q             — Newman–Girvan modularity of the reported partition
+                             (Leiden, medoid of the production seed set; ≥ 0.4 ⇒
+                             clear community structure). Also reported per cell:
+                             stability_ari, the medoid's mean ARI to the other seeds.
   mean_cohesion_quality    — mean over communities of
                              (intra_cosine − nearest_external_cosine)
                              on the PPMI cosine matrix (Jurafsky & Martin
@@ -64,6 +66,13 @@ DATASET_PRESETS = {
     "csikszentmihalyi": (
         "config/base.yaml",
         "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated.csv",
+        "config/sources/scopus.yaml", "scopus",
+    ),
+    # v4 corpus (2026-09-08). Run as a sensitivity check: the production
+    # values are documented defaults, not tuned; see cooccurrence.yaml.
+    "csikszentmihalyi_v4": (
+        "config/base.yaml",
+        "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated_v4.csv",
         "config/sources/scopus.yaml", "scopus",
     ),
 }
@@ -127,12 +136,12 @@ def main(dataset: str) -> None:
     from src.config import get_settings, load_source_config
     from src.ingestion.base import ProcessedCorpus
     from src.text_mining.cooccurrence import (
+        ConceptClustering,
         ConceptExtractor,
         compute_concept_similarity,
         community_cohesion_separation,
     )
     import networkx as nx
-    import community as community_louvain
 
     settings = get_settings(config_path)
     src_cfg = load_source_config(src_cfg_path)
@@ -224,16 +233,23 @@ def main(dataset: str) -> None:
             })
             continue
 
-        # Louvain
-        partition = community_louvain.best_partition(
-            sub, weight="pmi_score", random_state=42, resolution=res
+        # The reported partition: Leiden, medoid over the production seed set
+        # (config/models/cooccurrence.yaml: partition_selection=medoid,
+        # n_partition_seeds). Scored exactly as the pipeline reports it, so the
+        # grid compares what the report would show for each cell. Until
+        # 2026-09-10 this was a single Louvain run at seed 42.
+        cell_cfg = {**base_cfg, "louvain_resolution": res,
+                    "community_algorithm": "leiden", "main_algorithm": "leiden",
+                    "partition_selection": "medoid"}
+        clusterer = ConceptClustering(cell_cfg, settings)
+        partition, cands = clusterer._medoid_leiden_partition(
+            sub, base_seed=settings.reproducibility.random_seed
         )
         try:
-            modularity = community_louvain.modularity(
-                partition, sub, weight="pmi_score"
-            )
+            modularity = ConceptClustering._modularity(sub, partition, res)
         except Exception:
             modularity = float("nan")
+        stability_ari = float(cands["mean_ari"][cands["selected_index"]])
         n_comm = len(set(partition.values()))
         sizes = pd.Series(list(partition.values())).value_counts()
         avg_size = float(sizes.mean())
@@ -266,6 +282,7 @@ def main(dataset: str) -> None:
             "n_nodes": n_nodes, "n_edges": n_edges,
             "n_communities": n_comm, "avg_comm_size": round(avg_size, 1),
             "modularity": round(modularity, 4),
+            "stability_ari": round(stability_ari, 4),
             "mean_intra_cosine": round(mean_intra, 4),
             "mean_cohesion_quality": round(mean_quality, 4),
             "readability": round(readability, 3),
@@ -294,8 +311,10 @@ def main(dataset: str) -> None:
         "",
         "`score = modularity × max(0, mean_cohesion_quality) × readability`",
         "",
-        "- **modularity** — Newman–Girvan Q of the Louvain partition; "
-        "≥ 0.4 = clear community structure.",
+        "- **modularity** — Newman–Girvan Q of the reported partition (Leiden, medoid of "
+        "the production seed set); ≥ 0.4 = clear community structure.",
+        "- **stability_ari** — mean Adjusted Rand Index of the medoid to the other seeded "
+        "runs of the same cell (the pipeline's stability diagnostic); reported, not scored.",
         "- **mean_cohesion_quality** — mean over communities of "
         "(intra_cosine − nearest_external_cosine) on the PPMI cosine matrix; "
         "higher = communities are internally tight and externally distinct.",

@@ -66,6 +66,36 @@ DATASET_PRESETS: dict[str, tuple[str, str, str, str]] = {
         "config/sources/scopus.yaml",
         "scopus",
     ),
+    # Corrected corpus (2026-09-03) — see scripts/run_pipeline.py DATASET_PRESETS
+    # for the change list. v1 above is kept so the approved run stays resolvable.
+    "csikszentmihalyi_v2": (
+        "config/base.yaml",
+        "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated_v2.csv",
+        "config/sources/scopus.yaml",
+        "scopus",
+    ),
+    # v2 + 14 hand-recovered abstracts (2026-09-08); see run_pipeline.py preset.
+    "csikszentmihalyi_v3": (
+        "config/base.yaml",
+        "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated_v3.csv",
+        "config/sources/scopus.yaml",
+        "scopus",
+    ),
+    # Corrected citation check + dedup key (2026-09-08); see run_pipeline.py preset.
+    "csikszentmihalyi_v4": (
+        "config/base.yaml",
+        "data/raw/csikszentmihalyi_source_enhanced/csikszentmihalyi_curated_v4.csv",
+        "config/sources/scopus.yaml",
+        "scopus",
+    ),
+    # Wilden (2018) replication corpus rebuilt from Scopus (2026-09-09): curated by
+    # scripts/curate_wilden.py; own models directory via config/wilden_scopus.yaml.
+    "wilden_scopus": (
+        "config/wilden_scopus.yaml",
+        "data/raw/wilden_scopus_curated/wilden_scopus_curated.csv",
+        "config/sources/scopus.yaml",
+        "scopus",
+    ),
 }
 
 
@@ -126,6 +156,6 @@ def resolve_run_id(dataset: str) -> tuple[str, Any, Any]:
 # ``run_bertopic_variant.py`` cannot silently diverge.
 BERTOPIC_TUNE_GRID: dict[str, list[int]] = {
     "min_cluster_size": [10, 15, 20, 25],
-    "n_neighbors":      [10, 15, 20],
-    "min_samples":      [3, 5],
+    "n_neighbors":      [10, 15, 20, 30, 50],   # 30 and 50 added 2026-09-10: the production
+    "min_samples":      [3, 5],                  # cell is n_neighbors=50 (seed-sweep evidence)
 }

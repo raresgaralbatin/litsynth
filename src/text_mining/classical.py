@@ -218,10 +218,11 @@ class ClassicalSettings(BaseModel):
 class TFIDFResult:
     """Output of build_tfidf()."""
 
-    matrix: scipy.sparse.csr_matrix      # shape (n_docs, n_features)
+    matrix: scipy.sparse.csr_matrix      # shape (n_docs, n_features), TF-IDF (NMF, LSA)
     feature_names: list[str]             # vocabulary, same order as matrix columns
     uid_order: list[str]                 # document UIDs, same order as matrix rows
     vectorizer: Any                      # fitted TfidfVectorizer (sklearn)
+    count_matrix: scipy.sparse.csr_matrix | None = None  # raw term counts, same vocabulary/order (LDA)
 
 
 @dataclass
@@ -339,11 +340,30 @@ class ClassicalTopicModel:
         top_terms = [(feature_names[i], round(float(mean_tfidf[i]), 4)) for i in top_idx]
         logger.info("Top 20 terms by mean TF-IDF: %s", top_terms)
 
+        # Raw term counts over the SAME vocabulary and column order, for LDA.
+        # LDA is a generative model of counts; NMF and LSA keep the TF-IDF
+        # matrix. Fixing the vocabulary to the fitted TF-IDF vocabulary keeps
+        # feature_names valid for both matrices.
+        from sklearn.feature_extraction.text import CountVectorizer
+
+        count_vectorizer = CountVectorizer(
+            tokenizer=str.split,
+            token_pattern=None,
+            vocabulary=vectorizer.vocabulary_,
+            ngram_range=tuple(cfg.ngram_range),
+        )
+        count_matrix = count_vectorizer.fit_transform(texts).tocsr()
+        logger.info(
+            "Count matrix for LDA: shape=%s, total tokens=%d",
+            count_matrix.shape, int(count_matrix.sum()),
+        )
+
         return TFIDFResult(
             matrix=matrix.tocsr(),
             feature_names=feature_names,
             uid_order=uid_order,
             vectorizer=vectorizer,
+            count_matrix=count_matrix,
         )
 
     # ------------------------------------------------------------------
@@ -520,7 +540,13 @@ class ClassicalTopicModel:
                     random_state=seed,
                     n_jobs=cfg_lda.n_jobs,
                 )
-                model.fit(tfidf.matrix)
+                # LDA is a model of word COUNTS. Fitting it on the L2-normalised
+                # TF-IDF matrix (as this code did until 2026-09-08) hands it
+                # documents whose "length" is ~1, so the variational posterior
+                # barely leaves the Dirichlet prior — that was why LDA scored
+                # far below NMF. Counts are built over the same vocabulary
+                # (build_tfidf); TF-IDF stays the input for NMF and LSA.
+                model.fit(tfidf.count_matrix)
                 top_words = self._get_top_words(
                     model.components_, tfidf.feature_names, cfg_coh.topn
                 )
@@ -557,8 +583,8 @@ class ClassicalTopicModel:
             random_state=self.seed,
             n_jobs=cfg_lda.n_jobs,
         )
-        final_model.fit(tfidf.matrix)
-        doc_topic_matrix = final_model.transform(tfidf.matrix)
+        final_model.fit(tfidf.count_matrix)
+        doc_topic_matrix = final_model.transform(tfidf.count_matrix)
         top_words = self._get_top_words(
             final_model.components_, tfidf.feature_names, cfg_coh.topn
         )
@@ -567,7 +593,7 @@ class ClassicalTopicModel:
         )
 
         # Perplexity (lower is better — not coherence, but standard LDA diagnostic)
-        perplexity = final_model.perplexity(tfidf.matrix)
+        perplexity = final_model.perplexity(tfidf.count_matrix)
         logger.info("LDA final model perplexity: %.2f", perplexity)
 
         return ClassicalResult(
@@ -1272,6 +1298,9 @@ def save_classical_outputs(
     # TF-IDF matrix (scipy npz — reproducible, no pickling)
     scipy.sparse.save_npz(str(output_dir / "tfidf_matrix.npz"), tfidf.matrix)
     logger.info("Saved tfidf_matrix.npz")
+    if tfidf.count_matrix is not None:
+        scipy.sparse.save_npz(str(output_dir / "count_matrix.npz"), tfidf.count_matrix)
+        logger.info("Saved count_matrix.npz (LDA input, same vocabulary)")
 
     (output_dir / "tfidf_feature_names.json").write_text(
         json.dumps(tfidf.feature_names, indent=2, ensure_ascii=False)

@@ -1,0 +1,130 @@
+# Concept-level stop list for the co-occurrence track (Track A) ONLY — WILDEN (March 1991) corpus.
+#
+# Derived 2026-09-12 from concept_stoplist.txt by the per-corpus procedure of report
+# Section 4.5.3: Section 1 (generic academic hubs) is shared, minus entries the reference
+# study itself lists as concepts of this literature; Section 2 (relational and attribute
+# nouns) is recomputed on this corpus's own concept network by the same
+# degree-over-document-frequency rule.
+#
+# WHY A SEPARATE FILE
+#   The global list (stopwords.txt) is applied at tokenisation and therefore
+#   reaches every method: co-occurrence, NMF/LDA/LSA and BERTopic's keyword
+#   vectoriser. The words below are generic *hubs* in a concept network —
+#   they connect to everything and flatten modularity — but several of them
+#   are legitimate content words for a topic model ("work", "time",
+#   "practice", "individual" all appear in NMF top-10 lists). So they are
+#   removed from the concept vocabulary only, after noun-phrase extraction.
+#
+# PROVENANCE
+#   Consolidated 2026-09-03 from EXTRA_STOPWORDS_V1/V2/V3 + EXACT_DROP_V3 in
+#   scripts/run_cooccurrence_variant.py (the `clean_v3` / `combined_v3`
+#   variants, see data/outputs/*/cooccurrence_variants_comparison.md). The
+#   geographic and academic-residue entries from those lists were promoted
+#   to the GLOBAL list instead (scripts/build_stopwords.py, section
+#   "Promoted from concept filters") because they are not content for any
+#   method. Publisher names are handled at the source: the copyright trailer
+#   is cut from the abstract text (preprocessing.strip_copyright_trailer).
+#
+# FORMAT
+#   one entry per line; lowercase; '#' starts a comment.
+#   plain entry   -> PART match: drop any concept equal to it OR containing it
+#                    as an underscore-separated part ("participant" also drops
+#                    "participant_observation").
+#   =entry        -> EXACT match only: drop the concept if it is exactly this
+#                    string; leave longer concepts containing it alone
+#                    ("=academic" drops "academic" but keeps
+#                    "academic_performance").
+#
+# CACHE NOTE: this file is digested into run_id (see
+#   src/ingestion/base.py::DataLoader._digest_run_inputs). Editing it
+#   changes run_id and triggers fresh preprocessing on the next run.
+
+# --- supervisor's verbatim examples (v1) ---------------------------------
+participant
+# control  <- returned for this corpus: the reference study lists it as a concept (resources: Table 1; control: Appendix A5)
+outcome
+
+# --- generic nouns observed in the polluted community (v1) -----------------
+object
+place
+question
+relation
+order
+way
+direction
+condition
+addition
+
+# --- generic abstract nouns common in academic writing (v1) ----------------
+people
+individual
+thing
+person
+case
+context
+background
+issue
+problem
+
+# --- measurement-related filler (v1) ---------------------------------------
+measurement
+indicator
+metric
+
+# --- mid-frequency filler from the document-frequency printout (v2) --------
+#   5-15% of papers each; rank highly but are not substantive as network hubs
+time
+theory
+turn
+work
+use
+practice
+# resource  <- returned for this corpus: the reference study lists it as a concept (resources: Table 1; control: Appendix A5)
+account
+decision
+part
+contrast
+everyday_life
+trading
+
+# --- exact-only drops (v3): remove the bare concept, keep compounds ---------
+=academic
+=marketing_science
+=management_journal
+=recent_year
+=considerable_attention
+=new_avenue
+=limited
+=right
+
+# ---------------------------------------------------------------------------
+# Section 2 — Relational and attribute nouns (Wilden corpus, computed 2026-09-12)
+#
+# RULE (the same as for the flow corpus): on the corpus's concept network built without
+#   any concept list (300 concepts, run e84b8e1cb59d token stream), a concept is a
+#   connector when its network degree divided by its document frequency is >= 2.5.
+#   40 concepts qualify. Of these, the entries below denote a relation or an attribute
+#   rather than a theme. Domain nouns that also connect widely are deliberately kept
+#   (economic, country, mode, enterprise, boundary, task, model, unit, combination,
+#   paradox, variety, adoption, design, discipline, subsidiary, depth, government,
+#   business_model, stakeholder, behaviour, scope, transformation, competency), and so
+#   are connectors that the reference study lists as concepts of this literature
+#   (role: Appendix A5; choice and production: its exploitation dictionary).
+#   Three qualifying connectors (case 123/32, issue 122/39, question 117/38) are
+#   already in the shared Section 1. Degrees and frequencies of the entries:
+#   dimension 115/26, importance 114/27, function 99/25, situation 86/25,
+#   element 90/29, nature 115/41, characteristic 126/50, effort 103/41,
+#   perspective 110/43, tool 86/26, effectiveness 90/33, concept 122/49.
+# ---------------------------------------------------------------------------
+dimension
+importance
+function
+situation
+element
+nature
+characteristic
+effort
+perspective
+tool
+effectiveness
+concept

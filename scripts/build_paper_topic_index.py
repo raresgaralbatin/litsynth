@@ -66,6 +66,7 @@ def _resolve_run_id(dataset: str) -> str:
 
 # Column widths (chars) for the Excel sheet.
 _EXCEL_COL_WIDTHS: dict[str, int] = {
+    "paper_id":               9,
     "uid":                   34,
     "title":                 58,
     "authors":               38,
@@ -110,6 +111,77 @@ def _load_papers(run_id: str) -> pd.DataFrame:
 
     df["authors"] = df["authors"].apply(_join)
     return df[["uid", "title", "year", "authors", "doi"]]
+
+
+def _norm_title(s: object) -> str:
+    """Lowercase alphanumeric-only title key for fallback matching."""
+    return "".join(ch for ch in str(s).lower() if ch.isalnum())
+
+
+def _assign_paper_ids(
+    papers: pd.DataFrame, raw_csv: Path, out_base: Path
+) -> pd.DataFrame:
+    """Add a `paper_id` column = 1-based row number in the canonical raw CSV.
+
+    The supervisor cross-references paper #N between this pipeline's outputs
+    and the teammate's bibliometric outputs; both sides share the SAME
+    citation-ranked CSV, so the row number is the ID contract. The raw CSV
+    is never modified (that would change the run_id hash) — instead a
+    sidecar copy with the paper_id column is written to the run folder.
+
+    Papers are matched by normalised DOI first, then normalised title.
+    Raw rows dropped at ingestion (duplicates) keep their ID in the sidecar
+    but have no output rows; that is expected and reported.
+    """
+    raw = pd.read_csv(raw_csv)
+    raw.insert(0, "paper_id", range(1, len(raw) + 1))
+
+    sidecar = out_base / f"{raw_csv.stem}_with_ids.csv"
+    raw.to_csv(sidecar, index=False)
+    print(f"  wrote {sidecar.relative_to(project_root)} ({len(raw)} rows)")
+
+    doi_col = "DOI" if "DOI" in raw.columns else "doi"
+    title_col = "Title" if "Title" in raw.columns else "title"
+    # key → ALL raw row ids with that key. The corpus contains near-duplicate
+    # rows (case-differing DOIs, EID-record + DOI-record of the same paper)
+    # that survive ingestion dedup, so a key can map to several rows. Each
+    # raw id is consumed at most once (one-to-one), giving every output row
+    # a distinct paper_id.
+    doi_to_ids: dict[str, list[int]] = {}
+    title_to_ids: dict[str, list[int]] = {}
+    for pid, d, t in zip(raw["paper_id"], raw[doi_col], raw[title_col]):
+        dk = str(d).strip().lower()
+        if dk and dk != "nan":
+            doi_to_ids.setdefault(dk, []).append(pid)
+        tk = _norm_title(t)
+        if tk:
+            title_to_ids.setdefault(tk, []).append(pid)
+
+    used: set[int] = set()
+
+    def _take(candidates: list[int]) -> object:
+        for pid in candidates:
+            if pid not in used:
+                used.add(pid)
+                return pid
+        return None
+
+    def _lookup(row: pd.Series) -> object:
+        dk = str(row["doi"]).strip().lower()
+        if dk and dk != "nan":
+            pid = _take(doi_to_ids.get(dk, []))
+            if pid is not None:
+                return pid
+        return _take(title_to_ids.get(_norm_title(row["title"]), []))
+
+    papers = papers.copy()
+    papers.insert(0, "paper_id", papers.apply(_lookup, axis=1).astype("Int64"))
+    n_missing = int(papers["paper_id"].isna().sum())
+    print(
+        f"  paper_id assigned: {len(papers) - n_missing}/{len(papers)} matched"
+        + (f" — {n_missing} UNMATCHED (inspect manually!)" if n_missing else "")
+    )
+    return papers
 
 
 def _write_excel(df: pd.DataFrame, path: Path) -> None:
@@ -160,8 +232,12 @@ def _save_classical_papers(papers: pd.DataFrame, classical_dir: Path) -> None:
         if not dt_path.exists():
             continue
         dt = pd.read_parquet(dt_path)
-        merged = dt.merge(papers[["uid", "title", "authors"]], on="uid", how="left")
-        cols = ["uid", "title", "authors", "year", "topic_id", "topic_label", "topic_prob"]
+        id_cols = ["paper_id"] if "paper_id" in papers.columns else []
+        merged = dt.merge(
+            papers[id_cols + ["uid", "title", "authors"]], on="uid", how="left"
+        )
+        cols = id_cols + ["uid", "title", "authors", "year",
+                          "topic_id", "topic_label", "topic_prob"]
         cols = [c for c in cols if c in merged.columns]
         out_path = classical_dir / f"{method}_papers.csv"
         (
@@ -177,8 +253,11 @@ def _save_bertopic_papers(papers: pd.DataFrame, bertopic_dir: Path) -> None:
     if not dt_path.exists():
         return
     dt = pd.read_parquet(dt_path)
-    merged = dt.merge(papers[["uid", "title", "authors"]], on="uid", how="left")
-    cols = [
+    id_cols = ["paper_id"] if "paper_id" in papers.columns else []
+    merged = dt.merge(
+        papers[id_cols + ["uid", "title", "authors"]], on="uid", how="left"
+    )
+    cols = id_cols + [
         "uid", "title", "authors", "year",
         "topic_id", "topic_label_auto", "topic_label_llm",
         "topic_probability", "is_outlier",
@@ -198,8 +277,9 @@ def _save_cooccurrence_papers(
 ) -> None:
     """Derive a primary community per paper from token-membership.
 
-    Track A clusters CONCEPTS, not papers.  Primary community = the Louvain
-    community to which the largest number of a paper's filtered tokens belong.
+    Track A clusters CONCEPTS, not papers.  Primary community = the community of
+    the reported partition (cooccurrence/community_membership.csv) to which the
+    largest number of a paper's filtered tokens belong.
     n_concepts_in_primary / total_concepts_matched is included so the
     strength of assignment can be judged.
     """
@@ -218,21 +298,37 @@ def _save_cooccurrence_papers(
         )
         return
 
-    import networkx as nx
-    import community as community_louvain  # python-louvain
+    membership_path = cooccurrence_dir / "community_membership.csv"
+    if membership_path.exists():
+        # The reported partition, written by cooccurrence.save_outputs(). This is
+        # the only correct source: the reported partition is the Leiden medoid
+        # over seeded runs, which no re-run of a clustering call reproduces.
+        mem = pd.read_csv(membership_path)
+        partition: dict[str, int] = dict(zip(mem["concept"], mem["community_id"].astype(int)))
+        community_names: dict[int, str] = dict(
+            zip(mem["community_id"].astype(int), mem["community_name"])
+        )
+    else:
+        # Legacy runs (before 2026-09-10) did not persist the partition. Re-running
+        # Louvain here reproduces the *comparison* partition, not the reported
+        # Leiden medoid, so the result is flagged loudly rather than silently used.
+        import networkx as nx
+        import community as community_louvain  # python-louvain
 
-    g = nx.read_gexf(str(gexf_path))
-
-    # Re-run Louvain at the canonical seed so the partition matches what the
-    # cooccurrence module uses (random_state=42, weight="pmi_score").
-    partition = community_louvain.best_partition(
-        g, weight="pmi_score", random_state=42
-    )
-    community_names: dict[int, str] = {}
-    for cid in sorted(set(partition.values())):
-        members = [n for n, c in partition.items() if c == cid]
-        wd = dict(g.subgraph(members).degree(weight="pmi_score"))
-        community_names[cid] = max(wd, key=wd.__getitem__) if wd else f"c{cid}"
+        print(
+            "  [WARNING] cooccurrence/community_membership.csv missing — falling back to a "
+            "Louvain re-run at seed 42, which is NOT the reported partition. Re-run the "
+            "cooccurrence step of this run to regenerate the membership file."
+        )
+        g = nx.read_gexf(str(gexf_path))
+        partition = community_louvain.best_partition(
+            g, weight="pmi_score", random_state=42
+        )
+        community_names = {}
+        for cid in sorted(set(partition.values())):
+            members = [n for n, c in partition.items() if c == cid]
+            wd = dict(g.subgraph(members).degree(weight="pmi_score"))
+            community_names[cid] = max(wd, key=wd.__getitem__) if wd else f"c{cid}"
 
     tokenized: dict[str, list[str]] = json.loads(tokenized_path.read_text())
 
@@ -260,7 +356,8 @@ def _save_cooccurrence_papers(
             })
 
     df = pd.DataFrame(rows).merge(papers, on="uid", how="left")
-    cols = [
+    id_cols = ["paper_id"] if "paper_id" in papers.columns else []
+    cols = id_cols + [
         "uid", "title", "authors", "year",
         "primary_community", "primary_community_id",
         "n_concepts_in_primary", "total_concepts_matched",
@@ -345,9 +442,12 @@ def _build_combined_methods_table(papers: pd.DataFrame, out_base: Path) -> None:
             "bertopic_topic_prob", "bertopic_is_outlier"]]
         merged = merged.merge(bt, on="uid", how="left")
 
-    # Sort by LDA topic first (most interpretable grouping for manual review),
-    # then by LDA probability desc so the most representative paper comes first.
-    if "lda_topic_id" in merged.columns:
+    # Sort by paper_id when present so the table's row order matches the
+    # shared citation-ranked CSV (the supervisor's cross-reference contract).
+    # Otherwise fall back to the historical LDA grouping.
+    if "paper_id" in merged.columns:
+        merged = merged.sort_values("paper_id", na_position="last")
+    elif "lda_topic_id" in merged.columns:
         merged = merged.sort_values(
             ["lda_topic_id", "lda_topic_prob"], ascending=[True, False]
         )
@@ -370,13 +470,15 @@ def _build_combined_methods_table(papers: pd.DataFrame, out_base: Path) -> None:
 # Top-level runner
 # ---------------------------------------------------------------------------
 
-def process_run(run_id: str) -> None:
+def process_run(run_id: str, ids_from: Path | None = None) -> None:
     out_base = project_root / "data" / "outputs" / run_id
     if not out_base.exists():
         raise SystemExit(f"No run at {out_base}")
     print(f"\n[{run_id}]")
 
     papers = _load_papers(run_id)
+    if ids_from is not None:
+        papers = _assign_paper_ids(papers, ids_from, out_base)
     _save_papers_index(papers, out_base)
 
     if (out_base / "classical").exists():
@@ -405,15 +507,29 @@ def main() -> None:
         "--all", action="store_true",
         help="Process all known dataset presets",
     )
+    parser.add_argument(
+        "--ids-from", type=Path, default=None,
+        help="Canonical raw CSV whose 1-based row numbers become paper_id "
+             "in every output table (plus a *_with_ids.csv sidecar). "
+             "Auto-derived from the dataset preset when the preset's raw "
+             "file is a CSV; pass explicitly for --run-id.",
+    )
     args = parser.parse_args()
+
+    def _preset_csv(ds: str) -> Path | None:
+        """Raw CSV for a preset, if the preset's raw file IS a csv."""
+        raw = project_root / DATASET_PRESETS[ds][1]
+        return raw if raw.suffix == ".csv" else None
 
     if args.all:
         for ds in sorted(DATASET_PRESETS.keys()):
-            process_run(_resolve_run_id(ds))
+            process_run(_resolve_run_id(ds),
+                        ids_from=args.ids_from or _preset_csv(ds))
     elif args.run_id:
-        process_run(args.run_id)
+        process_run(args.run_id, ids_from=args.ids_from)
     elif args.dataset:
-        process_run(_resolve_run_id(args.dataset))
+        process_run(_resolve_run_id(args.dataset),
+                    ids_from=args.ids_from or _preset_csv(args.dataset))
     else:
         parser.error("Provide --dataset, --run-id, or --all")
 

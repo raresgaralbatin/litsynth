@@ -260,15 +260,20 @@ def plot_dynamic_bertopic(
     # Build plotly figure from the topics_over_time DataFrame
     # (same as BERTopic's visualize_topics_over_time but we control labels)
     topic_ids = sorted(tot["Topic"].unique())
-    colors = px.colors.qualitative.Plotly
+    # Colors MUST match the static BERTopic outputs (barchart / scatter /
+    # wordclouds), which map topic_id → PALETTE via the shared helper.
+    from src.visualization.topic_plots import topic_color_map_from_ids
+    color_map = topic_color_map_from_ids(
+        {int(t) for t in topic_ids} | {int(t) for t in result.topic_labels}
+    )
 
     fig = go.Figure()
-    for i, tid in enumerate(topic_ids):
+    for tid in topic_ids:
         if tid == -1:
             continue
         subset = tot[tot["Topic"] == tid]
         label = result.topic_labels.get(int(tid), f"Topic {tid}")
-        color = colors[i % len(colors)]
+        color = color_map[int(tid)]
         fig.add_trace(go.Scatter(
             x=subset["Timestamp"].tolist(),
             y=subset["Frequency"].tolist(),

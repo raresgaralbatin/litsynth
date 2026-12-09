@@ -15,7 +15,6 @@ Verified against: Scopus_13.05.2026_Referenced Csikszentmihalyi.csv
 
 from __future__ import annotations
 
-import hashlib
 import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator
@@ -42,25 +41,13 @@ class ScopusLoader(DataLoader):
     def compute_run_id(self, path: Path, config_path: Path) -> str:
         """Stable 12-char run_id.
 
-        Digests:
-          - source config YAML bytes
-          - source data file bytes
-          - src/preprocessing/stopwords.txt bytes
-          - src/preprocessing/stopwords_keep.txt bytes (if present)
-
-        Stopword files are included so editing them deterministically
-        produces a new run_id, bypasses the ProcessedCorpus cache, and
-        forces fresh preprocessing on the next pipeline invocation.
+        See DataLoader._digest_run_inputs for the full list of digested
+        inputs (source config, data file, all stop-word files, preprocessing
+        settings, and every config/models/*.yaml).
         """
-        config_bytes = config_path.read_bytes()
-        file_bytes = path.read_bytes()
-        stop_bytes = self.settings.paths.stopwords.read_bytes()
-        keep_path = self.settings.paths.stopwords_keep
-        keep_bytes = keep_path.read_bytes() if keep_path.exists() else b""
-        digest = hashlib.sha256(
-            config_bytes + file_bytes + stop_bytes + keep_bytes
-        ).hexdigest()
-        return digest[:12]
+        # Digest contract lives in DataLoader._digest_run_inputs (base.py) so
+        # every adapter identifies a run the same way.
+        return self._digest_run_inputs(config_path, path.read_bytes())
 
     def load(self, path: Path) -> list[Paper]:
         """Load all papers from a Scopus CSV or XLSX export.

@@ -60,6 +60,9 @@ class TemporalSettings:
     nr_bins: int = 10
     global_tuning: bool = True
     evolution_tuning: bool = True
+    # Explicit (first_year, last_year) windows, inclusive; replace nr_bins when set.
+    windows: list[tuple[int, int]] = field(default_factory=list)
+    windows_by_dataset: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
 
     @classmethod
     def from_yaml(cls, path: Path) -> "TemporalSettings":
@@ -89,6 +92,9 @@ class TemporalSettings:
             nr_bins=int(db.get("nr_bins", 10)),
             global_tuning=bool(db.get("global_tuning", True)),
             evolution_tuning=bool(db.get("evolution_tuning", True)),
+            windows=[(int(a), int(b)) for a, b in (db.get("windows") or [])],
+            windows_by_dataset={str(k): [(int(a), int(b)) for a, b in (v or [])]
+                                for k, v in (db.get("windows_by_dataset") or {}).items()},
         )
 
 
@@ -123,6 +129,7 @@ class DynamicBERTopicResult:
     topic_labels: dict[int, str]           # topic_id → llm_label or label_auto
     nr_bins: int
     bin_edges: list[int]                   # approximate year boundaries of bins
+    windows: list[list[int]] = field(default_factory=list)   # explicit [first, last] windows, if used
 
 
 @dataclass
@@ -210,8 +217,10 @@ class TemporalAnalyzer:
         outputs_base: Path,
         processed_dir: Path,
         config_path: Path = Path("config/temporal.yaml"),
+        dataset: str | None = None,
     ) -> None:
         self.run_id = run_id
+        self.dataset = dataset
         self.outputs_base = outputs_base
         self.run_dir = outputs_base / run_id
         self.processed_dir = processed_dir
@@ -477,16 +486,30 @@ class TemporalAnalyzer:
         log.info("Loading BERTopic model from %s", model_path)
         topic_model = BERTopic.load(str(model_path))
 
-        log.info(
-            "Running topics_over_time on %d documents, nr_bins=%d",
-            len(abstracts), self.settings.nr_bins,
-        )
+        windows = sorted(self.settings.windows_by_dataset.get(self.dataset or "", []) or self.settings.windows)
+        if windows:
+            # Explicit windows: each document's timestamp becomes the first year
+            # of its window and BERTopic bins on the distinct timestamps
+            # (nr_bins=None), so the bins are exactly the configured windows.
+            for (a, b), (c, _) in zip(windows, windows[1:]):
+                if c != b + 1:
+                    raise ValueError(f"dynamic-topic windows must be contiguous: {windows}")
+            if min(years) < windows[0][0] or max(years) > windows[-1][1]:
+                raise ValueError(f"years {min(years)}-{max(years)} fall outside the windows {windows}")
+            starts = [a for a, _ in windows]
+            timestamps = [max(a for a in starts if a <= y) for y in years]
+            nr_bins = None
+            log.info("Running topics_over_time on %d documents, %d explicit windows %s",
+                     len(abstracts), len(windows), windows)
+        else:
+            timestamps, nr_bins = years, self.settings.nr_bins
+            log.info("Running topics_over_time on %d documents, nr_bins=%d", len(abstracts), nr_bins)
         tot = topic_model.topics_over_time(
             docs=abstracts,
-            timestamps=years,
+            timestamps=timestamps,
             global_tuning=self.settings.global_tuning,
             evolution_tuning=self.settings.evolution_tuning,
-            nr_bins=self.settings.nr_bins,
+            nr_bins=nr_bins,
         )
 
         # Build label map: prefer label_llm, fall back to label_auto
@@ -503,8 +526,9 @@ class TemporalAnalyzer:
         return DynamicBERTopicResult(
             topics_over_time_df=tot,
             topic_labels=topic_labels,
-            nr_bins=self.settings.nr_bins,
+            nr_bins=len(windows) if windows else self.settings.nr_bins,
             bin_edges=bin_edges,
+            windows=[list(w) for w in windows],
         )
 
     # ------------------------------------------------------------------

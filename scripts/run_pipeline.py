@@ -79,11 +79,89 @@ DATASET_PRESETS = {
         # standard grid winner (see data/tuning/bertopic_tuning_*.md).
         "bertopic_override": {"min_cluster_size": 20, "min_samples": 5, "n_neighbors": 20},
     },
+    "csikszentmihalyi_v2": {
+        # Corrected corpus (2026-09-03), produced by scripts/curate_csikszentmihalyi.py:
+        #   + drops the 26 records whose abstract is the Scopus placeholder
+        #     "[No abstract available]"
+        #   + drops ~11 near-duplicate records (same title + first author,
+        #     year ±1; legacy JSTOR vs publisher DOI, case-differing DOI,
+        #     DOI-less re-index), keeping the higher-cited record
+        #   + sorted by the canonical citation-rank spec so row number == paper_id
+        # The v1 preset above is kept untouched so run fed396d79c96 stays
+        # addressable for the before/after comparison (scripts/compare_runs.py).
+        "config": project_root / "config" / "base.yaml",
+        "data": project_root / "data" / "raw" / "csikszentmihalyi_source_enhanced"
+                / "csikszentmihalyi_curated_v2.csv",
+        "source_config": project_root / "config" / "sources" / "scopus.yaml",
+        "label": "CSIKSZENTMIHALYI (1975) — curated v2 (placeholder abstracts + near-duplicates removed)",
+        "loader": "scopus",
+        # Same tuned BERTopic parameters as v1 — the corpus change is small
+        # (−37 of 1,860 papers) and the comparison must hold the model fixed.
+        "bertopic_override": {"min_cluster_size": 20, "min_samples": 5, "n_neighbors": 20},
+    },
+    "csikszentmihalyi_v3": {
+        # v2 + abstract recovery (2026-09-08), produced by scripts/curate_csikszentmihalyi.py:
+        #   the 26 records Scopus exported without an abstract were looked up by
+        #   hand (publisher page, Crossref, OpenAlex, author upload); the 14 with
+        #   a real abstract are put back, the 12 without stay dropped. Audit
+        #   trail: data/curation/no_abstract_recovery.csv. The curated CSV gains
+        #   one column, "Abstract source", so provenance travels with the data.
+        # v1 and v2 presets are kept so runs fed396d79c96 and 5c6bc7b0990f
+        # stay addressable for scripts/compare_runs.py.
+        "config": project_root / "config" / "base.yaml",
+        "data": project_root / "data" / "raw" / "csikszentmihalyi_source_enhanced"
+                / "csikszentmihalyi_curated_v3.csv",
+        "source_config": project_root / "config" / "sources" / "scopus.yaml",
+        "label": "CSIKSZENTMIHALYI (1975) — curated v3 (v2 + 14 recovered abstracts)",
+        "loader": "scopus",
+        # Model held fixed across v1 → v2 → v3 so every difference is the corpus.
+        "bertopic_override": {"min_cluster_size": 20, "min_samples": 5, "n_neighbors": 20},
+    },
+    "csikszentmihalyi_v4": {
+        # Curation audit (2026-09-08): the v1–v3 citation regex missed >50
+        # misspellings of the surname and had wrongly excluded 358 citing
+        # records (83 in allowlisted journals); the near-duplicate key missed
+        # two pairs. Both rules corrected in scripts/curate_csikszentmihalyi.py;
+        # two more placeholder abstracts recovered. FT50 list unchanged (as
+        # supplied by the supervisor). v1–v3 presets kept for compare_runs.py.
+        "config": project_root / "config" / "base.yaml",
+        "data": project_root / "data" / "raw" / "csikszentmihalyi_source_enhanced"
+                / "csikszentmihalyi_curated_v4.csv",
+        "source_config": project_root / "config" / "sources" / "scopus.yaml",
+        "label": "CSIKSZENTMIHALYI (1975) — curated v4 (corrected citation check + dedup)",
+        "loader": "scopus",
+        # 2026-09-09: no override any more — the final BERTopic parameters
+        # (n_neighbors=50, min_cluster_size=20) live in config/models/bertopic.yaml,
+        # where the run identifier sees them. Earlier v4 runs (ad64e2c8fa1a,
+        # 25825d3c4a6b, 45b2eb8f2142) used the in-code override nn=20/mc=20.
+        "bertopic_override": None,
+    },
+    "wilden_scopus": {
+        # Wilden (2018) replication corpus rebuilt from Scopus (2026-09-08 export,
+        # curated by scripts/curate_wilden.py). Same preprocessing as base.yaml;
+        # its own models directory (config/models_wilden) carries the BERTopic
+        # parameters tuned for a ~4,700-abstract corpus (n_neighbors=30, mcs=50).
+        "config": project_root / "config" / "wilden_scopus.yaml",
+        "data": project_root / "data" / "raw" / "wilden_scopus_curated"
+                / "wilden_scopus_curated.csv",
+        "source_config": project_root / "config" / "sources" / "scopus.yaml",
+        "label": "WILDEN (March 1991) replication — Scopus secondary-document export, curated",
+        "loader": "scopus",
+        "bertopic_override": None,
+    },
 }
 COOC_CONFIG_PATH = project_root / "config" / "models" / "cooccurrence.yaml"
 CLASSICAL_CONFIG_PATH = project_root / "config" / "models" / "classical.yaml"
 BERTOPIC_CONFIG_PATH = project_root / "config" / "models" / "bertopic.yaml"
 EVAL_CONFIG_PATH = project_root / "config" / "evaluation.yaml"
+
+
+def _model_config_path(settings, name: str):
+    """Model YAML resolved from the base config's ``paths.model_configs`` (the
+    directory that the run identifier hashes), so each corpus can carry its own
+    model parameters; falls back to config/models/ for configs without the key."""
+    d = project_root / settings.paths.model_configs
+    return d / name if d.is_dir() else project_root / "config" / "models" / name
 TEMPORAL_CONFIG_PATH = project_root / "config" / "temporal.yaml"
 
 
@@ -131,7 +209,8 @@ def main(
 
     log.info("run_id:        %s", run_id)
     log.info("Papers:        %d", len(papers))
-    log.info("With abstract: %d", sum(1 for p in papers if p.abstract))
+    from src.preprocessing.pipeline import has_abstract
+    log.info("With abstract: %d", sum(1 for p in papers if has_abstract(p)))
     # Guard against fully-missing year metadata — crashes the pipeline
     # before any analysis if we naively call min()/max() on empty generators.
     years = [p.year for p in papers if p.year is not None]
@@ -181,7 +260,7 @@ def main(
         ConceptExtractor, ConceptClustering, save_outputs as save_cooc,
     )
 
-    with COOC_CONFIG_PATH.open() as f:
+    with _model_config_path(settings, "cooccurrence.yaml").open() as f:
         cooc_config = yaml.safe_load(f)
 
     # No corpus-size override here — cooccurrence.yaml uses corpus-proportional
@@ -218,7 +297,7 @@ def main(
         ClassicalTopicModel, save_classical_outputs,
     )
 
-    with CLASSICAL_CONFIG_PATH.open() as f:
+    with _model_config_path(settings, "classical.yaml").open() as f:
         classical_config = yaml.safe_load(f)
 
     classical_dir = output_base / "classical"
@@ -289,7 +368,7 @@ def main(
             BERTopicModel, save_outputs as save_bt,
         )
 
-        with BERTOPIC_CONFIG_PATH.open() as f:
+        with _model_config_path(settings, "bertopic.yaml").open() as f:
             bt_config = yaml.safe_load(f)
 
         # Apply per-dataset BERTopic overrides when provided. These are chosen

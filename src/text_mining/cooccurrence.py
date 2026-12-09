@@ -14,8 +14,9 @@ Pipeline:
   3. save_outputs(): GEXF, JSON, CSV, Parquet, HTML, PNG
 
 Reference:
-  Wilden et al. (2018), "Exploring Potential and Realized Absorptive Capacity
-  as Complementary Drivers of Entrepreneurial Success", MIS Quarterly (Appendix A2, A5).
+  Wilden, R., Hohberger, J., Devinney, T. M., & Lavie, D. (2018). "Revisiting
+  James March (1991): Whither Exploration and Exploitation?" SSRN 3266456
+  (Online Appendix A2 — Leximancer procedure; A5 — theme connectivity table).
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import networkx as nx
 import numpy as np
@@ -74,6 +75,40 @@ class CooccurrenceSettings(BaseModel):
     top_n_per_community: int = 10
     louvain_resolution: float = 1.0
 
+    # Apply src/preprocessing/concept_stoplist.txt after noun-phrase
+    # extraction. Generic network hubs ("work", "time", "participant", …)
+    # that flatten modularity but are still content for the topic models —
+    # hence NOT in the global stop list. Production adopted this on
+    # 2026-09-03 (the `clean_v3` variant treatment). Path comes from
+    # settings.paths.concept_stoplist and is digested into run_id.
+    apply_concept_stoplist: bool = False
+
+    # "louvain": python-louvain, matches the reference study (default).
+    # "leiden":  leidenalg (Traag, Waltman & van Eck 2019) as the main partition.
+    # "both":    Louvain main partition + a Leiden partition saved to
+    #            leiden_comparison.json with the ARI between the two.
+    community_algorithm: Literal["louvain", "leiden", "both"] = "louvain"
+    # Which of the two is the MAIN partition when community_algorithm == "both".
+    # Default "louvain" keeps the semantics of runs made before 2026-09-08;
+    # "leiden" makes Leiden the reported partition and Louvain the comparison.
+    main_algorithm: Literal["louvain", "leiden"] = "louvain"
+    # How the reported Leiden partition is chosen (main_algorithm == "leiden").
+    #   seed   — the single run at settings.reproducibility.random_seed.
+    #   medoid — run the base seed plus n_partition_seeds further seeds and
+    #            report the partition with the highest mean Adjusted Rand
+    #            Index to all the others: the most representative draw from
+    #            the distribution the seed induces (Good, de Montjoye & Clauset
+    #            2010 on modularity degeneracy). The stability statistics are
+    #            computed over the same runs. Since 2026-09-08.
+    partition_selection: Literal["seed", "medoid"] = "seed"
+    n_partition_seeds: int = 20
+
+    # Period windows [[start, end], ...] (inclusive years) for a coarse
+    # connectivity table matching the citation side's periodisation, so the
+    # two views can be shown on one time axis. Empty = skipped. Filled in
+    # once the teammate's window boundaries are known (2026-09-03).
+    period_windows: list[list[int]] = []
+
 
 # ---------------------------------------------------------------------------
 # Result dataclass
@@ -102,6 +137,11 @@ class CooccurrenceResult:
     cosine_concepts: list[str] = field(default_factory=list)
     # Louvain stability bootstrap, populated by ConceptClustering.cluster().
     stability: dict[str, Any] = field(default_factory=dict)
+    # Leiden comparison (community_algorithm == "both"): partition, modularity,
+    # ARI against the main partition, per-community top concepts.
+    leiden: dict[str, Any] = field(default_factory=dict)
+    # Connectivity aggregated to config.period_windows (None when no windows).
+    connectivity_windows_df: pd.DataFrame | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -175,6 +215,26 @@ class ConceptExtractor:
             "  %d candidate noun phrases before frequency filter.",
             len(concept_doc_freq),
         )
+
+        # Step 1b — concept-level stop list (co-occurrence track only).
+        # A concept is dropped if it IS a part-entry, CONTAINS a part-entry
+        # as an underscore-separated component ("participant_observation"),
+        # or equals an exact-entry ("=academic" drops "academic" but keeps
+        # "academic_performance"). Ported from the clean_v3 variant filter.
+        parts, exact = self._load_concept_stoplist()
+        if parts or exact:
+            n_before = len(concept_doc_freq)
+            concept_doc_freq = {
+                c: f for c, f in concept_doc_freq.items()
+                if c not in exact
+                and c not in parts
+                and not any(p in parts for p in c.split("_"))
+            }
+            logger.info(
+                "  concept stoplist (%s): dropped %d concepts (%d → %d).",
+                self.settings.paths.concept_stoplist,
+                n_before - len(concept_doc_freq), n_before, len(concept_doc_freq),
+            )
 
         # Filter by minimum document frequency (effective floor — corpus-aware)
         concept_doc_freq = {
@@ -283,6 +343,38 @@ class ConceptExtractor:
         )
 
         return graph
+
+    # ------------------------------------------------------------------
+    # Step 1b — concept-level stop list
+    # ------------------------------------------------------------------
+
+    def _load_concept_stoplist(self) -> tuple[set[str], set[str]]:
+        """Return (part_entries, exact_entries) from settings.paths.concept_stoplist.
+
+        Empty sets when ``apply_concept_stoplist`` is False. Raises if the
+        config asks for the list but the file is missing (fail loudly —
+        silently running without it would change results without a trace).
+        File format is documented in the file header: plain line = part
+        match, ``=entry`` = exact match, ``#`` = comment.
+        """
+        if not self.config.apply_concept_stoplist:
+            return set(), set()
+        path = self.settings.paths.concept_stoplist
+        if not path.exists():
+            raise FileNotFoundError(
+                f"apply_concept_stoplist=true but {path} does not exist."
+            )
+        parts: set[str] = set()
+        exact: set[str] = set()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            if s.startswith("="):
+                exact.add(s[1:].strip().lower())
+            else:
+                parts.add(s.lower())
+        return parts, exact
 
     # ------------------------------------------------------------------
     # Step 1 — noun phrase extraction
@@ -568,11 +660,59 @@ class ConceptClustering:
         Returns:
             CooccurrenceResult with all outputs.
         """
-        # Step 1 — Louvain community detection
-        logger.info("Step 1 (clustering): running Louvain community detection…")
-        partition, community_names = self._run_louvain(graph)
+        # Step 1 — community detection (Louvain by default; see
+        # CooccurrenceSettings.community_algorithm).
+        algo = self.config.community_algorithm
+        seed = self.settings.reproducibility.random_seed
+        # Main partition: Leiden when requested outright, or when "both" is
+        # configured with main_algorithm == "leiden" (since 2026-09-08).
+        main_is_leiden = algo == "leiden" or (
+            algo == "both" and self.config.main_algorithm == "leiden"
+        )
+        leiden_candidates: dict[str, Any] | None = None
+        if main_is_leiden:
+            if self.config.partition_selection == "medoid":
+                logger.info(
+                    "Step 1 (clustering): Leiden at %d seeds, reporting the medoid partition…",
+                    self.config.n_partition_seeds + 1,
+                )
+                partition, leiden_candidates = self._medoid_leiden_partition(graph, seed)
+            else:
+                logger.info("Step 1 (clustering): running Leiden community detection…")
+                partition = self._run_leiden(graph, seed=seed)
+            community_names = self._name_communities(graph, partition)
+        else:
+            logger.info("Step 1 (clustering): running Louvain community detection…")
+            partition, community_names = self._run_louvain(graph)
         n_communities = len(set(partition.values()))
         logger.info("  %d communities found.", n_communities)
+
+        # Step 1c — Leiden comparison partition (community_algorithm == "both").
+        # Louvain stays the main partition for comparability with the reference
+        # study; Leiden (Traag et al. 2019) guarantees connected communities,
+        # which Louvain does not. We record both and the ARI between them.
+        leiden_info: dict[str, Any] = {}
+        if algo == "both":
+            # The comparison partition is whichever algorithm is NOT the main one.
+            if main_is_leiden:
+                logger.info("Step 1c (clustering): Louvain comparison partition…")
+                c_partition, _ = self._run_louvain(graph)
+                main_name, cmp_name = "leiden", "louvain"
+            else:
+                logger.info("Step 1c (clustering): Leiden comparison partition…")
+                c_partition = self._run_leiden(graph, seed=seed)
+                main_name, cmp_name = "louvain", "leiden"
+            leiden_info = self._leiden_comparison(
+                graph, partition, c_partition, seed,
+                main_name=main_name, comparison_name=cmp_name,
+            )
+            logger.info(
+                "  %s (comparison): %d communities, modularity=%.4f; %s (main): %d, "
+                "modularity=%.4f; ARI(main, comparison)=%.3f",
+                cmp_name.capitalize(), leiden_info["n_communities"], leiden_info["modularity"],
+                main_name.capitalize(), leiden_info["main_n_communities"],
+                leiden_info["main_modularity"], leiden_info["ari_vs_main"],
+            )
 
         # Log community sizes
         size_counts: Counter = Counter(partition.values())
@@ -602,6 +742,17 @@ class ConceptClustering:
             len(connectivity_df),
             len(connectivity_df.columns),
         )
+        # Step 3b — the same measure over the citation side's period windows
+        # (recomputed per window, NOT averaged from the yearly table, so a
+        # window's value is the paper-weighted share exactly as per year).
+        connectivity_windows_df = self._compute_connectivity_windows(
+            corpus, partition, community_names
+        )
+        if connectivity_windows_df is not None:
+            logger.info(
+                "  Period-window connectivity: %d windows × %d communities.",
+                len(connectivity_windows_df), len(community_names),
+            )
 
         # Step 4 — community summaries (reuses the cached cosine matrix)
         logger.info("Step 4 (clustering): generating community summaries…")
@@ -615,12 +766,23 @@ class ConceptClustering:
         # different random seeds and reports the spread in n_communities,
         # modularity, and partition similarity (Adjusted Rand Index).
         # Cheap because Louvain on ≤200 nodes is <1s per run.
-        logger.info("Step 5 (clustering): bootstrap stability check (Louvain × seeds)…")
-        stability = bootstrap_louvain_stability(
-            graph, partition,
-            cosine=cosine_matrix, cosine_concepts=cosine_concepts,
-            n_runs=20, resolution=self.config.louvain_resolution,
-        )
+        if main_is_leiden and leiden_candidates is not None:
+            logger.info("Step 5 (clustering): stability over the %d seeded Leiden runs of step 1…",
+                        len(leiden_candidates["seeds"]))
+            stability = self._stability_from_candidates(graph, partition, leiden_candidates)
+        elif main_is_leiden:
+            logger.info("Step 5 (clustering): bootstrap stability check (Leiden × seeds)…")
+            stability = self._bootstrap_leiden_stability(
+                graph, partition, cosine=cosine_matrix, cosine_concepts=cosine_concepts,
+                n_runs=20,
+            )
+        else:
+            logger.info("Step 5 (clustering): bootstrap stability check (Louvain × seeds)…")
+            stability = bootstrap_louvain_stability(
+                graph, partition,
+                cosine=cosine_matrix, cosine_concepts=cosine_concepts,
+                n_runs=20, resolution=self.config.louvain_resolution,
+            )
         logger.info(
             "  n_communities: %.1f ± %.1f over %d runs; "
             "modularity: %.3f ± %.3f; mean ARI to main partition: %.3f",
@@ -641,7 +803,234 @@ class ConceptClustering:
             cosine_matrix=cosine_matrix,
             cosine_concepts=cosine_concepts,
             stability=stability,
+            leiden=leiden_info,
+            connectivity_windows_df=connectivity_windows_df,
         )
+
+    # ------------------------------------------------------------------
+    # Step 1 — Leiden (leidenalg) and shared helpers
+    # ------------------------------------------------------------------
+
+    def _run_leiden(self, graph: nx.Graph, seed: int | None = None) -> dict[str, int]:
+        """Leiden partition of the PPMI graph (Traag, Waltman & van Eck 2019).
+
+        Uses the authors' reference implementation (leidenalg) on an igraph
+        copy of the NetworkX graph. RBConfigurationVertexPartition with
+        ``resolution_parameter = louvain_resolution`` optimises the same
+        modularity objective as our Louvain call, so the two partitions are
+        comparable; at resolution 1.0 it is standard Newman–Girvan modularity.
+
+        networkx>=3.5 exposes ``nx.community.leiden_communities`` but has no
+        native implementation (it only dispatches to a backend), which is why
+        leidenalg + igraph are required. Returns concept → community_id.
+        """
+        try:
+            import igraph as ig
+            import leidenalg as la
+        except ImportError as exc:
+            raise ImportError(
+                "community_algorithm='leiden'/'both' needs leidenalg and igraph "
+                "(pyproject [viz] extra). Install: uv sync --extra viz   or   "
+                "pip install leidenalg igraph"
+            ) from exc
+
+        nodes = sorted(graph.nodes())          # deterministic vertex order
+        idx = {n: i for i, n in enumerate(nodes)}
+        edges = [(idx[u], idx[v]) for u, v in graph.edges()]
+        weights = [float(graph[u][v].get("pmi_score", 1.0)) for u, v in graph.edges()]
+        g = ig.Graph(n=len(nodes), edges=edges)
+        g.es["weight"] = weights
+        part = la.find_partition(
+            g,
+            la.RBConfigurationVertexPartition,
+            weights="weight",
+            resolution_parameter=self.config.louvain_resolution,
+            seed=seed if seed is not None else self.settings.reproducibility.random_seed,
+        )
+        return {nodes[i]: int(c) for i, c in enumerate(part.membership)}
+
+    @staticmethod
+    def _modularity(graph: nx.Graph, partition: dict[str, int], resolution: float) -> float:
+        """Newman modularity of an arbitrary partition, weight = pmi_score.
+
+        Computed with NetworkX for BOTH Louvain and Leiden so the two numbers
+        are on exactly the same definition (python-louvain and igraph each
+        have their own modularity routine).
+        """
+        groups: dict[int, set[str]] = defaultdict(set)
+        for node, cid in partition.items():
+            groups[cid].add(node)
+        return float(nx.community.modularity(
+            graph, list(groups.values()), weight="pmi_score", resolution=resolution,
+        ))
+
+    @staticmethod
+    def _name_communities(graph: nx.Graph, partition: dict[str, int]) -> dict[int, str]:
+        """Label each community by its highest weighted-degree member node."""
+        names: dict[int, str] = {}
+        for cid in sorted(set(partition.values())):
+            members = [n for n, c in partition.items() if c == cid]
+            wdeg = dict(graph.subgraph(members).degree(weight="pmi_score"))
+            names[cid] = max(wdeg, key=wdeg.__getitem__) if wdeg else f"community_{cid}"
+        return names
+
+    def _leiden_comparison(
+        self,
+        graph: nx.Graph,
+        main_partition: dict[str, int],
+        leiden_partition: dict[str, int],
+        seed: int,
+        main_name: str = "louvain",
+        comparison_name: str = "leiden",
+    ) -> dict[str, Any]:
+        """Assemble the leiden_comparison.json payload.
+
+        Despite the file name (kept for older tooling), the payload describes a
+        COMPARISON partition against the MAIN one; which algorithm plays which
+        role is recorded in ``main_algorithm`` / ``comparison_algorithm``.
+        ``leiden_partition`` is the comparison partition.
+        """
+        from sklearn.metrics import adjusted_rand_score
+
+        nodes = sorted(graph.nodes())
+        ari = float(adjusted_rand_score(
+            [main_partition[n] for n in nodes], [leiden_partition[n] for n in nodes]
+        ))
+        res = self.config.louvain_resolution
+        l_names = self._name_communities(graph, leiden_partition)
+        l_sizes: Counter = Counter(leiden_partition.values())
+        communities = []
+        for cid in sorted(l_sizes, key=lambda c: -l_sizes[c]):
+            members = [n for n, c in leiden_partition.items() if c == cid]
+            wdeg = dict(graph.subgraph(members).degree(weight="pmi_score"))
+            top = sorted(wdeg, key=wdeg.__getitem__, reverse=True)[: self.config.top_n_per_community]
+            communities.append({
+                "id": int(cid), "label": l_names[cid], "size": int(l_sizes[cid]),
+                "top_concepts": top,
+            })
+        # how many Louvain communities are internally disconnected — the
+        # defect Leiden was designed to remove (Traag et al. 2019)
+        disconnected_main = 0
+        for cid in set(main_partition.values()):
+            members = [n for n, c in main_partition.items() if c == cid]
+            if len(members) > 1 and not nx.is_connected(graph.subgraph(members)):
+                disconnected_main += 1
+        impl = {"leiden": "leidenalg.RBConfigurationVertexPartition", "louvain": "python-louvain"}
+        return {
+            "algorithm": f"{comparison_name} ({impl[comparison_name]})",
+            "comparison_algorithm": comparison_name,
+            "resolution": res,
+            "seed": seed,
+            "n_communities": len(l_sizes),
+            "modularity": self._modularity(graph, leiden_partition, res),
+            "main_algorithm": main_name,
+            "main_implementation": impl[main_name],
+            "main_n_communities": len(set(main_partition.values())),
+            "main_modularity": self._modularity(graph, main_partition, res),
+            "main_disconnected_communities": disconnected_main,
+            "ari_vs_main": ari,
+            "communities": communities,
+            "partition": leiden_partition,
+        }
+
+    def _medoid_leiden_partition(
+        self, graph: nx.Graph, base_seed: int
+    ) -> tuple[dict[str, int], dict[str, Any]]:
+        """Run Leiden at the base seed plus n_partition_seeds further seeds and
+        return the medoid partition — the run with the highest mean Adjusted
+        Rand Index to all the other runs — together with every candidate.
+
+        A single seeded run is one draw from the set of near-optimal
+        partitions that modularity admits; the medoid is the draw the others
+        agree with most, so it is the most representative one to report. Ties
+        are broken by seed order, so the choice is deterministic.
+        """
+        from sklearn.metrics import adjusted_rand_score
+
+        n = self.config.n_partition_seeds
+        seeds = [base_seed] + [s for s in range(1, n + 50) if s != base_seed][:n]
+        nodes = sorted(graph.nodes())
+        partitions = [self._run_leiden(graph, seed=s) for s in seeds]
+        labels = [[p[node] for node in nodes] for p in partitions]
+        k = len(seeds)
+        ari = np.eye(k)
+        for i in range(k):
+            for j in range(i + 1, k):
+                ari[i, j] = ari[j, i] = float(adjusted_rand_score(labels[i], labels[j]))
+        mean_ari = (ari.sum(axis=1) - 1.0) / (k - 1)
+        best = int(np.argmax(mean_ari))          # first max wins → deterministic
+        logger.info(
+            "  medoid: seed %d (mean ARI to the other %d runs %.3f); "
+            "communities per run: %s",
+            seeds[best], k - 1, mean_ari[best],
+            sorted(Counter(len(set(p.values())) for p in partitions).items()),
+        )
+        return partitions[best], {
+            "seeds": seeds, "partitions": partitions, "labels": labels,
+            "mean_ari": mean_ari.tolist(), "selected_index": best,
+            "selected_seed": seeds[best], "pairwise_ari": ari,
+        }
+
+    def _stability_from_candidates(
+        self, graph: nx.Graph, main_partition: dict[str, int], cands: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Stability statistics over the seeded runs already made in step 1
+        (same payload as _bootstrap_leiden_stability, plus the selection)."""
+        from sklearn.metrics import adjusted_rand_score
+
+        res = self.config.louvain_resolution
+        nodes = sorted(graph.nodes())
+        main_labels = [main_partition[n] for n in nodes]
+        others = [i for i in range(len(cands["seeds"])) if i != cands["selected_index"]]
+        n_comms = [len(set(cands["partitions"][i].values())) for i in others]
+        mods = [self._modularity(graph, cands["partitions"][i], res) for i in others]
+        aris = [float(adjusted_rand_score(main_labels, cands["labels"][i])) for i in others]
+        k = len(cands["seeds"])
+        pairwise = cands["pairwise_ari"][np.triu_indices(k, 1)]
+        return {
+            "algorithm": "leiden",
+            "selection": "medoid",
+            "selected_seed": int(cands["selected_seed"]),
+            "candidate_seeds": [int(s) for s in cands["seeds"]],
+            "n_runs": len(others), "resolution": res,
+            "n_communities_mean": round(float(np.mean(n_comms)), 2),
+            "n_communities_std": round(float(np.std(n_comms)), 2),
+            "n_communities_min": int(min(n_comms)), "n_communities_max": int(max(n_comms)),
+            "n_communities_main": len(set(main_partition.values())),
+            "modularity_mean": round(float(np.mean(mods)), 4),
+            "modularity_std": round(float(np.std(mods)), 4),
+            "mean_ari_to_main": round(float(np.mean(aris)), 4),
+            "ari_to_main_std": round(float(np.std(aris)), 4),
+            "mean_pairwise_ari": round(float(np.mean(pairwise)), 4),
+            "min_pairwise_ari": round(float(np.min(pairwise)), 4),
+        }
+
+    def _bootstrap_leiden_stability(
+        self, graph: nx.Graph, main_partition: dict[str, int],
+        cosine: np.ndarray | None, cosine_concepts: list[str] | None, n_runs: int = 20,
+    ) -> dict[str, Any]:
+        """Leiden analogue of bootstrap_louvain_stability (used when Leiden is main)."""
+        from sklearn.metrics import adjusted_rand_score
+        nodes = sorted(graph.nodes())
+        main_labels = [main_partition.get(n, -1) for n in nodes]
+        res = self.config.louvain_resolution
+        n_comms, mods, aris = [], [], []
+        for s in range(1, n_runs + 1):
+            part = self._run_leiden(graph, seed=s)
+            n_comms.append(len(set(part.values())))
+            mods.append(self._modularity(graph, part, res))
+            aris.append(float(adjusted_rand_score(main_labels, [part.get(n, -1) for n in nodes])))
+        return {
+            "algorithm": "leiden",
+            "n_runs": n_runs, "resolution": res,
+            "n_communities_mean": round(float(np.mean(n_comms)), 2),
+            "n_communities_std": round(float(np.std(n_comms)), 2),
+            "n_communities_min": int(min(n_comms)), "n_communities_max": int(max(n_comms)),
+            "modularity_mean": round(float(np.mean(mods)), 4),
+            "modularity_std": round(float(np.std(mods)), 4),
+            "mean_ari_to_main": round(float(np.mean(aris)), 4),
+            "ari_to_main_std": round(float(np.std(aris)), 4),
+        }
 
     # ------------------------------------------------------------------
     # Step 1 — Louvain
@@ -781,6 +1170,45 @@ class ConceptClustering:
             rows.append(row)
 
         return pd.DataFrame(rows, index=years, columns=col_names)
+
+    def _compute_connectivity_windows(
+        self,
+        corpus: "ProcessedCorpus",
+        partition: dict[str, int],
+        community_names: dict[int, str],
+    ) -> pd.DataFrame | None:
+        """Connectivity per configured period window (see period_windows).
+
+        Same definition as _compute_connectivity — share of papers in the
+        window containing at least one concept of the community — computed
+        directly on the window's papers. Returns None when no windows are
+        configured. Windows are inclusive [start, end]; a paper belongs to
+        the first window that contains its year.
+        """
+        windows = self.config.period_windows
+        if not windows:
+            return None
+        community_concepts: dict[int, set[str]] = defaultdict(set)
+        for concept, comm_id in partition.items():
+            community_concepts[comm_id].add(concept)
+        community_ids = sorted(community_names.keys())
+
+        rows = []
+        for start, end in windows:
+            papers = [p for p in corpus.papers
+                      if p.year is not None and start <= p.year <= end]
+            row: dict[str, Any] = {"window": f"{start}–{end}", "n_papers": len(papers)}
+            for comm_id in community_ids:
+                concepts = community_concepts[comm_id]
+                hits = sum(
+                    1 for p in papers
+                    if any(tok in concepts for tok in corpus.tokenized_docs.get(p.uid, []))
+                )
+                row[community_names[comm_id]] = (
+                    round(hits / len(papers) * 100, 1) if papers else 0.0
+                )
+            rows.append(row)
+        return pd.DataFrame(rows)
 
     # ------------------------------------------------------------------
     # Step 3 — community summaries
@@ -1209,6 +1637,8 @@ def save_outputs(result: CooccurrenceResult) -> None:
     Files written:
       concept_network.gexf         — NetworkX graph for Gephi import
       concept_network.json         — node-link JSON for programmatic use
+      community_membership.csv     — concept → community_id, community_name of the
+                                     reported partition (every concept, not top-10)
       community_summary.json       — community names, top concepts, stats,
                                      plus second-order cohesion metrics
       connectivity_table.csv       — REMOVED 2026-06-21 (Parquet is enough; temporal/ supersedes for display)
@@ -1223,6 +1653,27 @@ def save_outputs(result: CooccurrenceResult) -> None:
     """
     out_dir = result.output_dir
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # --- reported partition, persisted in full -------------------------------
+    # community_summary.json lists only the top-10 concepts per community, and
+    # nothing downstream must re-derive the partition (a re-run of Louvain at a
+    # fixed seed is NOT the reported Leiden medoid — that mismatch put a
+    # different partition into papers.csv until 2026-09-10). The membership is
+    # therefore written as its own table and stamped on every node, so the
+    # GEXF / JSON network and the paper index all carry the same partition.
+    membership_rows = [
+        {"concept": concept, "community_id": int(cid),
+         "community_name": result.community_names.get(cid, f"c{cid}")}
+        for concept, cid in sorted(result.partition.items(), key=lambda kv: (kv[1], kv[0]))
+    ]
+    membership_path = out_dir / "community_membership.csv"
+    pd.DataFrame(membership_rows).to_csv(membership_path, index=False)
+    logger.info("Saved community membership: %s (%d concepts, %d communities)",
+                membership_path, len(membership_rows), len(set(result.partition.values())))
+    for concept, cid in result.partition.items():
+        if concept in result.graph:
+            result.graph.nodes[concept]["community_id"] = int(cid)
+            result.graph.nodes[concept]["community"] = result.community_names.get(cid, f"c{cid}")
 
     # --- GEXF ---
     gexf_path = out_dir / "concept_network.gexf"
@@ -1270,6 +1721,25 @@ def save_outputs(result: CooccurrenceResult) -> None:
             encoding="utf-8",
         )
         logger.info("Saved stability summary: %s", stability_path)
+
+    # --- period-window connectivity (config.period_windows; skipped if empty) ---
+    if result.connectivity_windows_df is not None:
+        win_path = out_dir / "connectivity_windows.csv"
+        result.connectivity_windows_df.to_csv(win_path, index=False)
+        logger.info("Saved period-window connectivity: %s", win_path)
+
+    # --- Leiden comparison (community_algorithm == "both") ---
+    if result.leiden:
+        leiden_path = out_dir / "leiden_comparison.json"
+        leiden_path.write_text(
+            json.dumps(result.leiden, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        logger.info(
+            "Saved comparison partition: %s (%s %d vs main %s %d communities, ARI=%.3f)",
+            leiden_path, result.leiden.get("comparison_algorithm", "leiden"),
+            result.leiden["n_communities"], result.leiden.get("main_algorithm", "louvain"),
+            result.leiden["main_n_communities"], result.leiden["ari_vs_main"],
+        )
 
     # --- connectivity table Parquet (KEPT — temporal track reads this) ---
     # The Wilden-style connectivity surface lives in temporal/ now (across

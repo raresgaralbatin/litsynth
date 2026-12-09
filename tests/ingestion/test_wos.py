@@ -214,12 +214,18 @@ class TestComputeRunId:
         assert wos_loader.compute_run_id(data_file, config_a) != wos_loader.compute_run_id(data_file, config_b)
 
     def test_run_id_matches_expected_hash(self, wos_loader: WoSLoader, tmp_path: Path) -> None:
-        """run_id equals sha256(config + data + stopwords + keep)[:12].
+        """run_id mirrors DataLoader._digest_run_inputs exactly.
 
-        Updated 2026-06-19: the hash input now includes both stopword
-        files so that editing them deterministically invalidates the
-        ProcessedCorpus cache. See src/ingestion/wos.py::compute_run_id.
+        Updated 2026-06-19: both stopword files are digested.
+        Updated 2026-09-03: the concept stop list, the validated
+        preprocessing settings (canonical JSON) and every
+        config/models/*.yaml (canonical JSON) are digested too, so that a
+        model-parameter change can never overwrite an existing run
+        directory. This test spells the contract out in full on purpose.
         """
+        import json
+        import yaml
+
         data_file = tmp_path / "data.xls"
         config_file = tmp_path / "wos.yaml"
         data_bytes = b"test data"
@@ -227,12 +233,43 @@ class TestComputeRunId:
         data_file.write_bytes(data_bytes)
         config_file.write_bytes(config_bytes)
 
-        # Mirror the loader's digest: config + data + stopwords (+ keep if present)
-        stop_bytes = wos_loader.settings.paths.stopwords.read_bytes()
-        keep_path = wos_loader.settings.paths.stopwords_keep
-        keep_bytes = keep_path.read_bytes() if keep_path.exists() else b""
-
-        expected = hashlib.sha256(
-            config_bytes + data_bytes + stop_bytes + keep_bytes
-        ).hexdigest()[:12]
+        paths = wos_loader.settings.paths
+        parts = [config_bytes, data_bytes]
+        parts.append(paths.stopwords.read_bytes())
+        parts.append(paths.stopwords_keep.read_bytes() if paths.stopwords_keep.exists() else b"")
+        parts.append(paths.concept_stoplist.read_bytes() if paths.concept_stoplist.exists() else b"")
+        parts.append(
+            wos_loader.settings.preprocessing.model_dump_json(exclude_none=True).encode("utf-8")
+        )
+        if paths.model_configs.is_dir():
+            for yml in sorted(paths.model_configs.glob("*.yaml")):
+                data = yaml.safe_load(yml.read_text(encoding="utf-8")) or {}
+                parts.append(yml.name.encode("utf-8"))
+                parts.append(
+                    json.dumps(data, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+                )
+        expected = hashlib.sha256(b"".join(parts)).hexdigest()[:12]
         assert wos_loader.compute_run_id(data_file, config_file) == expected
+
+    def test_run_id_changes_with_model_config(self, wos_loader: WoSLoader, tmp_path: Path, monkeypatch) -> None:
+        """A changed value in any config/models/*.yaml must change run_id
+        (2026-09-03: previously it did not, so re-running with a different
+        clustering parameter overwrote the previous run directory)."""
+        data_file = tmp_path / "data.xls"
+        config_file = tmp_path / "wos.yaml"
+        data_file.write_bytes(b"d")
+        config_file.write_bytes(b"c")
+
+        mdir = tmp_path / "models"
+        mdir.mkdir()
+        (mdir / "bertopic.yaml").write_text("hdbscan:\n  min_cluster_size: 15\n", encoding="utf-8")
+        monkeypatch.setattr(wos_loader.settings.paths, "model_configs", mdir)
+        rid_a = wos_loader.compute_run_id(data_file, config_file)
+
+        (mdir / "bertopic.yaml").write_text("hdbscan:\n  min_cluster_size: 20\n", encoding="utf-8")
+        rid_b = wos_loader.compute_run_id(data_file, config_file)
+        assert rid_a != rid_b
+
+        # a comment-only edit must NOT change the id (canonical JSON of the values)
+        (mdir / "bertopic.yaml").write_text("# comment\nhdbscan:\n  min_cluster_size: 20\n", encoding="utf-8")
+        assert wos_loader.compute_run_id(data_file, config_file) == rid_b

@@ -3,7 +3,9 @@
 Tracks, for a small list of supervisor-chosen "central terms" (e.g. ``flow``,
 ``autotelic``, ``engagement``), three signals per year window:
 
-  1. Self-similarity to the baseline window (first non-empty window) and
+  1. Self-similarity to the baseline window (first window in which the term
+     occurs in at least ``min_baseline_df`` papers — NOT merely the first
+     non-empty window; see the 2026-09-03 note in analyze()) and
      to the previous window — measured by cosine of the term's PMI row
      across the shared concept vocabulary.
   2. Top-K neighbors per window with their PMI scores — the actual
@@ -47,6 +49,19 @@ class DiachronicSettings:
     auto_top_k_central_terms: int = 5
     window_size_years: int = 5
     window_step_years: int = 5
+    # Explicit (first_year, last_year) windows, both inclusive; when given
+    # they replace the size/step generation (config: windows.explicit).
+    explicit_windows: list[tuple[int, int]] = field(default_factory=list)
+    # Per-dataset override of explicit_windows (config: windows.explicit_by_dataset).
+    explicit_windows_by_dataset: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
+    # Minimum number of papers containing the term in a window before that
+    # window may serve as the baseline. Added 2026-09-03: with the previous
+    # rule (first NON-EMPTY window) the baseline for `flow`, `enjoyment`,
+    # `immersion` and `customer_experience` on the csik corpus was a window
+    # with the term in ONE paper, whose PMI row is noise; every later
+    # cosine_to_baseline was 0.000, which reads as "total drift" but means
+    # "meaningless anchor".
+    min_baseline_df: int = 5
     top_k_neighbors: int = 15
     min_pmi: float = 0.0
     llm_enable: bool = True
@@ -66,6 +81,11 @@ class DiachronicSettings:
             auto_top_k_central_terms=int(raw.get("auto_top_k_central_terms", 5)),
             window_size_years=int(win.get("size_years", 5)),
             window_step_years=int(win.get("step_years", 5)),
+            explicit_windows=[(int(a), int(b)) for a, b in (win.get("explicit") or [])],
+            explicit_windows_by_dataset={
+                str(k): [(int(a), int(b)) for a, b in (v or [])]
+                for k, v in (win.get("explicit_by_dataset") or {}).items()},
+            min_baseline_df=int(win.get("min_baseline_df", 5)),
             top_k_neighbors=int(nbr.get("top_k", 15)),
             min_pmi=float(nbr.get("min_pmi", 0.0)),
             llm_enable=bool(llm.get("enable", True)),
@@ -182,6 +202,13 @@ class DiachronicAnalyzer:
         """Generate (start_year, end_year_exclusive) windows."""
         if self.year_min == 0 or self.year_max == 0:
             return []
+        explicit = self.settings.explicit_windows_by_dataset.get(self.dataset) or self.settings.explicit_windows
+        if explicit:
+            # Config gives inclusive last years; internally the end is exclusive.
+            windows = [(a, b + 1) for a, b in explicit]
+            if any(a >= b for a, b in windows):
+                raise ValueError(f"explicit windows must satisfy first <= last: {windows}")
+            return windows
         windows: list[tuple[int, int]] = []
         size = self.settings.window_size_years
         step = self.settings.window_step_years
@@ -303,6 +330,7 @@ class DiachronicAnalyzer:
             # Cache the PMI vector per window for cosine across windows.
             term_vectors: list[np.ndarray] = []
             baseline_vec: np.ndarray | None = None
+            baseline_start: int | None = None   # window that became the anchor
 
             for w_start, w_end in windows:
                 uids = self._papers_in_window(w_start, w_end)
@@ -333,11 +361,16 @@ class DiachronicAnalyzer:
                             "pmi": round(pmi, 4),
                         })
 
-                # Cosine signals — baseline = first window where row is
-                # non-zero (the first window with the term actually
-                # present), prev = the immediately preceding window's row.
-                if baseline_vec is None and row.any():
+                # Cosine signals — baseline = first window where the term
+                # occurs in >= min_baseline_df papers (2026-09-03; previously
+                # the first non-empty window, which could be a single paper
+                # and therefore pure noise). Windows before the anchor get
+                # cosine_to_baseline = None. prev = the immediately preceding
+                # window's row, unaffected by the anchor rule.
+                if (baseline_vec is None and row.any()
+                        and term_df_in_window >= self.settings.min_baseline_df):
                     baseline_vec = row
+                    baseline_start = w_start
                     cos_baseline = 1.0
                 else:
                     cos_baseline = (
@@ -355,6 +388,7 @@ class DiachronicAnalyzer:
                     "window_end": w_end,
                     "n_papers": len(uids),
                     "term_df": term_df_in_window,
+                    "baseline_window_start": baseline_start,
                     "cosine_to_baseline": round(cos_baseline, 4)
                         if not math.isnan(cos_baseline) else None,
                     "cosine_to_prev": round(cos_prev, 4)
@@ -377,6 +411,8 @@ class DiachronicAnalyzer:
                 "year_range": [self.year_min, self.year_max],
                 "n_concepts_in_vocab": len(self.concepts),
                 "window_size_years": self.settings.window_size_years,
+                "explicit_windows": [list(w) for w in (self.settings.explicit_windows_by_dataset.get(self.dataset)
+                                                       or self.settings.explicit_windows)],
                 "window_step_years": self.settings.window_step_years,
                 "top_k_neighbors": self.settings.top_k_neighbors,
             },
@@ -934,7 +970,20 @@ def load_cooc_concepts(cooc_dir: Path) -> list[str]:
     dicts (current format) or a dict with a ``communities`` key (legacy);
     we support both. Per-community concept lists are read from either
     ``top_concepts`` (current) or ``concepts`` (legacy).
+
+    Since 2026-09-08 the full concept network is preferred when present
+    (``concept_network.json``, every node of the co-occurrence graph, ~170
+    concepts after the concept stop list). The community summary only lists
+    the top-N concepts per community, which on corpus v3/v4 silently dropped
+    configured central terms such as ``enjoyment`` and ``immersion``.
     """
+    net = cooc_dir / "concept_network.json"
+    if net.exists():
+        g = json.loads(net.read_text(encoding="utf-8"))
+        ids = [str(n.get("id") or n.get("concept") or "") for n in g.get("nodes", [])]
+        ids = sorted(i for i in ids if i)
+        if ids:
+            return ids
     p = cooc_dir / "community_summary.json"
     if not p.exists():
         raise FileNotFoundError(

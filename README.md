@@ -151,7 +151,8 @@ python scripts/run_pipeline.py --dataset flow --only-fast
 If this code is useful to your work, please cite the paper (forthcoming) and
 the underlying methodology references:
 
-- Wilden, R., Akaka, M. A., Karpen, I. O., & Hohberger, J. (2017). *The evolution and prospects of service-dominant logic*, JSR.
+- Wilden, R., Hohberger, J., Devinney, T. M., & Lavie, D. (2018). *Revisiting James March (1991): Whither Exploration and Exploitation?* SSRN Working Paper 3266456. — the reference study.
+- Wilden, R., Akaka, M. A., Karpen, I. O., & Hohberger, J. (2017). *The evolution and prospects of service-dominant logic*, Journal of Service Research. — the Leximancer precedent the reference study cites.
 - Csikszentmihalyi, M. (1975). *Beyond Boredom and Anxiety*. Jossey-Bass.
 - Grootendorst, M. (2022). *BERTopic: Neural topic modeling with a class-based TF-IDF procedure*. arXiv:2203.05794.
 - Röder, M., Both, A., & Hinneburg, A. (2015). *Exploring the space of topic coherence measures*. WSDM.

@@ -227,7 +227,8 @@ class BERTopicModel:
         # BERTopic's c-TF-IDF operates on raw text with its own tokenizer,
         # not on our pre-tokenized sequences — BERTopic needs the original
         # word forms for its CountVectorizer.
-        papers_with_text = [p for p in corpus.papers if p.abstract]
+        from src.preprocessing.pipeline import has_abstract  # one definition, every track
+        papers_with_text = [p for p in corpus.papers if has_abstract(p)]
         texts = []
         for p in papers_with_text:
             parts = []
@@ -245,7 +246,7 @@ class BERTopicModel:
 
         # Step 1 — Embedding
         logger.info("Step 1: computing document embeddings…")
-        embeddings, model_name = self._get_embeddings(texts, uids)
+        embeddings, model_name = self._get_embeddings(texts, uids, output_dir)
         logger.info("  Embeddings shape: %s, model: %s", embeddings.shape, model_name)
 
         # Step 2 — UMAP (two reductions: 5D for clustering, 2D for visualization)
@@ -285,7 +286,7 @@ class BERTopicModel:
     # ------------------------------------------------------------------
 
     def _get_embeddings(
-        self, texts: list[str], uids: list[str]
+        self, texts: list[str], uids: list[str], run_output_dir: Path | None = None
     ) -> tuple[np.ndarray, str]:
         """Compute or load cached sentence embeddings.
 
@@ -298,16 +299,31 @@ class BERTopicModel:
         """
         cfg_emb = self.config.embeddings
         cache_enabled = bool(cfg_emb.cache_path)
-        cache_path = Path(cfg_emb.cache_path) if cache_enabled else None
+        # Per-run path (2026-09-11): the configured cache is a single shared file, so a later
+        # run on another corpus overwrites it and the earlier run's embeddings are gone. Since
+        # the encoder does not return bit-identical vectors across processes, and BERTopic's
+        # clustering is sensitive to differences at that scale, a run cannot be reproduced
+        # from its own artefacts unless its embedding array is kept beside them.
+        cache_path = (run_output_dir / "embeddings.npy") if cache_enabled and run_output_dir else (
+            Path(cfg_emb.cache_path) if cache_enabled else None)
         meta_path = cache_path.with_suffix(".meta.json") if cache_path else None
 
-        # Build corpus fingerprint for cache validation
+        # Build corpus fingerprint for cache validation.
+        # The text itself is hashed (2026-09-11). Identifying a corpus by its document
+        # count and the first ten uids alone is not enough: preprocessing changes the text
+        # the encoder sees — the copyright-trailer and structured-heading removal both do —
+        # while leaving the count and the uids untouched, so a stale array was reused and
+        # the topics were computed from embeddings of text the corpus no longer contained.
         corpus_hash = hashlib.sha256(
             "|".join(uids[:10]).encode()
         ).hexdigest()[:12]
+        text_hash = hashlib.sha256(
+            "\u241f".join(texts).encode("utf-8")
+        ).hexdigest()[:16]
         expected_meta = {
             "n_docs": len(texts),
             "uid_hash": corpus_hash,
+            "text_hash": text_hash,
         }
 
         # Try loading from cache
@@ -317,6 +333,7 @@ class BERTopicModel:
                 if (
                     cached_meta.get("n_docs") == expected_meta["n_docs"]
                     and cached_meta.get("uid_hash") == expected_meta["uid_hash"]
+                    and cached_meta.get("text_hash") == expected_meta["text_hash"]
                 ):
                     embeddings = np.load(cache_path)
                     model_used = cached_meta.get("model_name", cfg_emb.model_name)

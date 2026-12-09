@@ -38,6 +38,134 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+# Strings that a database writes INTO the abstract field to signal that no
+# abstract exists. Scopus uses the first one; Python's truthiness test does
+# not see it as "missing", so 26 such records reached the topic models in
+# run fed396d79c96 (5 of BERTopic's 10 outliers were these). Extend this set
+# when adding a source that spells its sentinel differently.
+MISSING_ABSTRACT_SENTINELS: frozenset[str] = frozenset({
+    "[No abstract available]",
+    "No abstract available",
+    "Abstract not available",
+})
+
+
+# Publisher copyright trailer appended to the abstract text by Scopus, e.g.
+# "© 2019 Elsevier Ltd", "© The Author(s) 2024. This article is distributed
+# under the terms of the Creative Commons …", "© 2020, Emerald Publishing
+# Limited". Measured on the v2 corpus (2026-09-07): 1,727 of 1,825 abstracts
+# (94.6 %) carry one; the text after the FIRST marker is licence boilerplate
+# only (median 29 chars, max 424), never content. Stop-listing publisher
+# names was tried first and rejected — it removed "elsevier" but exposed the
+# trailer's other words ("limited" 11 %, "nature" 8 %, "right" 7 %) as bare
+# tokens, one of which surfaced in an NMF topic. Cutting the trailer at its
+# source fixes every method at once without banning any content word.
+_COPYRIGHT_MARKER = re.compile(
+    r"(©"                                          # the symbol itself
+    r"|\(c\)\s*(?:19|20)\d{2}"                    # "(c) 2019"
+    r"|\bcopyright\s*(?:©|\(c\))?\s*(?:19|20)\d{2}"   # "Copyright © 2019", "Copyright 2019"
+    r"|\bcopyright\s+(?:the\s+)?authors?\b"       # "Copyright The Author(s)"
+    r"|\bcopyright\s+of\s+the\b"                  # "Copyright of the Academy of Management"
+    r"|\ball\s+rights\s+reserved\b"                # bare "All rights reserved."
+    r"|\bcopyright\s*:?\s*(?=©)"                   # "Copyright: © …" — cut at the word, not the symbol
+    r")",
+    re.IGNORECASE,
+)
+# A marker this early in the text is not a trailer (an abstract that mentions
+# © in its body); leave such texts untouched rather than truncate content.
+_COPYRIGHT_MIN_POSITION = 0.25
+
+
+def strip_copyright_trailer(text: str | None) -> tuple[str | None, bool]:
+    """Remove a trailing publisher copyright/licence notice from abstract text.
+
+    Returns (cleaned_text, was_stripped). Cuts from the first copyright
+    marker to the end of the string, provided the marker sits in the latter
+    75 % of the text. Returns the input unchanged when no marker is found,
+    when the marker is too early, or when stripping would leave nothing.
+    """
+    if not text:
+        return text, False
+    m = _COPYRIGHT_MARKER.search(text)
+    if m is None:
+        return text, False
+    if m.start() < _COPYRIGHT_MIN_POSITION * len(text):
+        return text, False
+    head = text[: m.start()].rstrip()
+    # A notice written "Copyright © 2019 …" without a year after the word can
+    # leave the bare word behind; drop a dangling "Copyright"/"Copyright:".
+    head = re.sub(r"\s*\bcopyright\s*:?\s*$", "", head, flags=re.IGNORECASE).rstrip()
+    if not head:
+        return text, False
+    return head, True
+
+
+# Section labels of structured abstracts (Emerald house style, also used by a
+# few other journals): "Purpose: … Design/methodology/approach: … Findings: …
+# Research limitations/implications: … Practical implications: … Social
+# implications: … Originality/value: …". The labels are typography, not
+# content. Left in, they become tokens: on corpus v4 "originality" reached
+# 8.7% of documents and "design" was inflated to 11.1%. Only the label and
+# its following colon/dash are removed; the prose under it stays. A label is
+# recognised only when followed by ":" or a dash, so ordinary sentences that
+# begin with "Findings suggest …" are untouched.
+_STRUCTURED_HEADING = re.compile(
+    # A label ends with a separator: a colon (any spacing), or a dash that is
+    # followed by whitespace or by a CAPITAL letter ("Purpose-Limited …").
+    # A dash followed by a lower-case letter is a hyphenated word, not a
+    # label ("value-in-use", "results-oriented"), and is left alone. The
+    # (?-i:…) groups keep that test case-sensitive under IGNORECASE.
+    r"(?:"
+    # Compound labels are unambiguous: they may also be followed by whitespace
+    # and a capital, or glued to a capitalised word
+    # ("Design/methodology/approachUsing survey data …" occurs in Scopus).
+    r"(?<![A-Za-z])"
+    r"(?:Design\s*/\s*methodology\s*/\s*approach|Originality\s*/\s*value|"
+    r"Research\s+limitations\s*/\s*implications|Practical\s+implications|"
+    r"Social\s+implications|Theoretical\s+implications|Managerial\s+implications)"
+    r"(?:\s*:\s*|\s*[–—-]\s+|\s*[–—-](?=(?-i:[A-Z]))|\s+(?=(?-i:[A-Z]))|(?=(?-i:[A-Z])))"
+    r"|"
+    # Single-word labels only at the start of the text or of a sentence, and
+    # only with a separator, so that running text keeps its colons
+    # ("in line with previous findings: the positive link …") and ordinary
+    # sentences ("Findings suggest …", "the purpose of play") stay.
+    r"(?:^|(?<=[.!?]\s)|(?<=[.!?]))"
+    r"(?:Purpose|Findings|Design|Methodology|Approach|Implications|Originality|Value|"
+    r"Methods?|Results?|Conclusions?|Background|Objectives?|Aims?)"
+    r"(?:\s*:\s*|\s*[–—-]\s+|\s*[–—-](?=(?-i:[A-Z])))"
+    r")",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def strip_structured_headings(text: str | None) -> tuple[str | None, int]:
+    """Remove structured-abstract section labels from abstract text.
+
+    Returns (cleaned_text, n_labels_removed). A label counts only when it is
+    followed by a colon or a dash and then whitespace ("Findings: …",
+    "Originality/value – …"); the text after the label is kept. Returns the
+    input unchanged when no label is found.
+    """
+    if not text:
+        return text, 0
+    cleaned, n = _STRUCTURED_HEADING.subn("", text)
+    if n == 0:
+        return text, 0
+    cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+    return (cleaned if cleaned else text), (n if cleaned else 0)
+
+
+def has_abstract(paper: Paper) -> bool:
+    """True only if the paper carries real abstract text.
+
+    Rejects None/empty AND the database placeholder strings above. Used by
+    the Preprocessor's document filter and by BERTopic's own text filter so
+    every track applies one definition of "has an abstract".
+    """
+    text = (paper.abstract or "").strip()
+    return bool(text) and text not in MISSING_ABSTRACT_SENTINELS
+
+
 class Preprocessor:
     """Converts a list of Paper objects into a tokenized, cached ProcessedCorpus.
 
@@ -122,10 +250,62 @@ class Preprocessor:
         #    stable lexical signal), so we restrict the corpus to papers that
         #    actually carry an abstract — same filter for every track so the
         #    methods are directly comparable.
-        valid_papers = [p for p in papers if p.abstract]
+        #    has_abstract() also rejects the database sentinel
+        #    "[No abstract available]" (see MISSING_ABSTRACT_SENTINELS).
+        valid_papers = [p for p in papers if has_abstract(p)]
         dropped = len(papers) - len(valid_papers)
         if dropped:
-            logger.info("Dropped %d papers with no abstract.", dropped)
+            n_sentinel = sum(
+                1 for p in papers
+                if p.abstract and (p.abstract.strip() in MISSING_ABSTRACT_SENTINELS)
+            )
+            logger.info(
+                "Dropped %d papers with no abstract (%d of them carried a "
+                "placeholder string such as '[No abstract available]').",
+                dropped, n_sentinel,
+            )
+
+        # 1b. Strip publisher copyright trailers from the abstracts. Done
+        #     HERE, on the Paper objects that become ProcessedCorpus.papers,
+        #     so that every consumer of raw abstract text — this tokeniser,
+        #     the co-occurrence noun-chunker and BERTopic's embedder — sees
+        #     the same cleaned text. Paper.raw keeps the original row.
+        #     Config-driven (preprocessing.strip_copyright_trailer) and
+        #     therefore part of the run_id digest.
+        if cfg.strip_copyright_trailer:
+            cleaned: list[Paper] = []
+            n_stripped = 0
+            for p in valid_papers:
+                new_abs, did = strip_copyright_trailer(p.abstract)
+                n_stripped += int(did)
+                cleaned.append(p.model_copy(update={"abstract": new_abs}) if did else p)
+            valid_papers = cleaned
+            logger.info(
+                "Stripped copyright trailers from %d of %d abstracts.",
+                n_stripped, len(valid_papers),
+            )
+
+        # 1c. Remove structured-abstract section labels ("Purpose:",
+        #     "Design/methodology/approach:", "Originality/value:" …). Same
+        #     rationale and same place as 1b: every consumer of the abstract
+        #     text sees the cleaned version. Config-driven
+        #     (preprocessing.strip_structured_headings), part of the run_id.
+        if cfg.strip_structured_headings:
+            cleaned = []
+            n_docs, n_labels = 0, 0
+            for p in valid_papers:
+                new_abs, k = strip_structured_headings(p.abstract)
+                if k:
+                    n_docs += 1
+                    n_labels += k
+                    cleaned.append(p.model_copy(update={"abstract": new_abs}))
+                else:
+                    cleaned.append(p)
+            valid_papers = cleaned
+            logger.info(
+                "Removed %d structured-abstract labels from %d of %d abstracts.",
+                n_labels, n_docs, len(valid_papers),
+            )
 
         # 2. Build per-paper text (title + abstract)
         texts: list[str] = [self._get_text(p) for p in valid_papers]

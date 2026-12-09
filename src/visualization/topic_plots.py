@@ -58,15 +58,22 @@ def _get_label(result: "BERTopicResult", topic_id: int) -> str:
     return f"Topic {topic_id}"
 
 
-def _topic_color_map(result: "BERTopicResult") -> dict[int, str]:
-    """Build topic_id → hex color mapping."""
-    topic_ids = sorted(
-        tid for tid in result.topic_keywords if tid != -1
-    )
+def topic_color_map_from_ids(topic_ids: "list[int] | set[int]") -> dict[int, str]:
+    """Build topic_id → hex color mapping from a set of topic ids.
+
+    Public shared helper: every BERTopic visualization (static barchart /
+    scatter / wordclouds AND the temporal dynamic-BERTopic plot) must go
+    through this so the same topic always gets the same color across views.
+    """
     cmap = {-1: OUTLIER_COLOR}
-    for i, tid in enumerate(topic_ids):
+    for i, tid in enumerate(sorted(t for t in topic_ids if t != -1)):
         cmap[tid] = PALETTE[i % len(PALETTE)]
     return cmap
+
+
+def _topic_color_map(result: "BERTopicResult") -> dict[int, str]:
+    """Build topic_id → hex color mapping."""
+    return topic_color_map_from_ids(result.topic_keywords.keys())
 
 
 # ---------------------------------------------------------------------------
