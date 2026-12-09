@@ -1,0 +1,48 @@
+# Changelog
+
+## 0.2.0 (unreleased): one package for both halves
+
+The project-study code reorganised as an installable package. The reported
+run ids (`65fb1dd7b268`, `f8c3cb7fbe18`) and the curated corpora are unchanged.
+
+### Structure
+- Package `litsynth` in `src/` layout with a `litsynth` command replacing the
+  scripts `run_pipeline.py`, `run_wilden_pipeline.py`, `run_temporal.py`,
+  `run_diachronic.py`, `build_paper_topic_index.py` and `streamlit_launch.py`.
+- The bibliometric notebook (coupling, co-citation, main paths) ported to
+  `litsynth.bibliometrics` with unchanged algorithms and outputs;
+  `litsynth bibliometrics DATASET`.
+- Curation rules moved from the scripts into `litsynth.curation`, configured per
+  study in `config/curation/`.
+- Configuration grouped per study: `config/{flow,wilden}.yaml`,
+  `config/models/<study>/`, `config/stopwords/<study>/`; datasets registered in
+  `config/datasets.yaml`.
+- Scripts grouped by purpose (`curation`, `replication`, `tuning`, `robustness`,
+  `benchmarks`, `analysis`, `figures`).
+- Documentation in `docs/`; working documents of the project in
+  `docs/development/`.
+- Locked environments in `requirements/`; continuous integration (ruff and
+  pytest); Dockerfile and Compose file; Makefile; pre-commit hooks.
+- `LITSYNTH_ROOT` to point the package at another project directory.
+- `litsynth models list | download` for the Hugging Face models named in the
+  configuration; tests never download and skip when a model is missing.
+
+### Fixed
+- Q&A: the retriever read the shared embedding cache, which holds the
+  embeddings of whichever corpus BERTopic last ran on, so it failed on the other
+  corpus; and it checked only the document count, which another corpus of equal
+  size would pass. It now reads the run's own embeddings and checks the corpus
+  fingerprint.
+- BERTopic: the logged outlier count before reassignment counted topics, not
+  documents (dead code, removed).
+- Removed unused, partly incorrect code paths found by the linter
+  (word-weight placeholder in the topic plots, unused variables).
+- Notebooks picked the most recent run on disk (which could be the other
+  study) and used a settings field that no longer existed; they now select the
+  dataset by name.
+- The lock file contained an absolute path to a local checkout.
+
+## project-study-final (13 September 2026)
+
+State of the code at the submission of the project study (git tag
+`project-study-final`).

@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "litsynth: reproducible, transparent computational literature synthesis"
+type: software
+version: 0.2.0
+authors:
+  - given-names: Rares
+    family-names: Garalbatin
+  - given-names: Tobias
+    family-names: Wolf
+abstract: >-
+  litsynth maps the literature citing a focal work: corpus curation, three
+  independent topic-modelling tracks (concept co-occurrence network, BERTopic,
+  NMF), temporal analysis, bibliographic coupling, co-citation and main-path
+  analysis, and a retrieval-augmented question-answering interface. Every
+  parameter is configured in YAML and every result is stored under an
+  identifier derived from its inputs.
+keywords:
+  - literature review
+  - science mapping
+  - topic modeling
+  - BERTopic
+  - bibliographic coupling
+  - main path analysis
+references:
+  - type: article
+    title: "Revisiting James March (1991): Whither exploration and exploitation?"
+    authors:
+      - family-names: Wilden
+        given-names: Ralf
+      - family-names: Hohberger
+        given-names: Jan
+      - family-names: Devinney
+        given-names: Timothy M.
+      - family-names: Lavie
+        given-names: Dovev
+    year: 2018
+    publisher:
+      name: SSRN
+    identifiers:
+      - type: url
+        value: "https://ssrn.com/abstract=3266456"
