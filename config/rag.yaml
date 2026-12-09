@@ -6,17 +6,18 @@
 # Reads (no upstream re-fits):
 #   data/processed/papers_{run_id}.parquet      (corpus metadata + abstracts)
 #   data/processed/tokenized_{run_id}.json      (lemmatized tokens for BM25)
-#   data/processed/embeddings_specter.npy       (cached SPECTER embeddings)
+#   data/outputs/{run_id}/bertopic/embeddings.npy  (the run's SPECTER embeddings;
+#                                                 older runs: data/processed/embeddings_specter.npy)
 #
 # Three interfaces wrap the same primitive:
-#   CLI:        python -m src.rag.ask "question"
-#   Streamlit:  streamlit run scripts/rag_dashboard.py
-#   Library:    from src.rag import answer
+#   CLI:        litsynth ask "question"
+#   Streamlit:  litsynth dashboard
+#   Library:    from litsynth.rag import answer
 
 # ---- retrieval ----------------------------------------------------------------
 retrieval:
   # Top-K to retrieve per ranker (BM25 and SPECTER independently) before fusion.
-  # Higher = more recall, slower fusion. 30 is plenty for a 1,860-paper corpus.
+  # Higher = more recall, slower fusion. 30 is plenty for corpora of a few thousand papers.
   per_ranker_k: 30
   # Top-K returned to the user / synthesizer after RRF fusion.
   fused_k: 10
@@ -33,6 +34,13 @@ retrieval:
   dense:
     model: "allenai-specter"
     fallback_model: "all-MiniLM-L6-v2"
+  # Cross-encoder reranking of the fused list: scores each (question, abstract)
+  # pair jointly, which is slower than the two rankers above but more precise.
+  # Only the top_k of the RRF list are reranked; the tail keeps its RRF order.
+  rerank:
+    enabled: true
+    model: "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    top_k: 30
 
 # ---- synthesis ----------------------------------------------------------------
 synthesis:
@@ -45,7 +53,7 @@ synthesis:
   # Default is mock=true so anyone running the tool offline (or without an
   # Anthropic key) sees retrieved papers without API spend. Opt into real
   # synthesis via:
-  #   - CLI:    `python -m src.cli ask "…" --llm`
+  #   - CLI:    `litsynth ask "…" --llm`
   #   - Widget: set environment variable `RAG_USE_LLM=1` before launching
   #   - Dashboard: same env var, or the toggle in the Q&A page
   mock: true

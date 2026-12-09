@@ -17,7 +17,7 @@ import pandas as pd
 import pytest
 
 from litsynth.rag.api import RagAnswer, answer
-from litsynth.rag.retriever import HybridRetriever, _tokenise_query
+from litsynth.rag.retriever import HybridRetriever, _tokenise_query, _uid_fingerprint
 from litsynth.rag.settings import RagSettings
 from litsynth.rag.synthesizer import Synthesizer
 
@@ -117,7 +117,8 @@ def synthetic_corpus(tmp_path: Path) -> tuple[Path, Path, str]:
     embeddings[3, 3] = 1.0   # materialism
     np.save(processed_dir / "embeddings_specter.npy", embeddings)
     (processed_dir / "embeddings_specter.meta.json").write_text(json.dumps({
-        "n_docs": len(papers), "uid_hash": "stub", "model_name": "stub", "embedding_dim": 768,
+        "n_docs": len(papers), "uid_hash": _uid_fingerprint([p["uid"] for p in papers]),
+        "model_name": "stub", "embedding_dim": 768,
     }))
 
     # BERTopic stub: distinct topic per paper for topic-filter testing.
@@ -288,6 +289,33 @@ class TestHybridRetriever:
         scores = [r.rerank_score for r in reranked]
         assert scores == sorted(scores, reverse=True)
 
+
+class TestEmbeddingSelection:
+    """The retriever must use the run's own embeddings, never another corpus's."""
+
+    def test_prefers_the_runs_own_embeddings(
+        self, synthetic_corpus: tuple[Path, Path, str], small_settings: RagSettings
+    ) -> None:
+        run_dir, processed_dir, run_id = synthetic_corpus
+        shared = np.load(processed_dir / "embeddings_specter.npy")
+        own = np.ones_like(shared)
+        np.save(run_dir / "bertopic" / "embeddings.npy", own)
+        (run_dir / "bertopic" / "embeddings.meta.json").write_text(
+            (processed_dir / "embeddings_specter.meta.json").read_text())
+        retriever = HybridRetriever(small_settings, run_dir, processed_dir, run_id)
+        np.testing.assert_array_equal(retriever.embeddings, own)
+
+    def test_rejects_shared_cache_of_another_corpus_of_equal_size(
+        self, synthetic_corpus: tuple[Path, Path, str], small_settings: RagSettings
+    ) -> None:
+        """Same document count, different uids: a count check alone would accept it."""
+        run_dir, processed_dir, run_id = synthetic_corpus
+        meta_path = processed_dir / "embeddings_specter.meta.json"
+        meta = json.loads(meta_path.read_text())
+        meta["uid_hash"] = _uid_fingerprint([f"other:{i}" for i in range(meta["n_docs"])])
+        meta_path.write_text(json.dumps(meta))
+        with pytest.raises(ValueError, match="No embeddings for run"):
+            HybridRetriever(small_settings, run_dir, processed_dir, run_id)
 
 
 # ---------------------------------------------------------------------------

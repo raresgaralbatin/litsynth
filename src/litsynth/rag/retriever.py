@@ -12,6 +12,7 @@ candidate pool, then BM25 and dense retrieval rank what survives.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from dataclasses import dataclass
@@ -355,23 +356,45 @@ class HybridRetriever:
         return [all_tokens.get(p.uid, []) for p in self.papers]
 
     def _load_embeddings(self) -> np.ndarray:
-        """Cached SPECTER embeddings, aligned to self.papers order.
+        """Document embeddings of this run, aligned to self.papers order.
 
-        The cache (data/processed/embeddings_specter.npy) was produced by
-        BERTopicModel.fit over papers-with-abstract in corpus order — same
-        filtering we just applied, so indices align.
+        BERTopicModel.fit embeds the papers with an abstract in corpus order (the
+        same filtering as _load_corpus) and writes the array with a fingerprint
+        beside it (``.meta.json``: document count and a hash of the first ten
+        uids). Runs since 2026-09-11 keep their own array in
+        ``<run>/bertopic/embeddings.npy``; older runs only have the shared cache
+        ``data/processed/embeddings_specter.npy``, which the latest BERTopic fit
+        on *any* corpus overwrites. So the run's own array is preferred, and an
+        array is used only if its fingerprint matches this corpus: a count check
+        alone would accept another corpus of the same size.
         """
-        path = self.processed_dir / "embeddings_specter.npy"
-        emb = np.load(path)
-        if emb.shape[0] != len(self.papers):
-            raise ValueError(
-                f"Embedding count {emb.shape[0]} ≠ papers count {len(self.papers)}; "
-                f"the cache is stale. Regenerate by re-running the BERTopic track."
-            )
-        return emb
+        n_docs = len(self.papers)
+        uid_hash = _uid_fingerprint([p.uid for p in self.papers])
+        rejected: list[str] = []
+        for path in (self.run_dir / "bertopic" / "embeddings.npy",
+                     self.processed_dir / "embeddings_specter.npy"):
+            if not path.exists():
+                continue
+            meta_path = path.with_suffix(".meta.json")
+            meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+            emb = np.load(path)
+            if emb.shape[0] == n_docs and meta.get("uid_hash") == uid_hash:
+                logger.info("  Embeddings: %s", path)
+                return emb
+            rejected.append(f"{path} ({emb.shape[0]} docs, uid hash {meta.get('uid_hash', 'missing')})")
+        raise ValueError(
+            f"No embeddings for run {self.run_id} ({n_docs} docs, uid hash {uid_hash}). "
+            + (f"Rejected: {'; '.join(rejected)}. " if rejected else "")
+            + "Re-run the BERTopic track of this run to write them."
+        )
 
 
 # ---- helpers -----------------------------------------------------------------
+
+
+def _uid_fingerprint(uids: list[str]) -> str:
+    """Corpus fingerprint of an embedding array, as BERTopicModel writes it (first ten uids)."""
+    return hashlib.sha256("|".join(uids[:10]).encode()).hexdigest()[:12]
 
 
 def _tokenise_query(query: str) -> list[str]:
