@@ -1,5 +1,5 @@
 """strip_structured_headings — removal of structured-abstract section labels."""
-from src.preprocessing.pipeline import strip_structured_headings as strip
+from litsynth.preprocessing.pipeline import strip_structured_headings as strip
 
 
 def test_emerald_full_form():

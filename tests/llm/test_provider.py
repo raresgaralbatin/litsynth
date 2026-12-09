@@ -1,4 +1,4 @@
-"""Tests for src/llm/provider.py — the multi-provider LLM abstraction.
+"""Tests for src/litsynth/llm/provider.py — the multi-provider LLM abstraction.
 
 These tests do NOT call any real LLM API. They verify the factory wires
 the right concrete class for each LLM_PROVIDER value, the availability
@@ -11,14 +11,12 @@ can run in CI without secrets.
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
 
-from src.llm.provider import (
+from litsynth.llm.provider import (
     AnthropicProvider,
-    BaseLLMProvider,
     LLMSettings,
     OllamaProvider,
     OpenAIProvider,
@@ -177,8 +175,8 @@ def test_process_env_beats_dotenv(tmp_path: Path, monkeypatch):
 def test_synthesizer_falls_back_to_mock_when_provider_unavailable(monkeypatch):
     """If the selected provider has no credential, the synthesizer must
     return a mock SynthesisResult instead of erroring."""
-    from src.rag.settings import RagSettings
-    from src.rag.synthesizer import Synthesizer
+    from litsynth.rag.settings import RagSettings
+    from litsynth.rag.synthesizer import Synthesizer
 
     # Anthropic provider with no key → is_available() = False
     settings = RagSettings()  # config defaults

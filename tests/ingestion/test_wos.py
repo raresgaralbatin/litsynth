@@ -9,12 +9,10 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
-import pytest
 
-from src.ingestion.base import Paper
-from src.ingestion.wos import WoSLoader
+from litsynth.ingestion.base import Paper
+from litsynth.ingestion.wos import WoSLoader
 
 
 class TestRowToPaper:
@@ -224,6 +222,7 @@ class TestComputeRunId:
         directory. This test spells the contract out in full on purpose.
         """
         import json
+
         import yaml
 
         data_file = tmp_path / "data.xls"

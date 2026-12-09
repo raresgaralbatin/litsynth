@@ -1,0 +1,19 @@
+# Curation of the Wilden et al. (2018) replication corpus: the Scopus "cited by"
+# list of March (1991), document type Article, 1991-2016.
+# Driver: scripts/curation/curate_wilden.py. Paths are relative to the project root.
+#
+# No citation and no journal criterion: the reference study applied none. The two
+# cleaning steps use the same rules as the flow corpus (config/curation/flow.yaml).
+
+version: v1
+input: "data/raw/wilden/scopus_secondary_article/*.csv"   # must match exactly one file
+output: data/corpora/wilden_scopus_curated.csv
+work_dir: data/curation/wilden
+
+abstracts:
+  sentinels: ["[No abstract available]", "No abstract available", "Abstract not available"]
+  min_chars: 60
+
+duplicates:
+  year_tolerance: 1
+  title_similarity: 0.9

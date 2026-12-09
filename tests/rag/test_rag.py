@@ -1,4 +1,4 @@
-"""Tests for src/rag/ — retriever, synthesizer, api, CLI.
+"""Tests for src/litsynth/rag/ — retriever, synthesizer, api, CLI.
 
 Strategy: build a synthetic 5-paper corpus on disk, then exercise each layer.
 SPECTER embeddings are stubbed with deterministic random vectors per paper.
@@ -16,11 +16,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.rag.api import RagAnswer, answer
-from src.rag.retriever import CorpusPaper, HybridRetriever, _tokenise_query
-from src.rag.settings import RagSettings
-from src.rag.synthesizer import Synthesizer
-
+from litsynth.rag.api import RagAnswer, answer
+from litsynth.rag.retriever import HybridRetriever, _tokenise_query
+from litsynth.rag.settings import RagSettings
+from litsynth.rag.synthesizer import Synthesizer
 
 # ---------------------------------------------------------------------------
 # Fixtures: tiny synthetic run + processed_dir
@@ -141,6 +140,9 @@ def small_settings() -> RagSettings:
             "per_ranker_k": 5,
             "fused_k": 3,
             "rrf_k": 60,
+            # The cross-encoder is a real Hugging Face model; keep these tests
+            # hermetic. Reranking is covered by test_rerank_* with a stub.
+            "rerank": {"enabled": False},
         },
         "synthesis": {"enabled": True, "mock": True, "max_tokens": 100},
         "filters": {
@@ -266,6 +268,27 @@ class TestHybridRetriever:
         results = stubbed_retriever.retrieve("flow", year_start=2099)
         assert results == []
 
+    def test_rerank_reorders_head_by_cross_encoder_score(
+        self, stubbed_retriever: HybridRetriever
+    ) -> None:
+        """With reranking on, the head is re-sorted by cross-encoder score."""
+        stubbed_retriever.settings.retrieval.rerank.enabled = True
+
+        class _StubCrossEncoder:
+            """Scores a (query, text) pair by how often 'tourism' appears in it."""
+
+            @staticmethod
+            def predict(pairs, show_progress_bar: bool = False) -> np.ndarray:
+                return np.array([text.lower().count("tourism") for _, text in pairs], float)
+
+        stubbed_retriever._cross_encoder = _StubCrossEncoder()
+        results = stubbed_retriever.retrieve("flow")
+        reranked = [r for r in results if r.rerank_score is not None]
+        assert reranked, "rerank enabled but no result carries a rerank_score"
+        scores = [r.rerank_score for r in reranked]
+        assert scores == sorted(scores, reverse=True)
+
+
 
 # ---------------------------------------------------------------------------
 # Synthesizer (mock mode)
@@ -317,10 +340,9 @@ class TestEndToEnd:
 
         # Pre-warm the retriever cache with a stubbed version so we don't load
         # a real SentenceTransformer in this test (slow + needs internet).
-        from src.rag.api import _get_retriever
         retriever = HybridRetriever(small_settings, run_dir, processed_dir, run_id)
         retriever._query_encoder = _StubEncoderForApi()
-        from src.rag.api import _retriever_cache
+        from litsynth.rag.api import _retriever_cache
         cache_key = f"{run_dir}|{processed_dir}|{run_id}"
         _retriever_cache[cache_key] = retriever
 

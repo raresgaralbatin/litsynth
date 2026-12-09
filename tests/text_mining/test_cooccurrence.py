@@ -1,4 +1,4 @@
-"""Tests for src/text_mining/cooccurrence.py.
+"""Tests for src/litsynth/text_mining/cooccurrence.py.
 
 spaCy is mocked via FakeCNLP (defined in tests/text_mining/conftest.py) so no
 model download is required. All tests use the synthetic 10-paper corpus from
@@ -18,19 +18,18 @@ import json
 import math
 from collections import Counter
 from pathlib import Path
-from unittest.mock import patch
 
 import networkx as nx
 import numpy as np
 import pandas as pd
 import pytest
 
-from src.ingestion.base import Paper, ProcessedCorpus
-from src.text_mining.cooccurrence import (
-    CooccurrenceResult,
-    CooccurrenceSettings,
+from litsynth.ingestion.base import Paper, ProcessedCorpus
+from litsynth.text_mining.cooccurrence import (
     ConceptClustering,
     ConceptExtractor,
+    CooccurrenceResult,
+    CooccurrenceSettings,
     save_outputs,
 )
 
@@ -186,7 +185,7 @@ class TestConceptExtractor:
             papers=[Paper(uid="doi:empty_1", source_db="wos")],
             tokenized_docs={},
             vocab=[],
-            config_path=Path("config/base.yaml"),
+            config_path=Path("config/flow.yaml"),
             input_path=Path("data/raw/wos.xls"),
             created_at="2025-01-01T00:00:00+00:00",
         )
@@ -436,7 +435,7 @@ class TestSaveOutputs:
 
         Updated 2026-06-21: connectivity_table.csv and connectivity_heatmap.png
         are no longer generated (supervisor decision); see
-        src/text_mining/cooccurrence.py::save_outputs for the rationale.
+        src/litsynth/text_mining/cooccurrence.py::save_outputs for the rationale.
         connectivity_table.parquet stays because the temporal track reads it.
         """
         result = self._make_minimal_result(
@@ -523,7 +522,7 @@ class TestSaveOutputs:
         assert len(df) == len(result.connectivity_df)
 
     def test_html_contains_network_content(
-        self, cooc_config, test_settings, sample_corpus, tmp_path
+        self, cooc_config, test_settings, sample_corpus, tmp_path, monkeypatch
     ):
         """concept_network.html must be a non-empty HTML file.
 
@@ -533,13 +532,14 @@ class TestSaveOutputs:
         the writer directly with a permissive threshold so the test still
         catches HTML-output regressions on small fixtures.
         """
-        from src.text_mining.cooccurrence import _build_pyvis_html
+        from litsynth.text_mining.cooccurrence import _build_pyvis_html
 
         result = self._make_minimal_result(
             cooc_config, test_settings, sample_corpus, tmp_path
         )
         result.output_dir.mkdir(parents=True, exist_ok=True)
         html_path = result.output_dir / "concept_network.html"
+        monkeypatch.chdir(tmp_path)   # pyvis copies its JS bundle to ./lib
         _build_pyvis_html(result, html_path, min_community_size=1)
 
         content = html_path.read_text(encoding="utf-8")

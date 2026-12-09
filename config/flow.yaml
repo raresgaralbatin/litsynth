@@ -1,0 +1,54 @@
+# Study configuration: papers citing Csikszentmihalyi (1975), curated Scopus corpus v4.
+#
+# Relative paths are resolved against the repository root (litsynth.paths.PROJECT_ROOT),
+# so commands behave the same from any working directory.
+#
+# What enters the run identifier (see DataLoader._digest_run_inputs):
+#   - the BYTES of the three stop-list files below,
+#   - the VALUES of the `preprocessing` block (canonical JSON, so comments do not count),
+#   - the file name and VALUES of every *.yaml in `model_configs`.
+# Paths themselves are not hashed: moving a file does not change the run_id, editing it does.
+
+paths:
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  data_outputs: "data/outputs"
+  # Token-level stop list (public lists + corpus-specific additions), built by
+  # scripts/preprocessing/build_stopwords.py.
+  stopwords: "config/stopwords/flow/stopwords.txt"
+  # Public-list words that ARE domain signal and must never be filtered.
+  stopwords_keep: "config/stopwords/flow/stopwords_keep.txt"
+  # Concept-level list applied by the co-occurrence track only (generic network hubs
+  # that are still content words for the topic models).
+  concept_stoplist: "config/stopwords/flow/concept_stoplist.txt"
+  # Per-method hyperparameter YAMLs (cooccurrence, classical, bertopic).
+  model_configs: "config/models/flow"
+
+preprocessing:
+  min_token_length: 3
+  max_vocab_size: 50000
+  bigram_min_count: 5
+  bigram_threshold: 10.0
+  trigram_min_count: 3
+  trigram_threshold: 8.0
+  # The model the production runs actually used. The scientific model
+  # (en_core_sci_lg) was evaluated in the tokeniser ablation
+  # (scripts/benchmarks/benchmark_tokenizers.py) and ranked 5th of 7 for LDA and NMF
+  # and last for LSA on this corpus, so the general-English large model is kept.
+  spacy_model: "en_core_web_lg"
+  # Tried in order when spacy_model is not installed (logged as a warning).
+  spacy_fallback_models:
+    - "en_core_web_md"
+    - "en_core_web_sm"
+  batch_size: 64
+  allowed_pos: ["NOUN", "PROPN", "ADJ"]
+  # Cut the publisher copyright trailer ("© 2019 Elsevier Ltd …") from every abstract
+  # before tokenisation, noun-chunking or embedding; 94.6% of the Scopus abstracts carry one.
+  strip_copyright_trailer: true
+  # Remove the section labels of structured (Emerald-style) abstracts ("Purpose:",
+  # "Findings:", "Originality/value:" …); 165 of 1,925 abstracts use this format.
+  # The prose under each label is kept.
+  strip_structured_headings: true
+
+reproducibility:
+  random_seed: 42

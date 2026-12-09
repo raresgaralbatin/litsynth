@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 # Config for the structured extraction track that augments the canonical Paper
 # schema with LLM-derived metadata (flow engagement, dimensions, methodology,
-# level of analysis, etc.). See src/llm/schemas.py for the field rationale.
+# level of analysis, etc.). See src/litsynth/llm/schemas.py for the field rationale.
 #
 # IMPORTANT: API key is read from the ANTHROPIC_API_KEY environment variable at
 # call time — it is NEVER stored here. If the key is unset, the extractor still
@@ -12,7 +12,7 @@
 
 api:
   # Standard messages API (one request per paper, looped). We deliberately do
-  # NOT use the Batch API in this phase — see src/llm/extractor.py module
+  # NOT use the Batch API in this phase — see src/litsynth/llm/extractor.py module
   # docstring for the decision rationale. The Batch API is reserved for a
   # future production run once schemas, prompts, and validation are frozen.
   provider: "anthropic"

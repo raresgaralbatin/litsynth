@@ -6,16 +6,13 @@ Tests cover: caching, tokenization, vocabulary construction, Parquet roundtrip.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.ingestion.base import Paper, ProcessedCorpus
-from src.preprocessing.pipeline import Preprocessor
-
+from litsynth.ingestion.base import Paper, ProcessedCorpus
+from litsynth.preprocessing.pipeline import Preprocessor
 
 # ---------------------------------------------------------------------------
 # Fake spaCy components (no model download required)
@@ -143,7 +140,7 @@ class TestPreprocessorProcess:
         self, preprocessor: Preprocessor, sample_papers: list[Paper], run_id: str
     ) -> None:
         """force_recompute=True must always recompute."""
-        corpus1 = preprocessor.process(sample_papers, run_id)
+        preprocessor.process(sample_papers, run_id)
         # Verify cache exists
         assert ProcessedCorpus.cache_exists(
             run_id, preprocessor.settings.paths.data_processed

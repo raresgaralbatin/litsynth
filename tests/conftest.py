@@ -13,14 +13,34 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import pytest
 import yaml
 
-from src.config import Settings, get_settings
-from src.ingestion.base import Paper
-from src.ingestion.wos import WoSLoader
+from litsynth.config import Settings, get_settings
+from litsynth.ingestion.base import Paper
+from litsynth.ingestion.wos import WoSLoader
+from litsynth.paths import CONFIG_DIR
+
+# ---------------------------------------------------------------------------
+# Tests that need a real Hugging Face model
+# ---------------------------------------------------------------------------
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Skip ``@pytest.mark.requires_model(name)`` tests whose model is not cached.
+
+    Tests never download models: whether a download works would depend on
+    the network and on HF_HUB_OFFLINE, which ``litsynth.rag`` sets on import,
+    so the outcome would change with test order. Fetch models once with
+    ``litsynth models download``.
+    """
+    for marker in item.iter_markers(name="requires_model"):
+        from litsynth.hf_models import is_cached
+
+        name = marker.args[0]
+        if not is_cached(name):
+            pytest.skip(f"model {name!r} not cached; run `litsynth models download`")
 
 
 # ---------------------------------------------------------------------------
@@ -123,7 +143,7 @@ def sample_wos_df() -> pd.DataFrame:
 # Config and loader fixtures
 # ---------------------------------------------------------------------------
 
-_WOS_SOURCE_CONFIG_PATH = Path("config/sources/wos.yaml")
+_WOS_SOURCE_CONFIG_PATH = CONFIG_DIR / "sources" / "wos.yaml"
 
 
 @pytest.fixture
@@ -158,13 +178,9 @@ def test_settings(tmp_path: Path, wos_source_config: dict) -> Settings:
             "batch_size": 4,
             "allowed_pos": ["NOUN", "PROPN", "ADJ"],
         },
-        "ingestion": {
-            "source": "wos",
-            "source_config": str(_WOS_SOURCE_CONFIG_PATH),
-        },
         "reproducibility": {"random_seed": 42},
     }
-    config_path = tmp_path / "base.yaml"
+    config_path = tmp_path / "study.yaml"
     with config_path.open("w", encoding="utf-8") as f:
         yaml.dump(config_content, f)
 

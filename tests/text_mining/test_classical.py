@@ -23,12 +23,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.text_mining.classical import (
+from litsynth.text_mining.classical import (
     ClassicalTopicModel,
-    ClassicalResult,
     save_classical_outputs,
 )
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -135,7 +133,7 @@ def synthetic_bertopic_result(sample_corpus):
     Provides topic_keywords and output_dir without running the full BERTopic
     pipeline. Uses the sample_corpus vocabulary to produce coherent top words.
     """
-    from dataclasses import dataclass, field
+    from dataclasses import dataclass
     from pathlib import Path
 
     @dataclass

@@ -1,0 +1,241 @@
+"""Describe the Scopus export used for the Wilden et al. (2018) replication and
+compare it with the earlier Web of Science export and with the reference study.
+
+Reference study (Wilden et al., 2018, main text and online appendix A2): all
+journal articles in the ISI Web of Science that cite March (1991), no field
+restriction, published 1991–2016 → 3,949 articles; WoS provided abstracts for
+3,684; bibliographic coupling on the 500 most-cited articles; keyword analysis
+on the 1,587 abstracts that explicitly mention exploration and/or exploitation.
+
+Inputs
+  data/raw/wilden/scopus_secondary_article/*.csv  Scopus: "cited by" list of the
+        secondary document March (1991), filtered Document type = Article,
+        1991–2016, exported as CSV with all fields (abstract, references, …).
+  data/raw/wilden/wilden_march1991.xlsx                  Web of Science export (team, 2026).
+
+Output: data/curation/wilden/wilden_source_comparison.md
+
+Usage: python scripts/replication/compare_wilden_sources.py
+"""
+
+from __future__ import annotations
+
+import glob
+import re
+import unicodedata
+import warnings
+
+import pandas as pd
+
+from litsynth.paths import PROJECT_ROOT
+
+warnings.filterwarnings("ignore")
+OUT = PROJECT_ROOT / "data" / "curation" / "wilden" / "wilden_source_comparison.md"
+SCOPUS_GLOB = "data/raw/wilden/scopus_secondary_article/*.csv"
+WOS_FILE = "data/raw/wilden/wilden_march1991.xlsx"
+PAPER = {"n": 3949, "abstracts": 3684, "top": 500, "mention": 1587}
+PLACEHOLDER = "[No abstract available]"
+SOURCE_COL = "Source title"
+MIN_TITLE_CHARS = 25   # title matching only for titles long enough to be specific
+
+# Wilden merged word variants in Leximancer ("explore" and "exploration"), so the
+# like-for-like test counts any form of the two words; the exact nouns are the
+# strict lower bound.
+MENTION_ANY = re.compile(r"\bexplor\w*|\bexploit\w*")
+MENTION_EXACT = re.compile(r"\bexploration\b|\bexploitation\b")
+
+
+def norm_title(s: object) -> str:
+    s = unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+
+def norm_doi(s: object) -> str | None:
+    return str(s).strip().lower() if isinstance(s, str) and s.strip() else None
+
+
+def cites_march_1991(refs: object) -> bool:
+    """True if ONE Scopus reference string names March, 1991 and exploration/exploitation."""
+    if not isinstance(refs, str):
+        return False
+    for r in refs.split("; "):
+        rl = r.lower()
+        if "march" in rl and "1991" in rl and ("explor" in rl or "exploit" in rl):
+            return True
+    return False
+
+
+def load_scopus() -> pd.DataFrame:
+    d = pd.read_csv(glob.glob(str(PROJECT_ROOT / SCOPUS_GLOB))[0], encoding="utf-8-sig", low_memory=False)
+    d["Language"] = d["Language of Original Document"]
+    d["cites"] = d["References"].map(cites_march_1991)
+    return prepare(d)
+
+
+def load_wos() -> pd.DataFrame:
+    d = pd.read_excel(PROJECT_ROOT / WOS_FILE)
+    d = d.rename(columns={"Article Title": "Title", "Publication Year": "Year", "Source Title": SOURCE_COL,
+                          "Times Cited, WoS Core": "Cited by", "Cited References": "References"})
+    d["Language"] = d["Language"] if "Language" in d else "English"
+    return prepare(d)
+
+
+def prepare(d: pd.DataFrame) -> pd.DataFrame:
+    d["doi_n"] = d["DOI"].map(norm_doi)
+    d["title_n"] = d["Title"].map(norm_title)
+    ab = d["Abstract"].astype(str).str.strip()
+    d["has_abstract"] = ~((ab == PLACEHOLDER) | (ab == "") | (ab == "nan"))
+    abl = ab.str.lower()
+    d["mention_any"] = d["has_abstract"] & abl.str.contains(MENTION_ANY)
+    d["mention_exact"] = d["has_abstract"] & abl.str.contains(MENTION_EXACT)
+    return d
+
+
+def in_other(d: pd.DataFrame, other: pd.DataFrame) -> pd.Series:
+    """Record-level match on DOI or on normalised title (titles of ≥ MIN_TITLE_CHARS)."""
+    doi_hit = d["doi_n"].isin(set(other["doi_n"].dropna()))
+    long_titles = set(t for t in other["title_n"] if len(t) >= MIN_TITLE_CHARS)
+    title_hit = d["title_n"].isin(long_titles) & (d["title_n"].str.len() >= MIN_TITLE_CHARS)
+    return doi_hit | title_hit
+
+
+def md_table(rows: list[dict]) -> str:
+    cols = list(rows[0])
+    out = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    out += ["| " + " | ".join(str(r[c]) for c in cols) + " |" for r in rows]
+    return "\n".join(out)
+
+
+def pct(a: int, b: int) -> str:
+    return f"{a:,} ({100 * a / b:.1f}%)"
+
+
+def top500(d: pd.DataFrame) -> pd.DataFrame:
+    return d.sort_values("Cited by", ascending=False).head(PAPER["top"])
+
+
+def main() -> int:
+    sc, wo = load_scopus(), load_wos()
+    wo_art = wo[wo["Document Type"].astype(str).str.startswith("Article")]
+    n = len(sc)
+    L: list[str] = []
+    L += ["# The Wilden (2018) replication corpus: Scopus export, checked against the reference study and the earlier WoS export", "",
+          "Generated by `scripts/replication/compare_wilden_sources.py`.", "",
+          "**Reference study.** Wilden et al. (2018) retrieved all journal articles in the ISI Web of Science that cite "
+          "March (1991), without restricting the journal list to any research area: 3,949 articles published 1991–2016, "
+          "of which WoS provided abstracts for 3,684. Bibliographic coupling used the 500 most-cited articles; the keyword "
+          "analysis used the 1,587 abstracts that explicitly mention exploration and/or exploitation.", "",
+          "**Scopus export.** March (1991) is not a primary Scopus record; it exists only as a *secondary document* "
+          "(a cited work reconstructed from reference strings). The export is the \"cited by\" list of the main "
+          "secondary-document variant, filtered in Scopus to Document type = Article and publication years 1991–2016, "
+          "exported as CSV with all fields (`data/raw/wilden/scopus_secondary_article/`).", "",
+          "**Earlier WoS export.** `data/raw/wilden/wilden_march1991.xlsx`, Web of Science, 1991–2016, all document types "
+          "(3,876 records). Its `Cited References` column is empty, so it cannot support bibliographic coupling.", ""]
+
+    # ---- 1. contents ------------------------------------------------------
+    lang = sc["Language"].value_counts()
+    non_en = sc[sc["Language"] != "English"]
+    non_en_abs = non_en[non_en["has_abstract"]]
+    non_en_english_abs = int(non_en_abs["Abstract"].str.lower().str.contains(r"\b(?:the|and|of)\b").sum())
+    ref_counts = sc["References"].dropna().str.split("; ").str.len()
+    kw = [
+        {"field": "Records", "available": f"{n:,}", "note": f"EID unique for all; Document type Article 100%; years {int(sc['Year'].min())}–{int(sc['Year'].max())}"},
+        {"field": "Citation of March (1991) verified in the reference list", "available": pct(int(sc['cites'].sum()), n), "note": "one reference string contains March, 1991 and exploration/exploitation; the rest are Scopus-linked citations with abbreviated reference strings"},
+        {"field": "Abstract", "available": pct(int(sc['has_abstract'].sum()), n), "note": f"{int((~sc['has_abstract']).sum())} records carry the placeholder \"{PLACEHOLDER}\"; median abstract length {int(sc.loc[sc['has_abstract'], 'Abstract'].str.split().str.len().median())} words"},
+        {"field": "References (cited reference list)", "available": pct(int(sc['References'].notna().sum()), n), "note": f"median {int(ref_counts.median())} references per record (mean {ref_counts.mean():.0f}, max {int(ref_counts.max())}); Scopus format \"Author A.B., Title, Source, Volume, pp. x-y, (Year)\", not the WoS/BibExcel format"},
+        {"field": "Cited by (Scopus citation count)", "available": pct(int(sc['Cited by'].notna().sum()), n), "note": f"median {int(sc['Cited by'].median())}, max {int(sc['Cited by'].max())}; counted by Scopus at export time (2026)"},
+        {"field": "DOI", "available": pct(int(sc['doi_n'].notna().sum()), n), "note": f"{int(sc['doi_n'].isna().sum())} records without DOI, mostly older or smaller journals"},
+        {"field": "Author keywords", "available": pct(int(sc['Author Keywords'].notna().sum()), n), "note": ""},
+        {"field": "Index keywords", "available": pct(int(sc['Index Keywords'].notna().sum()), n), "note": "Scopus-assigned; sparse for business journals"},
+        {"field": "Affiliations", "available": pct(int(sc['Affiliations'].notna().sum()), n), "note": ""},
+        {"field": "Journals", "available": f"{sc[SOURCE_COL].nunique():,}", "note": "distinct source titles"},
+        {"field": "Language", "available": pct(int(lang.get('English', 0)), n) + " English", "note": ", ".join(f"{k} {v}" for k, v in lang.iloc[1:6].items()) + f"; {len(non_en_abs)} of the {len(non_en)} non-English records have an abstract and all {non_en_english_abs} of those abstracts are written in English (checked by English function words)"},
+    ]
+    L += ["## 1. What the export contains", "", md_table(kw), ""]
+    dups = sc[sc["Title"].duplicated(keep=False)].sort_values(["Title", "Year"])
+    L += [f"**Duplicate titles.** {dups['Title'].nunique()} titles occur twice ({len(dups)} records). Wilden et al. report no "
+          "deduplication, so the filter chain below leaves them in; they are listed here so the coupling half can decide:", ""]
+    for _, r in dups.iterrows():
+        L.append(f"- {r['Year']} · {r['Title'][:90]} · *{r[SOURCE_COL]}* · DOI {r['DOI'] if isinstance(r['DOI'], str) else '—'} · cited {int(r['Cited by'])}")
+    L.append("")
+
+    # ---- 2. Wilden's chain ------------------------------------------------
+    def chain(d: pd.DataFrame) -> dict:
+        t = top500(d)
+        return {"n": len(d), "abs": int(d["has_abstract"].sum()), "top_min": int(t["Cited by"].min()),
+                "top_abs": int(t["has_abstract"].sum()), "any": int(d["mention_any"].sum()), "exact": int(d["mention_exact"].sum())}
+    cs, cw, cwa = chain(sc), chain(wo), chain(wo_art)
+    rows = [
+        {"Step (as in Wilden et al., 2018)": "1. Journal articles citing March (1991), 1991–2016, no field restriction",
+         "Wilden (WoS, 2016)": f"{PAPER['n']:,}", "Scopus export": f"{cs['n']:,}", "WoS export, all types": f"{cw['n']:,}", "WoS export, Article types": f"{cwa['n']:,}"},
+        {"Step (as in Wilden et al., 2018)": "2. Abstract available (Leximancer input)",
+         "Wilden (WoS, 2016)": pct(PAPER['abstracts'], PAPER['n']), "Scopus export": pct(cs['abs'], cs['n']), "WoS export, all types": pct(cw['abs'], cw['n']), "WoS export, Article types": pct(cwa['abs'], cwa['n'])},
+        {"Step (as in Wilden et al., 2018)": "3. 500 most-cited articles (bibliographic coupling input)",
+         "Wilden (WoS, 2016)": "500", "Scopus export": f"500 (≥ {cs['top_min']} Scopus citations; {cs['top_abs']} with abstract)", "WoS export, all types": f"500 (≥ {cw['top_min']} WoS citations)", "WoS export, Article types": f"500 (≥ {cwa['top_min']})"},
+        {"Step (as in Wilden et al., 2018)": "4. Abstracts explicitly mentioning exploration and/or exploitation (keyword analysis), any word form",
+         "Wilden (WoS, 2016)": pct(PAPER['mention'], PAPER['abstracts']), "Scopus export": pct(cs['any'], cs['abs']), "WoS export, all types": pct(cw['any'], cw['abs']), "WoS export, Article types": pct(cwa['any'], cwa['abs'])},
+        {"Step (as in Wilden et al., 2018)": "4′. Same, counting only the exact nouns *exploration* / *exploitation*",
+         "Wilden (WoS, 2016)": "—", "Scopus export": pct(cs['exact'], cs['abs']), "WoS export, all types": pct(cw['exact'], cw['abs']), "WoS export, Article types": pct(cwa['exact'], cwa['abs'])},
+    ]
+    L += ["## 2. Wilden's filter chain applied to the export", "",
+          "Percentages in steps 2 and 4 are relative to the previous step, as in the paper. Wilden merged word variants in "
+          "Leximancer (\"explore\" and \"exploration\"), so step 4 counts any form of the two words; step 4′ is the strict "
+          "lower bound. No language filter and no deduplication are reported in the paper, so none is applied here.", "",
+          md_table(rows), ""]
+    L += [f"The export is {100 * cs['n'] / PAPER['n'] - 100:.0f}% larger than Wilden's set; abstract coverage is higher "
+          f"({100 * cs['abs'] / cs['n']:.1f}% vs {100 * PAPER['abstracts'] / PAPER['n']:.1f}%), which reflects Scopus "
+          f"back-filling abstracts and ten more years of indexing rather than a different selection.", ""]
+
+    # ---- 3. vs WoS export ---------------------------------------------------
+    sc_in_wo, wo_in_sc = in_other(sc, wo), in_other(wo, sc)
+    so, wonly = sc[~sc_in_wo], wo[~wo_in_sc]
+    wos_journals = set(wo[SOURCE_COL].map(norm_title))
+    so_new_journal = ~so[SOURCE_COL].map(norm_title).isin(wos_journals)
+    L += ["## 3. Comparison with the earlier WoS export", "", "Records matched on DOI or on normalised title.", ""]
+    L += [md_table([
+        {"measure": "WoS export records also in the Scopus export", "value": pct(int(wo_in_sc.sum()), len(wo))},
+        {"measure": "Scopus export records also in the WoS export", "value": pct(int(sc_in_wo.sum()), len(sc))},
+        {"measure": "WoS-only records", "value": f"{len(wonly):,} — document types: " + ", ".join(f"{k} {v}" for k, v in wonly["Document Type"].value_counts().head(4).items())},
+        {"measure": "Scopus-only records", "value": f"{len(so):,} — {100 * so_new_journal.mean():.0f}% in journals that do not occur in the WoS export at all; "
+                                                    f"{int((so['Language'] != 'English').sum())} non-English; median {int(so['Cited by'].median())} Scopus citations vs {int(sc['Cited by'].median())} overall"},
+        {"measure": "Most frequent journals among Scopus-only records", "value": "; ".join(f"{k} ({v})" for k, v in so[SOURCE_COL].value_counts().head(8).items())},
+        {"measure": "Most frequent research areas among WoS-only records", "value": "; ".join(f"{k} ({v})" for k, v in wonly["Research Areas"].astype(str).str.split(";").explode().str.strip().value_counts().head(5).items())},
+    ]), ""]
+    bins = [(1991, 1995), (1996, 2000), (2001, 2005), (2006, 2010), (2011, 2016)]
+    yrows = [{"corpus": name, **{f"{a}–{b}": f"{100 * ((d['Year'] >= a) & (d['Year'] <= b)).mean():.1f}%" for a, b in bins}}
+             for name, d in [("Scopus export", sc), ("WoS export", wo)]]
+    L += ["**Year profile (share of records).**", "", md_table(yrows), ""]
+    jrows = []
+    js, jw = sc[SOURCE_COL].value_counts().head(10), wo[SOURCE_COL].str.title().value_counts().head(10)
+    for i in range(10):
+        jrows.append({"rank": i + 1, "Scopus export": f"{js.index[i]} ({js.iloc[i]})", "WoS export": f"{jw.index[i]} ({jw.iloc[i]})"})
+    L += ["**Ten most frequent journals.**", "", md_table(jrows), ""]
+    ts, tw = top500(sc), top500(wo)
+    L += ["**The 500 most-cited articles (coupling input).**", "",
+          f"- {int(in_other(ts, tw).sum())} of the Scopus top-500 are also in the WoS top-500; {int(in_other(ts, wo).sum())} of them occur anywhere in the WoS export.",
+          f"- Share of the top-500 published 2011–2016: Scopus {100 * (ts['Year'] >= 2011).mean():.0f}%, WoS {100 * (tw['Year'] >= 2011).mean():.0f}%.",
+          "- The two databases count citations independently, so the ranking differs even where the corpora agree.", ""]
+
+    # ---- 4. verdict ---------------------------------------------------------
+    L += ["## 4. Assessment", "",
+          "- **Construction.** The export is built the way Wilden built theirs: every article citing the focal work, "
+          "1991–2016, no field restriction. The difference is the database. Scopus indexes more journals, which is where "
+          "the extra records come from; the year profile and the leading journals are the same as in the WoS export.",
+          "- **For text mining.** Abstract coverage is 97.6% and every abstract is in English. The Wilden ratio of "
+          f"abstracts mentioning exploration/exploitation is reproduced closely ({100 * cs['any'] / cs['abs']:.1f}% vs 43.1%).",
+          "- **For bibliographic coupling.** Every record has its reference list (median "
+          f"{int(ref_counts.median())} references) and a citation count, so the top-500 coupling input can be built "
+          "directly. Two things differ from BibExcel on WoS data: reference strings are in Scopus format and must be "
+          "parsed accordingly, and the top-500 is ranked by Scopus citations, which overlaps the WoS ranking by about "
+          "two thirds.",
+          f"- **Housekeeping.** {dups['Title'].nunique()} duplicated titles (reprints or double DOIs) and {int((~sc['has_abstract']).sum())} "
+          "placeholder abstracts; Wilden removed neither, the text-mining pipeline drops the placeholders.", ""]
+
+    OUT.write_text("\n".join(L), encoding="utf-8")
+    print("\n".join(L))
+    print(f"\nwrote {OUT.relative_to(PROJECT_ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,4 +1,4 @@
-"""Tests for src/llm/schemas.py.
+"""Tests for src/litsynth/llm/schemas.py.
 
 Exercises the Pydantic contract the LLM extraction pipeline relies on:
 required fields, enum validation, list dedup/cap, confidence bounds, and
@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from src.llm.schemas import (
+from litsynth.llm.schemas import (
     ExtractionBatch,
     FlowDimension,
     FlowEngagement,

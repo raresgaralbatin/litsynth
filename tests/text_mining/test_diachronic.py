@@ -1,4 +1,4 @@
-"""Tests for src/text_mining/diachronic.py."""
+"""Tests for src/litsynth/text_mining/diachronic.py."""
 
 from __future__ import annotations
 
@@ -7,13 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from src.text_mining.diachronic import (
+from litsynth.text_mining.diachronic import (
     DiachronicAnalyzer,
     DiachronicSettings,
-    save_diachronic_outputs,
     load_cooc_concepts,
+    save_diachronic_outputs,
 )
-
 
 # ---------------------------------------------------------------------------
 # Minimal corpus stubs (avoid full ProcessedCorpus + Paper construction)

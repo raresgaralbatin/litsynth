@@ -1,0 +1,42 @@
+# Titles of works by Mihaly Csikszentmihalyi (sole or co-authored), used by the
+# citation check of scripts/curation/curate_csikszentmihalyi.py (filter 1, rule c;
+# litsynth.curation.citations).
+#
+# WHY THIS FILE EXISTS
+#   Scopus sometimes exports a reference with the author field dropped, so the
+#   reference string starts with the title ("Flow: The psychology of optimal
+#   experience, (1990)"). Such a reference is still a citation of his work.
+#   Rule c counts a reference only when it BEGINS with one of these titles and
+#   the title is followed by a comma, semicolon or parenthesis — i.e. when there
+#   is no author in front of it. A reference such as "Mirvis P.H., Flow: The
+#   psychology of optimal experience, Academy of Management Review" (a book
+#   review) does not match, because it has an author.
+#
+# MATCHING
+#   Case-insensitive, accents stripped, whitespace collapsed; punctuation kept,
+#   so "play and intrinsic rewards: a reply to csikszentmihalyi" (Barnett) does
+#   not match "play and intrinsic rewards".
+#
+# Sources for the titles: the author's bibliography as listed on the publisher
+# pages of the works themselves. Only distinctive multi-word titles are listed.
+# Lines starting with # are ignored.
+
+play and intrinsic rewards
+beyond boredom and anxiety
+the experience sampling method
+validity and reliability of the experience-sampling method
+the meaning of things: domestic symbols and the self
+being adolescent
+optimal experience: psychological studies of flow in consciousness
+flow: the psychology of optimal experience
+flow: the psychology of happiness
+the evolving self
+talented teenagers
+creativity: flow and the psychology of discovery and invention
+finding flow
+finding flow: the psychology of engagement with everyday life
+toward a psychology of optimal experience
+the concept of flow
+the measurement of flow in everyday life
+good business: leadership, flow, and the making of meaning
+flow and the foundations of positive psychology

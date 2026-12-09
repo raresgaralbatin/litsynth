@@ -75,11 +75,11 @@ dynamic_bertopic:
     - [2015, 2018]
     - [2019, 2022]
     - [2023, 2026]
-  # Per-dataset override of `windows`, keyed on the --dataset name given to
-  # scripts/run_temporal.py. The Wilden corpus uses the reference study's own
+  # Per-dataset override of `windows`, keyed on the canonical dataset name of
+  # config/datasets.yaml. The Wilden corpus uses the reference study's own
   # periods (Wilden et al. 2018, Appendix A4).
   windows_by_dataset:
-    wilden_scopus:
+    wilden:
       - [1991, 2000]
       - [2001, 2010]
       - [2011, 2016]

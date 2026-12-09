@@ -48,7 +48,7 @@ def run_id(project_root: Path) -> str:
     # error instead of a clear skip reason.
     pytest.skip(
         "No run has all three production tracks (bertopic + classical + "
-        "cooccurrence). Run scripts/run_pipeline.py to produce one."
+        "cooccurrence). Run `litsynth run` to produce one."
     )
 
 

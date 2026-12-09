@@ -1,0 +1,17 @@
+# Settings shared by the experiment scripts (tuning, stability, benchmarks).
+# They do not affect a production run, so they are not part of any run_id.
+
+# Seeds for every multi-seed experiment: the BERTopic seed sweeps, the seed-aware
+# tuner, the embedding-stability check and the classical-model stability check.
+# Scripts take the first N with --seeds N, so a 5-seed run is a prefix of a 10-seed run.
+seeds: [42, 1337, 2024, 7, 13, 100, 314, 271, 1000, 6174]
+
+# UMAP × HDBSCAN grid for BERTopic (4 × 5 × 2 = 40 cells), shared by
+# scripts/benchmarks/run_bertopic_variant.py and
+# scripts/benchmarks/benchmark_methods.py --tune-per-embedding so that the
+# variant tuning and the benchmark tuning cannot diverge. Cells are scored on
+# c_v × topic diversity × topic-count penalty.
+bertopic_grid:
+  min_cluster_size: [10, 15, 20, 25]
+  n_neighbors: [10, 15, 20, 30, 50]   # 30 and 50 added 2026-09-10 (seed-sweep evidence)
+  min_samples: [3, 5]

@@ -1,10 +1,10 @@
-"""Tests for src/evaluation/comparison.py — ModelComparator."""
+"""Tests for src/litsynth/evaluation/comparison.py — ModelComparator."""
 
 from __future__ import annotations
 
 import pytest
 
-from src.evaluation.comparison import ModelComparator, ComparisonReport
+from litsynth.evaluation.comparison import ComparisonReport, ModelComparator
 
 
 @pytest.fixture(scope="module")

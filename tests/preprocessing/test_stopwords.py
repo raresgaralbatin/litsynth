@@ -1,7 +1,7 @@
 """Tests for the public-list stopword integration.
 
 Verifies:
-  - The canonical src/preprocessing/stopwords.txt contains the union of
+  - The canonical config/stopwords/flow/stopwords.txt contains the union of
     sklearn / spaCy / gensim public lists (minus the keep-list).
   - The original 47 academic-boilerplate entries are preserved.
   - Words in stopwords_keep.txt are NOT in the final loaded set
@@ -12,28 +12,24 @@ Verifies:
 """
 from __future__ import annotations
 
-import hashlib
-from pathlib import Path
-
 import pytest
 
-from src.config import Settings, get_settings
-from src.preprocessing.pipeline import Preprocessor
-
+from litsynth.config import Settings, get_settings
+from litsynth.paths import CONFIG_DIR
+from litsynth.preprocessing.pipeline import Preprocessor
 
 # ---------------------------------------------------------------------------
 # Module-level facts: the canonical files + their loaded set + the keep-list
 # ---------------------------------------------------------------------------
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-STOPWORDS_PATH = PROJECT_ROOT / "src" / "preprocessing" / "stopwords.txt"
-KEEP_PATH = PROJECT_ROOT / "src" / "preprocessing" / "stopwords_keep.txt"
+STOPWORDS_PATH = CONFIG_DIR / "stopwords" / "flow" / "stopwords.txt"
+KEEP_PATH = CONFIG_DIR / "stopwords" / "flow" / "stopwords_keep.txt"
 
 
 @pytest.fixture(scope="module")
 def real_settings() -> Settings:
     """Real project Settings, pointing at the canonical files on disk."""
-    return get_settings(PROJECT_ROOT / "config" / "base.yaml")
+    return get_settings(CONFIG_DIR / "flow.yaml")
 
 
 @pytest.fixture(scope="module")
@@ -127,7 +123,7 @@ def test_keep_list_words_NOT_in_final_set(loaded_stopwords: set[str], keep_list:
     overlap = loaded_stopwords & keep_list
     assert not overlap, (
         f"Keep-list words leaked into the stopword set: {sorted(overlap)}. "
-        f"Check Preprocessor._load_stopwords and scripts/build_stopwords.py "
+        f"Check Preprocessor._load_stopwords and scripts/preprocessing/build_stopwords.py "
         f"both subtract stopwords_keep.txt."
     )
 
@@ -140,8 +136,9 @@ def test_keep_list_words_NOT_in_final_set(loaded_stopwords: set[str], keep_list:
 def test_run_id_changes_when_stopwords_change(test_settings, sample_wos_df, tmp_path, monkeypatch):
     """Editing the stopwords file must produce a new run_id so the
     ProcessedCorpus cache is correctly invalidated."""
-    from src.ingestion.wos import WoSLoader
     import yaml
+
+    from litsynth.ingestion.wos import WoSLoader
 
     # Write a tiny WoS XLS-like file the loader can hash deterministically
     data_path = tmp_path / "tiny.txt"
@@ -181,5 +178,5 @@ def test_loaded_set_is_substantially_larger_than_original_47(loaded_stopwords: s
     be at least ~300."""
     assert len(loaded_stopwords) >= 300, (
         f"Loaded only {len(loaded_stopwords)} stopwords — the public-list "
-        f"integration is missing. Run scripts/build_stopwords.py."
+        f"integration is missing. Run scripts/preprocessing/build_stopwords.py."
     )

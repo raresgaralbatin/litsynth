@@ -1,4 +1,4 @@
-"""Tests for src/dashboard/utils/loaders.py.
+"""Tests for src/litsynth/dashboard/utils/loaders.py.
 
 Each loader is exercised against a tiny synthetic on-disk fixture.
 Loaders raise FileNotFoundError when artefacts are absent — the dashboard
@@ -11,11 +11,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import pytest
 
-from src.dashboard.utils import loaders
+from litsynth.dashboard.utils import loaders
 
 
 @pytest.fixture

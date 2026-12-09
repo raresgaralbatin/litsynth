@@ -1,5 +1,5 @@
 """strip_copyright_trailer — the publisher-trailer cut applied before tokenisation."""
-from src.preprocessing.pipeline import strip_copyright_trailer as strip
+from litsynth.preprocessing.pipeline import strip_copyright_trailer as strip
 
 
 def test_elsevier_trailer_cut():

@@ -1,0 +1,46 @@
+# Bibliometric analysis of the flow corpus (papers citing Csikszentmihalyi 1975).
+# Parameters as in the project-study analysis (T. Wolf, 2026); the input corpus and the
+# paper_id numbering come from config/datasets.yaml (dataset `flow`).
+
+# Community detection: Leiden (RBConfiguration), resolution > 1 gives more, smaller clusters.
+resolution: 0.9
+seed: 42
+
+# One network per window; the thresholds are on raw counts and were read off the
+# fragmentation sweep (litsynth.bibliometrics.diagnostics.diagnose_thresholds):
+#   min_shared_refs / min_cocitations  edge gate (bibliographic coupling / co-citation)
+#   min_node_degree / min_cocit_node_degree  iterative k-core after the gate
+# The windows meet at 2010/2011, the boundary the text-mining windows nest in.
+time_periods:
+  - {start: 1975, end: 2010, min_shared_refs: 3,  min_node_degree: 2, min_cocitations: 4,  min_cocit_node_degree: 2}
+  - {start: 2011, end: 2026, min_shared_refs: 9,  min_node_degree: 3, min_cocitations: 8,  min_cocit_node_degree: 2}
+  - {start: 1975, end: 2026, min_shared_refs: 10, min_node_degree: 3, min_cocitations: 10, min_cocit_node_degree: 2}
+
+# Reference parsing: titles in reference keys are cut at 150 characters (~98% fit);
+# near-identical cited works (typo/OCR/spelling variants) are merged at a rapidfuzz
+# token_sort_ratio of 85, which keeps distinct papers of the same author and year apart.
+title_max_len: 150
+enable_dedup: true
+dedup_threshold: 85
+
+# Main path analysis matches internal citations with a ±1 year tolerance (Scopus mixes
+# online-first and issue years).
+citation_year_tolerance: 1
+
+# Edge weights rescaled to Salton's cosine; thresholds still apply to the raw counts.
+normalize_weights: true
+
+themes:
+  n_words: 3
+  max_df: 0.8
+  max_features: 1000
+  # Generic research vocabulary, plus the focal construct: "flow" occurs in nearly every
+  # cluster of this corpus and would otherwise label all of them.
+  extra_stop_words: [paper, study, research, article, results, analysis, data, model, show,
+                     findings, approach, based, using, used, method, effect, effects, impact,
+                     flow]
+
+# Manual display labels (generated → shown); display only, see LabelOverrides.
+label_overrides:
+  papers: {}
+  clusters: {}

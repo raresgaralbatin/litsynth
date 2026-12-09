@@ -3,132 +3,142 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "computational-research-synthesis"
-version = "0.1.0"
-description = "Reproducible, transparent pipeline for computational literature synthesis"
-# Python 3.12 is the required version.
-# Constraints:
-#   - spaCy 3.7.x is required for en_core_sci_lg compatibility (model trained on 3.7.4).
-#   - thinc 8.2.x (spaCy 3.7 dependency) requires numpy<2.0 at the C extension level.
-#   - scispacy 0.6.2 (GitHub) and nmslib-metabrainz require Python >=3.9, <3.13.
-#   - Python 3.13/3.14 are not supported due to the scispacy/nmslib build chain.
-#   - Apple Silicon GPU acceleration (thinc-apple-ops) is incompatible with thinc 8.2.x
-#     and is therefore excluded. spaCy still uses vectorized CPU ops via blis.
-#     When AllenAI releases en_core_sci_lg v0.6.x (for spaCy 3.8+), this restriction lifts.
+name = "litsynth"
+version = "0.2.0"
+description = "Reproducible, transparent computational literature synthesis: topic models and citation networks over a curated corpus."
+readme = "README.md"
 requires-python = ">=3.12,<3.13"
+authors = [
+    { name = "Rares Garalbatin" },
+    { name = "Tobias Wolf" },
+]
+keywords = [
+    "literature review", "bibliometrics", "topic modeling", "BERTopic",
+    "bibliographic coupling", "co-citation", "main path analysis", "science mapping",
+]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+# Lower bounds are the versions the published runs were produced with
+# (requirements/lock.txt pins every transitive version).
 dependencies = [
     "pydantic>=2.12",
     "pydantic-settings>=2.13",
+    "numpy>=2.4,<3",
     "pandas>=3.0",
     "pyarrow>=23.0",
-    "plotly>=6.0",
-    "networkx>=3.6",
+    "scipy>=1.17",
+    "PyYAML>=6.0",
     "xlrd>=2.0",
     "openpyxl>=3.1",
-    "PyYAML>=6.0",
-    # numpy pinned to <2.0: thinc 8.2.x (spaCy 3.7 dependency) was compiled
-    # against numpy 1.x ABI. numpy 2.x causes a binary incompatibility at import time.
-    "numpy>=1.23,<2.0",
+    "networkx>=3.6",
+    "plotly>=6.6",
+    "matplotlib>=3.10",
+    "click>=8.3",
+    "rich>=14.0",
 ]
 
 [project.optional-dependencies]
+# Preprocessing and the co-occurrence and classical tracks.
+# The spaCy model is installed separately: python -m spacy download en_core_web_lg
+nlp = [
+    "spacy>=3.8,<3.9",
+    "gensim>=4.4",
+    "scikit-learn>=1.8",
+    "leidenalg>=0.12",
+    "igraph>=1.0",
+    "python-louvain>=0.16",
+    "pyvis>=0.3",
+    "wordcloud>=1.9",
+    "kaleido>=1.3",
+]
+# BERTopic track (sentence embeddings → UMAP → HDBSCAN → c-TF-IDF).
+topic = [
+    "bertopic>=0.17.4",
+    "sentence-transformers>=5.3",
+    "torch>=2.12",
+    "umap-learn>=0.5.11",
+    "hdbscan>=0.8.42",
+]
+# Citation networks: bibliographic coupling, co-citation, main path analysis.
+bibliometrics = [
+    "rapidfuzz>=3.14",
+    "leidenalg>=0.12",
+    "igraph>=1.0",
+    "scikit-learn>=1.8",
+]
+# LLM providers for the extraction track and the narrative steps (anthropic is the default).
+llm = ["anthropic>=0.89"]
+llm-openai = ["openai>=1.50"]
+llm-ollama = ["ollama>=0.4"]
+# Retrieval-augmented Q&A and the Streamlit dashboard.
+rag = [
+    "rank-bm25>=0.2.2",
+    "streamlit>=1.40",
+    "streamlit-shadcn-ui>=0.1",
+    "streamlit-extras>=0.4",
+    "ipywidgets>=8.1",
+]
+# Alternative topic models compared in scripts/benchmarks/ (not needed for a run).
+benchmarks = [
+    "top2vec>=1.0.36",
+    "contextualized-topic-models>=2.6",
+]
 dev = [
     "pytest>=9.0",
     "pytest-cov>=7.0",
+    "ruff>=0.6",
+    "pre-commit>=3.7",
     "ipykernel>=7.0",
     "nbformat>=5.10",
 ]
-nlp = [
-    # spaCy pinned to 3.7.x: required for en_core_sci_lg 0.5.4 compatibility.
-    # Model install: pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_core_sci_lg-0.5.4.tar.gz
-    "spacy>=3.7,<3.8",
-    "gensim>=4.4",
-    "sentence-transformers>=5.0",
-    # scispacy not on PyPI at 0.6.x; install from GitHub:
-    # pip install git+https://github.com/allenai/scispacy.git@v0.6.2
-    "scikit-learn>=1.8",
-]
-scibert = [
-    # SciBERT-based spaCy model for highest accuracy scientific NLP.
-    # Uses BERT pretrained on 18M scientific papers (Lo et al., 2020).
-    # ~30x slower than en_core_sci_lg; justified for final/publication runs.
-    # Install sequence:
-    #   pip install ".[scibert]"
-    #   pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_core_sci_scibert-0.5.4.tar.gz
-    # Then set spacy_model: "en_core_sci_scibert" in config/base.yaml.
-    # Constraint: spacy-transformers 1.2.x is compatible with spaCy 3.7.x.
-    "spacy-transformers>=1.2,<1.3",
-]
-topic = [
-    "bertopic>=0.17",
-    "umap-learn>=0.5",
-    "hdbscan>=0.8",
-]
-llm = [
-    # Default LLM provider — the synthesizer + drift LLM step + extractor
-    # use anthropic by default. Add `llm-openai` or `llm-ollama` (see
-    # below) if you want to use OpenAI / a local model instead — the
-    # provider abstraction in src/llm/provider.py is provider-agnostic.
-    "anthropic>=0.89",
-]
-llm-openai = [
-    # OpenAI GPT (and any OpenAI-compatible endpoint: vLLM, Together,
-    # Groq, Fireworks, OpenRouter, llama-cpp-python). Set OPENAI_BASE_URL
-    # in the environment to target a non-openai.com endpoint.
-    "openai>=1.50",
-]
-llm-ollama = [
-    # Ollama (local LLM daemon). Run `ollama pull <model>` before use.
-    "ollama>=0.4",
-]
-rag = [
-    # Retrieval-augmented Q&A over the corpus (see src/rag/).
-    # rank_bm25: sparse retrieval for hybrid (BM25 + SPECTER, RRF fusion).
-    "rank-bm25>=0.2.2",
-    # streamlit: dashboard at src/dashboard/app.py.
-    "streamlit>=1.40",
-    # Modern UI styling for the dashboard (Phase 1 polish pass).
-    "streamlit-shadcn-ui>=0.1",
-    "streamlit-extras>=0.4",
-]
-cli = [
-    # Unified CLI at src/cli.py with Click subcommands + Rich pretty-printing.
-    "click>=8.1",
-    "rich>=13.0",
-]
-widget = [
-    # Notebook-embedded RAG widget at src/rag/widget.py.
-    "ipywidgets>=8.0",
-]
-viz = [
-    "matplotlib>=3.10",
-    "pyvis>=0.3",
-    "python-louvain>=0.16",
-    # Leiden (Traag, Waltman & van Eck 2019). networkx>=3.5 exposes
-    # nx.community.leiden_communities but has NO native implementation — it
-    # only dispatches to a backend and raises NotImplementedError otherwise.
-    # leidenalg is the authors' reference implementation; igraph is its
-    # graph backend. Used by cooccurrence.yaml `community_algorithm`.
-    "leidenalg>=0.10",
-    "igraph>=0.11",
-    "wordcloud>=1.9",
-    "kaleido>=1.0",
-]
+all = ["litsynth[nlp,topic,bibliometrics,llm,rag]"]
 
 [project.scripts]
-# Installs a `research-synthesis` command on PATH after `pip install -e .`.
-research-synthesis = "src.cli:main"
+litsynth = "litsynth.cli:main"
+
+[project.urls]
+Repository = "https://github.com/raresgaralbatin/computational-research-synthesis"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src"]
+packages = ["src/litsynth"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+# src layout: tests import the package from src/ whether or not it is installed.
+pythonpath = ["src"]
+addopts = "-ra"
+markers = [
+    "requires_model(name): skip unless that Hugging Face model is in the local cache",
+]
+
+[tool.coverage.run]
+source = ["litsynth"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+extend-exclude = ["notebooks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
+ignore = [
+    "E501",   # line length: left to `ruff format`, not yet applied to the whole code base
+    "UP042",  # (str, Enum) -> StrEnum changes str(member), which reaches written outputs
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Fork-safety environment variables must be set before torch/transformers are imported.
+"src/litsynth/dashboard/*.py" = ["E402"]
+"src/litsynth/rag/widget.py" = ["E402"]
+# The bibliometric code keeps its original compact style (one-line `if x: return`).
+"src/litsynth/bibliometrics/*.py" = ["E701", "E702"]
+"src/litsynth/visualization/bibliometric_plots.py" = ["E701", "E702"]
+# One-off analysis scripts: terse style is tolerated, correctness rules (F) still apply.
+"scripts/**/*.py" = ["E402", "E701", "E702", "E741", "F841"]
+"tests/**/*.py" = ["E741"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["litsynth"]

@@ -1,4 +1,4 @@
-"""Tests for src/llm/extractor.py.
+"""Tests for src/litsynth/llm/extractor.py.
 
 All tests run offline (no API calls). The live backend is not exercised;
 its code path is covered only structurally via the mock backend and
@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from src.ingestion.base import Paper
-from src.llm.extractor import (
+from litsynth.ingestion.base import Paper
+from litsynth.llm.extractor import (
     ApiSettings,
     CacheSettings,
     CostEstimationSettings,
@@ -23,8 +23,7 @@ from src.llm.extractor import (
     load_llm_settings,
     summarize_extractions,
 )
-from src.llm.schemas import ExtractionBatch, PaperExtraction
-
+from litsynth.llm.schemas import ExtractionBatch, PaperExtraction
 
 # ---------------------------------------------------------------------------
 # Fixtures

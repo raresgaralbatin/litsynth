@@ -1,0 +1,49 @@
+# Curation of the flow corpus (papers citing Csikszentmihalyi, 1975), version 4.
+# Driver: scripts/curation/curate_csikszentmihalyi.py. Paths are relative to the
+# project root. The methodology of each step is documented in the driver and in
+# src/litsynth/curation/.
+
+version: v4
+input: "data/raw/flow/Scopus_13.05.2026_Referenced Csikszentmihalyi.csv"
+output: data/corpora/csikszentmihalyi_curated_v4.csv
+work_dir: data/curation/flow            # drop log, allowlist, summary
+
+# Earlier curated corpora (v1-v3) are not shipped; the guard only ensures a
+# version bump never writes over one of them.
+frozen_outputs:
+  - data/corpora/csikszentmihalyi_curated.csv
+  - data/corpora/csikszentmihalyi_curated_v2.csv
+  - data/corpora/csikszentmihalyi_curated_v3.csv
+
+# Filter 1: the record must cite a work by Mihaly Csikszentmihalyi.
+citation:
+  surname: csikszentmihalyi
+  # The 2026-09-08 audit found genuine variants at edit distance 1-4
+  # ("chickzentmihalyi" is 3, "czikzentmilhayi" is 4) and no other token below 5.
+  max_surname_edits: 4
+  # Scopus puts the author list first; the surname is always inside this window.
+  author_field_chars: 45
+  # Scopus mis-parse of "Mihaly Csikszentmihalyi" as surname "Mihaly", initial "C.".
+  swapped_name_pattern: '(?:^|;\s*)mihaly c\.'
+  work_titles: config/curation/flow_work_titles.txt
+
+# Filter 2: the journal must be in FT50 or ABS-Marketing >= 3 or VHB-Marketing >= B
+# or Scopus Q1 Marketing (the supervisor's lists, used exactly as supplied).
+journals:
+  ft50_xlsx: data/external/ft50_abs.xlsx
+  vhb_csv: data/external/vhb_marketing_2024.csv
+  scopus_q1_csv: data/external/scopus_marketing_q1.csv
+
+# Step 3a + filter 3: abstract present, after the hand-verified recovery.
+abstracts:
+  # Mirrors litsynth.preprocessing.pipeline.MISSING_ABSTRACT_SENTINELS.
+  sentinels: ["[No abstract available]", "No abstract available", "Abstract not available"]
+  # On the raw export the 132 placeholder rows are the only abstracts under 60 characters.
+  min_chars: 60
+  recovery_table: data/curation/flow/no_abstract_recovery.csv
+  recovered_status_prefix: RECOVERED
+
+# Filter 4: near-duplicate records.
+duplicates:
+  year_tolerance: 1          # online-first vs print, or a same-volume reprint
+  title_similarity: 0.9      # difflib ratio of the normalised title keys

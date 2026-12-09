@@ -12,8 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from src.ingestion.base import Paper, ProcessedCorpus
-
+from litsynth.ingestion.base import Paper, ProcessedCorpus
 
 # ---------------------------------------------------------------------------
 # Co-occurrence config fixture (very permissive thresholds for small corpus)
@@ -86,7 +85,7 @@ def sample_corpus() -> ProcessedCorpus:
         papers=papers,
         tokenized_docs=tokenized_docs,
         vocab=vocab,
-        config_path=Path("config/base.yaml"),
+        config_path=Path("config/flow.yaml"),
         input_path=Path("data/raw/wos.xls"),
         created_at="2025-01-01T00:00:00+00:00",
     )

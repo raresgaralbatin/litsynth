@@ -1,0 +1,44 @@
+# Study configuration: replication of Wilden et al. (2018), papers citing March (1991),
+# curated Scopus secondary-document export (scripts/curation/curate_wilden.py).
+#
+# Preprocessing is identical to config/flow.yaml (same spaCy model, phrase thresholds and
+# trailer/heading stripping) so that differences between the two studies are attributable
+# to the corpus. The stop lists and the model directory are corpus-specific.
+# Relative paths are resolved against the repository root; see config/flow.yaml for what
+# enters the run identifier.
+
+paths:
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  data_outputs: "data/outputs"
+  stopwords: "config/stopwords/wilden/stopwords.txt"
+  # NOTE: the final Wilden run (f8c3cb7fbe18) loaded the FLOW keep-list, because the
+  # key was absent from this file and the default pointed at the flow list. The Wilden
+  # keep-list (config/stopwords/wilden/stopwords_keep.txt) was used only when
+  # stopwords.txt above was generated. The Preprocessor subtracts the keep-list again at
+  # load time, so pointing this at the Wilden list would change the token stream and the
+  # run_id. Kept as it ran, for reproducibility; revisit in the methodology review.
+  stopwords_keep: "config/stopwords/flow/stopwords_keep.txt"
+  # Concept-level list applied by the co-occurrence track only.
+  concept_stoplist: "config/stopwords/wilden/concept_stoplist.txt"
+  # BERTopic parameters tuned for a ~4,700-abstract corpus live here.
+  model_configs: "config/models/wilden"
+
+preprocessing:
+  min_token_length: 3
+  max_vocab_size: 50000
+  bigram_min_count: 5
+  bigram_threshold: 10.0
+  trigram_min_count: 3
+  trigram_threshold: 8.0
+  spacy_model: "en_core_web_lg"
+  spacy_fallback_models:
+    - "en_core_web_md"
+    - "en_core_web_sm"
+  batch_size: 64
+  allowed_pos: ["NOUN", "PROPN", "ADJ"]
+  strip_copyright_trailer: true
+  strip_structured_headings: true
+
+reproducibility:
+  random_seed: 42

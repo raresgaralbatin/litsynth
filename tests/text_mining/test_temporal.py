@@ -1,25 +1,24 @@
-"""Tests for src/text_mining/temporal.py.
+"""Tests for src/litsynth/text_mining/temporal.py.
 
-All tests run offline; they use the real Phase 2–4 output artefacts in
-data/outputs/acb63d619148/ rather than synthetic fixtures, because the
-temporal analysis is tightly coupled to the actual data shapes. Tests
-that require real artefacts are skipped if the run directory is missing.
+All tests run offline; they use the real output artefacts of the final
+flow run (data/outputs/65fb1dd7b268/) rather than synthetic fixtures,
+because the temporal analysis is tightly coupled to the actual data
+shapes. Tests that require real artefacts are skipped if the run
+directory is missing (e.g. in a fresh clone; see docs/reproducing.md).
 """
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from src.text_mining.temporal import (
+from litsynth.paths import CONFIG_DIR, DATA_DIR, OUTPUTS_DIR
+from litsynth.text_mining.temporal import (
     ConnectivityTable,
-    LLMTemporalResult,
     TemporalAnalyzer,
-    TemporalSettings,
     _gini,
 )
 
@@ -27,19 +26,16 @@ from src.text_mining.temporal import (
 # Fixtures and helpers
 # ---------------------------------------------------------------------------
 
-# Repointed 2026-06-16 from acb63d619148 → fed396d79c96 so the temporal
-# tests run against the canonical supervisor-approved K=23 BERTopic
-# partition (per archive/bertopic_k23/PROVENANCE.md) rather than the
-# Phase-1 deferred run. The connectivity_table.parquet was reconstructed
-# from the existing .csv at the same path on the same date.
-RUN_ID = "fed396d79c96"
-OUTPUTS_BASE = Path("data/outputs")
-PROCESSED_DIR = Path("data/processed")
-CONFIG_PATH = Path("config/temporal.yaml")
+# The final flow run reported in the project study (corpus v4, 1,925
+# papers). `litsynth run flow` reproduces this id from config + corpus.
+RUN_ID = "65fb1dd7b268"
+OUTPUTS_BASE = OUTPUTS_DIR
+PROCESSED_DIR = DATA_DIR / "processed"
+CONFIG_PATH = CONFIG_DIR / "temporal.yaml"
 RUN_DIR = OUTPUTS_BASE / RUN_ID
 
 # Specific artefacts the TemporalAnalyzer needs at construction time
-# (per src/text_mining/temporal.py::TemporalAnalyzer.__init__). Checking
+# (per src/litsynth/text_mining/temporal.py::TemporalAnalyzer.__init__). Checking
 # the directory alone is insufficient — the loader hard-fails on each
 # missing file individually.
 REQUIRED_ARTEFACTS = [
@@ -62,37 +58,29 @@ def _require_run_dir():
     if not RUN_DIR.exists():
         pytest.skip(
             f"Flow-corpus run folder not found: {RUN_DIR}. "
-            f"Regenerate with `python scripts/run_pipeline.py --dataset flow`."
+            f"Regenerate with `litsynth run flow`."
         )
     missing = [str(p) for p in REQUIRED_ARTEFACTS if not p.exists()]
     if missing:
         pytest.skip(
             "Temporal track needs cached artefacts that aren't on disk: "
             + ", ".join(missing)
-            + ". Regenerate with `python scripts/run_pipeline.py --dataset flow`."
+            + ". Regenerate with `litsynth run flow`."
         )
 
 
 def _require_bertopic_model_dir():
     """Skip test if the saved BERTopic model object isn't on disk.
 
-    Only test_dynamic_bertopic_runs needs the pickled model — it refits
-    BERTopic on year-windowed slices and compares against the canonical
-    model. The K=23 canonical run (fed396d79c96) was recovered from an
-    email backup (2026-06-14) that preserved the five output artefacts
-    but NOT the saved model directory; see
-    archive/bertopic_k23/PROVENANCE.md "Sourcing" section. The other
-    8 tests in this file do not need the model object and run normally.
+    Only test_dynamic_bertopic_runs needs the saved model: it refits
+    BERTopic on year-windowed slices and compares against the run's
+    model. The other tests in this file need only the output tables.
     """
     model_path = RUN_DIR / "bertopic" / "bertopic_model"
     if not model_path.exists():
         pytest.skip(
             f"BERTopic model directory not present at {model_path}. "
-            f"This artefact was lost in the K=23 cleanup and only the "
-            f"output parquets/JSON were recovered from email backup. "
-            f"Refitting would produce a non-canonical, supervisor-"
-            f"unapproved partition. Re-enable this test only on a "
-            f"future run that ships the model directory."
+            f"Regenerate with `litsynth run flow`."
         )
 
 
@@ -211,7 +199,6 @@ def test_wilden_table_format(analyzer: TemporalAnalyzer, all_tables: dict[str, C
 # ---------------------------------------------------------------------------
 def test_gini_range(analyzer: TemporalAnalyzer, all_tables: dict[str, ConnectivityTable]):
     """All Gini values must be in [0, 1]."""
-    from src.visualization.temporal_plots import plot_gini_over_time
     agreement = analyzer.build_cross_track_agreement(all_tables)
     gini_df = agreement.gini_by_year
     gini_cols = [c for c in gini_df.columns if c.endswith("_gini")]
@@ -279,7 +266,13 @@ def test_llm_mock_placeholder_structure(analyzer: TemporalAnalyzer):
     result = analyzer.build_llm_temporal_analysis(mock_extractions)
     assert result.is_mock is True
 
-    from src.llm.schemas import FlowEngagement, Methodology, LevelOfAnalysis, FlowDimension, RelationshipDirection
+    from litsynth.llm.schemas import (
+        FlowDimension,
+        FlowEngagement,
+        LevelOfAnalysis,
+        Methodology,
+        RelationshipDirection,
+    )
     assert set(result.flow_engagement_by_year.columns) == {e.value for e in FlowEngagement}
     assert set(result.methodology_by_year.columns) == {m.value for m in Methodology}
     assert set(result.level_of_analysis_by_year.columns) == {l.value for l in LevelOfAnalysis}
@@ -299,12 +292,13 @@ def test_four_panel_figure_saved(
     all_tables: dict[str, ConnectivityTable], tmp_path: Path
 ):
     """plot_four_panel_comparison writes a PNG file."""
-    from src.visualization.temporal_plots import plot_four_panel_comparison
     import matplotlib
+
+    from litsynth.visualization.temporal_plots import plot_four_panel_comparison
     matplotlib.use("Agg")  # non-interactive backend for tests
 
     save_path = tmp_path / "plots" / "four_panel_comparison.png"
-    fig = plot_four_panel_comparison(all_tables, save_path=save_path)
+    plot_four_panel_comparison(all_tables, save_path=save_path)
     import matplotlib.pyplot as plt
     plt.close("all")
 

@@ -1,0 +1,45 @@
+# Dataset registry: every corpus the pipeline can run on, by name.
+#
+#   litsynth run flow          (litsynth datasets lists them)
+#
+# All paths are relative to the project root. Fields:
+#   label          human-readable description, printed in logs
+#   config         settings YAML (paths, preprocessing, seed) for this corpus
+#   data           the curated corpus file (see data/README.md for the layout)
+#   source_config  column mapping of the export format (config/sources/)
+#   loader         ingestion adapter: scopus | wos
+#   aliases        older names still accepted on the command line
+#
+# The run identifier is computed from the CONTENT of the files named here (the
+# corpus, the source config, the stop lists and the model YAMLs that `config`
+# points to), never from their paths or from the dataset name; see
+# litsynth.ingestion.base.DataLoader._digest_run_inputs. Renaming a dataset or
+# moving a file therefore leaves existing run directories addressable.
+#
+# Final runs of the 2026 project study: flow -> 65fb1dd7b268, wilden -> f8c3cb7fbe18.
+
+flow:
+  label: "Csikszentmihalyi (1975) citing literature: curated Scopus corpus v4 (1,925 papers)"
+  config: config/flow.yaml
+  data: data/corpora/csikszentmihalyi_curated_v4.csv
+  source_config: config/sources/scopus.yaml
+  loader: scopus
+  aliases: [csikszentmihalyi_v4]
+
+wilden:
+  label: "March (1991) citing literature, as in Wilden et al. (2018): curated Scopus corpus"
+  config: config/wilden.yaml
+  data: data/corpora/wilden_scopus_curated.csv
+  source_config: config/sources/scopus.yaml
+  loader: scopus
+  aliases: [wilden_scopus]
+
+# The project's first corpus (April 2026): the raw Web of Science export of papers citing
+# Csikszentmihalyi (1975), uncurated. Superseded by `flow`; kept because it is the corpus
+# the Web of Science adapter was built and tested against.
+flow_wos:
+  label: "Csikszentmihalyi (1975) citing literature: raw Web of Science export (legacy)"
+  config: config/flow.yaml
+  data: data/raw/flow/wos.xls
+  source_config: config/sources/wos.yaml
+  loader: wos

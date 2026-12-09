@@ -1,10 +1,10 @@
-"""Tests for src/evaluation/diversity.py — DiversityEvaluator."""
+"""Tests for src/litsynth/evaluation/diversity.py — DiversityEvaluator."""
 
 from __future__ import annotations
 
 import pytest
 
-from src.evaluation.diversity import DiversityEvaluator, DiversityResult
+from litsynth.evaluation.diversity import DiversityEvaluator, DiversityResult
 
 
 @pytest.fixture

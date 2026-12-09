@@ -13,31 +13,34 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pandas as pd
 import pytest
 import yaml
 
-from src.ingestion.base import Paper, ProcessedCorpus
-from src.text_mining.bertopic_model import (
+from litsynth.ingestion.base import Paper, ProcessedCorpus
+from litsynth.paths import CONFIG_DIR
+from litsynth.text_mining.bertopic_model import (
     BERTopicModel,
     BERTopicResult,
     BERTopicSettings,
     save_outputs,
 )
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
 
 
+# Model the fast test config embeds with (see bt_config_fast).
+needs_minilm = pytest.mark.requires_model("all-MiniLM-L6-v2")
+
+
 @pytest.fixture
 def bt_config() -> dict:
     """Load the real bertopic.yaml config."""
-    config_path = Path("config/models/bertopic.yaml")
+    config_path = CONFIG_DIR / "models" / "flow" / "bertopic.yaml"
     with config_path.open("r", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
@@ -108,7 +111,7 @@ def synthetic_corpus(tmp_path: Path) -> ProcessedCorpus:
         papers=papers,
         tokenized_docs=tokenized_docs,
         vocab=vocab,
-        config_path=Path("config/base.yaml"),
+        config_path=Path("config/flow.yaml"),
         input_path=Path("data/raw/test.xls"),
         created_at="2025-01-01T00:00:00+00:00",
     )
@@ -128,7 +131,7 @@ class TestBERTopicSettings:
         assert settings.embeddings.model_name == "allenai-specter"
         assert settings.umap.n_components == 5
         # hdbscan.min_cluster_size is per-corpus tuned in production
-        # (Phase F: chosen by scripts/tune_bertopic.py); just assert it
+        # (Phase F: chosen by scripts/tuning/tune_bertopic.py); just assert it
         # parses to an integer in the documented sensible range rather
         # than pinning a stale value.
         assert isinstance(settings.hdbscan.min_cluster_size, int)
@@ -146,6 +149,7 @@ class TestBERTopicSettings:
 # ---------------------------------------------------------------------------
 
 
+@needs_minilm
 class TestEmbeddingCache:
     def test_cache_creates_files(
         self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
@@ -185,6 +189,7 @@ class TestEmbeddingCache:
 # ---------------------------------------------------------------------------
 
 
+@needs_minilm
 class TestUMAP:
     def test_no_nan_in_umap_output(
         self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus
@@ -208,6 +213,7 @@ class TestUMAP:
 # ---------------------------------------------------------------------------
 
 
+@needs_minilm
 class TestFullPipeline:
     def test_fit_produces_result(
         self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
@@ -283,6 +289,7 @@ class TestFullPipeline:
 # ---------------------------------------------------------------------------
 
 
+@needs_minilm
 class TestTopicKeywords:
     def test_topic_keywords_covers_all_topics(
         self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path
@@ -302,6 +309,7 @@ class TestTopicKeywords:
 # ---------------------------------------------------------------------------
 
 
+@needs_minilm
 class TestPersistence:
     def test_save_creates_all_files(
         self, bt_config_fast: dict, test_settings, synthetic_corpus: ProcessedCorpus, tmp_path: Path

@@ -1,14 +1,12 @@
-"""Tests for src/evaluation/coherence.py — CoherenceEvaluator."""
+"""Tests for src/litsynth/evaluation/coherence.py — CoherenceEvaluator."""
 
 from __future__ import annotations
 
 import math
-from pathlib import Path
 
 import pytest
 
-from src.evaluation.coherence import CoherenceEvaluator, CoherenceResult
-
+from litsynth.evaluation.coherence import CoherenceEvaluator, CoherenceResult
 
 # ---------------------------------------------------------------------------
 # Helper: build an evaluator that uses real config but real outputs

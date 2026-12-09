@@ -1,4 +1,4 @@
-"""Tests for src/dashboard/utils/discovery.py.
+"""Tests for src/litsynth/dashboard/utils/discovery.py.
 
 Pure-function tests; no Streamlit involved.
 """
@@ -8,9 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
-
-from src.dashboard.utils.discovery import CorpusRegistry, RunInfo, discover_runs
+from litsynth.dashboard.utils.discovery import discover_runs
 
 
 def _scaffold_run(
