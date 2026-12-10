@@ -13,6 +13,7 @@ import pandas as pd
 import scipy.sparse as sp
 
 from litsynth.bibliometrics.config import BibliometricsConfig
+from litsynth.bibliometrics.data import METADATA_COLUMNS
 
 log = logging.getLogger(__name__)
 
@@ -73,14 +74,11 @@ def build_network_matrix(exploded_refs: pd.DataFrame, mode: str = "coupling", *,
     ).reset_index(drop=True)
 
 
-def build_node_table(df: pd.DataFrame, cfg: BibliometricsConfig) -> pd.DataFrame:
+def build_node_table(df: pd.DataFrame) -> pd.DataFrame:
     """Consolidate the period's papers with the metadata the plots and exports need."""
-    col_map = {cfg.eid_col: "eid", cfg.title_col: "title", cfg.author_col: "authors",
-               cfg.doi_col: "doi", cfg.year_col: "year", cfg.source_col: "journal",
-               cfg.citations_col: "citations", cfg.abstract_col: "abstract"}
-    present = [c for c in col_map if c in df.columns]
+    present = [c for c in METADATA_COLUMNS if c in df.columns]
 
-    nodes = df[present].rename(columns=col_map).reset_index(drop=True)
+    nodes = df[present].reset_index(drop=True)
     nodes.insert(0, "paper_id", df["paper_id"].astype(str).values)
     nodes["n_refs"] = df["n_ref_keys"].values
 
@@ -92,8 +90,8 @@ def build_node_table(df: pd.DataFrame, cfg: BibliometricsConfig) -> pd.DataFrame
     # literal string "nan" as a fake keyword token
     nodes["abstract"] = nodes["abstract"].fillna("") if "abstract" in nodes else ""
 
-    # paper_id is already unique: load_scopus_data raises on duplicate paper_ids and
-    # collapses EID duplicates.
+    # paper_id is already unique: deduplicate_records raises on duplicate paper_ids and
+    # collapses record-id duplicates.
     return nodes
 
 

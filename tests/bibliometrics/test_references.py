@@ -76,12 +76,13 @@ class TestReferenceKeys:
         assert make_reference_key("Smith J., Some untitled manuscript", stats, cfg) is None
         assert stats["discarded_refs"] == 1
 
-    def test_cell_split_on_year_then_semicolon(self, cfg: BibliometricsConfig) -> None:
-        keys = parse_cited_references(f"{CSIK}; {DAVIS}", Counter(), cfg)
+    def test_reference_list_to_keys(self, cfg: BibliometricsConfig) -> None:
+        """Paper.references (already split by the Scopus adapter) → one key each."""
+        keys = parse_cited_references([CSIK, DAVIS], Counter(), cfg)
         assert {k.split("|")[0] for k in keys} == {"csikszentmihalyi m", "davis fd"}
 
-    def test_empty_cell(self, cfg: BibliometricsConfig) -> None:
-        assert parse_cited_references(float("nan"), Counter(), cfg) == set()
+    def test_no_references(self, cfg: BibliometricsConfig) -> None:
+        assert parse_cited_references([], Counter(), cfg) == set()
 
 
 class TestDeduplication:

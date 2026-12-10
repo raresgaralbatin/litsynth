@@ -1,4 +1,8 @@
-"""The bibliometric analysis of one dataset, per time period:
+"""The bibliometric analysis of one dataset, per time period (``litsynth bibliometrics``).
+
+The corpus is read as ``Paper`` records through the dataset's adapter, numbered with
+the shared ``paper_id``, and turned into the analysis frame
+(``litsynth.bibliometrics.data.papers_to_frame``). Then, for every configured period:
 
 1. parse every paper's reference list into canonical keys and merge near-duplicates;
 2. bibliographic coupling network (papers sharing references) → Leiden clusters,
@@ -8,8 +12,8 @@
    corridor of near-optimal paths.
 
 Outputs go to ``data/outputs/bibliometrics/{dataset}_{bib_id}/`` where ``bib_id``
-digests the corpus bytes and the validated config, so a changed threshold never
-overwrites an earlier analysis. Paper ids are the shared ``paper_id`` contract
+digests the corpus bytes, the source-format mapping and the validated config, so a
+changed threshold never overwrites an earlier analysis. Paper ids are the shared ``paper_id`` contract
 (``litsynth.ingestion.paper_ids``), so paper #N here is paper #N in the topic tables.
 """
 
@@ -29,7 +33,11 @@ from litsynth.bibliometrics.config import (
     default_config_path,
     load_bibliometrics_config,
 )
-from litsynth.bibliometrics.data import load_scopus_data, prepare_reference_data
+from litsynth.bibliometrics.data import (
+    deduplicate_records,
+    papers_to_frame,
+    prepare_reference_data,
+)
 from litsynth.bibliometrics.labels import LabelFormatter
 from litsynth.bibliometrics.main_path import (
     calculate_splc_and_find_main_paths,
@@ -42,7 +50,7 @@ from litsynth.bibliometrics.networks import (
     build_node_table,
 )
 from litsynth.bibliometrics.themes import extract_cluster_themes
-from litsynth.ingestion.paper_ids import number_papers
+from litsynth.ingestion.paper_ids import numbered_papers
 from litsynth.paths import OUTPUTS_DIR
 from litsynth.visualization.bibliometric_plots import (
     export_cluster_profile,
@@ -56,9 +64,11 @@ from litsynth.visualization.bibliometric_plots import (
 log = logging.getLogger(__name__)
 
 
-def bibliometric_run_id(corpus_csv: Path, cfg: BibliometricsConfig) -> str:
-    """12-character digest of the corpus bytes and the validated configuration."""
+def bibliometric_run_id(corpus_csv: Path, source_config: Path, cfg: BibliometricsConfig) -> str:
+    """12-character digest of the corpus bytes, the source-format YAML bytes (it maps the
+    columns to Paper fields) and the validated configuration."""
     digest = hashlib.sha256(corpus_csv.read_bytes())
+    digest.update(source_config.read_bytes())
     digest.update(cfg.model_dump_json().encode("utf-8"))
     return digest.hexdigest()[:12]
 
@@ -114,17 +124,14 @@ def run_network_analysis(edges_df: pd.DataFrame, nodes_df: pd.DataFrame, out_dir
 
 
 def run_periods(corpus: pd.DataFrame, cfg: BibliometricsConfig, out_dir: Path) -> LabelFormatter:
-    """Run every configured period on ``corpus`` (with its paper_id column), writing to out_dir."""
+    """Run every configured period on ``corpus`` (the frame of ``papers_to_frame``),
+    writing to out_dir."""
     out_dir.mkdir(parents=True, exist_ok=True)
     fmt = LabelFormatter(overrides=cfg.label_overrides, title_max_len=cfg.title_max_len)
 
-    raw_df = load_scopus_data(corpus, cfg)
-    if cfg.year_col not in raw_df.columns:
-        raise ValueError(f"Column '{cfg.year_col}' not found. Please verify the file structure.")
-    raw_df[cfg.year_col] = pd.to_numeric(raw_df[cfg.year_col], errors="coerce")
-    if cfg.citations_col in raw_df.columns:
-        raw_df[cfg.citations_col] = pd.to_numeric(raw_df[cfg.citations_col],
-                                                  errors="coerce").fillna(0)
+    raw_df = deduplicate_records(corpus)
+    raw_df["year"] = pd.to_numeric(raw_df["year"], errors="coerce")
+    raw_df["citations"] = pd.to_numeric(raw_df["citations"], errors="coerce").fillna(0)
 
     node_indices: dict[str, list[pd.DataFrame]] = defaultdict(list)
 
@@ -132,8 +139,8 @@ def run_periods(corpus: pd.DataFrame, cfg: BibliometricsConfig, out_dir: Path) -
         start_year, end_year = period.start, period.end
         log.info("=" * 60)
         log.info("PERIOD %d-%d", start_year, end_year)
-        period_df = raw_df[(raw_df[cfg.year_col] >= start_year)
-                           & (raw_df[cfg.year_col] <= end_year)].copy()
+        period_df = raw_df[(raw_df["year"] >= start_year)
+                           & (raw_df["year"] <= end_year)].copy()
         if period_df.empty:
             log.info("No papers in %d-%d; skipping.", start_year, end_year)
             continue
@@ -154,7 +161,7 @@ def run_periods(corpus: pd.DataFrame, cfg: BibliometricsConfig, out_dir: Path) -
 
         # --- bibliographic coupling -------------------------------------------
         edges_df = build_network_matrix(exploded_refs, mode="coupling", cfg=cfg)
-        nodes_df = build_node_table(working_df, cfg)
+        nodes_df = build_node_table(working_df)
         log.info("Coupling network: %d edges before filtering (min shared refs %d, "
                  "min degree %d)", len(edges_df), period.min_shared_refs, period.min_node_degree)
         G, node_labels, coupling_themes, coupling_index = run_network_analysis(
@@ -216,17 +223,19 @@ def run_bibliometrics(dataset: str, *, config_path: Path | None = None,
 
     ds = get_dataset(dataset)
     cfg = load_bibliometrics_config(config_path or default_config_path(ds.name))
-    bib_id = bibliometric_run_id(ds.data, cfg)
+    bib_id = bibliometric_run_id(ds.data, ds.source_config, cfg)
     out_dir = out_dir or OUTPUTS_DIR / "bibliometrics" / f"{ds.name}_{bib_id}"
     log.info("Bibliometrics: dataset=%s bib_id=%s -> %s", ds.name, bib_id, out_dir)
 
-    run_periods(number_papers(ds.data), cfg, out_dir)
+    papers = numbered_papers(ds.make_loader(), ds.data)
+    run_periods(papers_to_frame(papers, cfg), cfg, out_dir)
 
     (out_dir / "run_metadata.json").write_text(json.dumps({
         "dataset": ds.name,
         "bib_id": bib_id,
         "corpus": str(ds.data.name),
         "corpus_sha256": hashlib.sha256(ds.data.read_bytes()).hexdigest(),
+        "source_config": str(ds.source_config.name),
         "config": cfg.model_dump(mode="json"),
         "networkx": nx.__version__,
         "pandas": pd.__version__,

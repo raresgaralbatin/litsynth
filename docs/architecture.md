@@ -59,7 +59,8 @@ src/litsynth/
 │                       temporal and diachronic analysis
 ├── evaluation/         coherence, diversity, stability, interpretability,
 │                       cross-model comparison
-├── pipeline/           orchestration: full run, temporal, diachronic, paper index
+├── pipeline/           orchestration: full text-mining run, temporal, diachronic,
+│                       paper index, bibliometric run
 ├── bibliometrics/      coupling, co-citation, Leiden clusters, themes, main paths
 ├── llm/                provider layer (Anthropic, OpenAI, Ollama), Batch-API
 │                       extraction, prompts and output schemas
@@ -113,12 +114,20 @@ agree (AMI, ARI).
 
 ### Bibliometrics
 
-`litsynth.bibliometrics` parses the Scopus reference strings into canonical
-keys (with fuzzy deduplication), builds bibliographic-coupling and co-citation
-networks per period, clusters them with Leiden, labels clusters with TF-IDF
-themes, and extracts main paths (search-path link count) through the internal
-citation network. Parameters, including the periods and the per-period
-thresholds, are in `config/bibliometrics/<study>.yaml`.
+`litsynth.bibliometrics` reads the corpus as `Paper` records through the same
+adapter as text mining, numbered with the shared `paper_id`
+(`ingestion/paper_ids.py`), and turns them into one table with fixed column
+names (`bibliometrics/data.py`). Two fields the `Paper` schema does not carry,
+the journal and the database record id, come from the source row under the
+column names in `raw_columns` of the study config. It then parses the Scopus
+reference strings into canonical keys (with fuzzy deduplication), builds
+bibliographic-coupling and co-citation networks per period, clusters them with
+Leiden, labels clusters with TF-IDF themes, and extracts main paths
+(search-path link count) through the internal citation network. The per-period
+run is orchestrated by `pipeline/bibliometrics.py`. Parameters, including the
+periods and the per-period thresholds, are in
+`config/bibliometrics/<study>.yaml`. Reference parsing reads the Scopus format
+only; a corpus from another source raises.
 
 ## Run identity
 

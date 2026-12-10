@@ -9,7 +9,7 @@ import networkx as nx
 import pandas as pd
 
 from litsynth.bibliometrics.config import BibliometricsConfig
-from litsynth.bibliometrics.data import load_scopus_data, prepare_reference_data
+from litsynth.bibliometrics.data import deduplicate_records, prepare_reference_data
 from litsynth.bibliometrics.networks import build_network_matrix
 
 log = logging.getLogger(__name__)
@@ -46,11 +46,13 @@ def diagnose_thresholds(corpus: pd.DataFrame, cfg: BibliometricsConfig,
     the coupling table and min_cocitations off the co-citation table - a different,
     lower-scaled network that has to be determined separately rather than mirrored. For
     min_node_degree, re-run with 1, 2, 3, 4 and take the smallest value that trims the
-    one-to-two-edge fringe without tearing the giant component apart."""
-    raw = load_scopus_data(corpus, cfg)
-    raw[cfg.year_col] = pd.to_numeric(raw[cfg.year_col], errors="coerce")
+    one-to-two-edge fringe without tearing the giant component apart.
+
+    ``corpus`` is the frame of ``litsynth.bibliometrics.data.papers_to_frame``."""
+    raw = deduplicate_records(corpus)
+    raw["year"] = pd.to_numeric(raw["year"], errors="coerce")
     for p in cfg.time_periods:
-        pdf = raw[(raw[cfg.year_col] >= p.start) & (raw[cfg.year_col] <= p.end)].copy()
+        pdf = raw[(raw["year"] >= p.start) & (raw["year"] <= p.end)].copy()
         _, exploded_refs, _ = prepare_reference_data(pdf, cfg)
         for mode, grid, name in [("coupling", coupling_grid, "min_shared_refs"),
                                  ("cocitation", cocit_grid, "min_cocitations")]:

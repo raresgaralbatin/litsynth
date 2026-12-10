@@ -14,8 +14,12 @@ run identifier. Each run instead carries a numbered copy, the *sidecar*
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pandas as pd
+
+if TYPE_CHECKING:
+    from litsynth.ingestion.base import DataLoader, Paper
 
 PAPER_ID_COLUMN = "paper_id"
 
@@ -25,6 +29,23 @@ def number_papers(corpus_csv: Path) -> pd.DataFrame:
     frame = pd.read_csv(corpus_csv)
     frame.insert(0, PAPER_ID_COLUMN, range(1, len(frame) + 1))
     return frame
+
+
+def numbered_papers(loader: DataLoader, corpus_csv: Path) -> list[tuple[int, Paper]]:
+    """Every row of the corpus as a ``Paper``, paired with its ``paper_id``.
+
+    The adapter yields one Paper per row in file order, so paper_id = position + 1,
+    the same numbering as ``number_papers``. An adapter skips a row it cannot map (no
+    DOI and no record id); the numbering would then shift, so that raises here.
+    """
+    papers = list(loader.iter_papers(corpus_csv))
+    n_rows = len(pd.read_csv(corpus_csv, usecols=[0]))
+    if len(papers) != n_rows:
+        raise ValueError(
+            f"{corpus_csv.name}: the {type(loader).__name__} mapped {len(papers)} of "
+            f"{n_rows} rows; paper_id is the row number, so every row must map to a Paper."
+        )
+    return [(i, paper) for i, paper in enumerate(papers, start=1)]
 
 
 def sidecar_path(corpus_csv: Path, run_dir: Path) -> Path:

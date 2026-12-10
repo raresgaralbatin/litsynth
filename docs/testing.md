@@ -41,9 +41,14 @@ stub for the same reason.
   duplicate rules and the ranking on small frames. The full curation was
   checked once against the delivered corpora (byte-identical); repeat that with
   the drivers in `scripts/curation/` after changing a rule.
-- **Bibliometrics.** `tests/bibliometrics/` checks reference parsing, coupling
-  and co-citation counts, the Salton cosine and the search-path link count on a
-  small citation graph whose values can be verified by hand.
+- **Bibliometrics.** `tests/bibliometrics/` checks reference parsing, the
+  frame built from `Paper` records, coupling and co-citation counts, the Salton
+  cosine and the search-path link count on a small citation graph whose values
+  can be verified by hand. `tests/pipeline/test_bibliometrics.py` holds two
+  regression tests: a synthetic Scopus-format corpus (runs in CI; CSVs compared
+  as tables, floats to 1e-9) and the flow corpus, whose CSVs must match the
+  recorded SHA-256 hashes byte for byte (about a minute, skipped without the
+  corpus, left out by `make test-fast`).
 - **BERTopic determinism.** `test_refit_topic_count_within_bounds` refits at
   the same seed and requires the topic count to stay within 3. It does not
   demand equality: c-TF-IDF tie-breaking and outlier reassignment keep a small

@@ -1,8 +1,9 @@
 """Configuration of the bibliometric analysis (config/bibliometrics/<dataset>.yaml).
 
-Field names follow the original notebook's ``Config`` dataclass, so the analysis
-code reads the same attributes; only the input file moved out (it comes from the
-dataset registry) and the theme vocabulary and label overrides moved in.
+Field names follow the original notebook's ``Config`` dataclass. Three things moved
+since: the input comes from the dataset registry as ``Paper`` records (so the
+notebook's column names are gone), and the theme vocabulary and label overrides
+moved in.
 """
 
 from __future__ import annotations
@@ -59,22 +60,27 @@ class LabelOverrides(BaseModel):
     clusters: dict[str, str] = Field(default_factory=dict)
 
 
+class RawColumns(BaseModel):
+    """Source columns for the two fields the ``Paper`` schema does not carry.
+
+    They are read from ``Paper.raw`` (the source row). Leaving one out leaves the
+    field out: without ``journal`` the cluster profiles have no Top_Journals column,
+    without ``record_id`` the node index has an empty EID column. Declared per study
+    because the names are those of the source format (Scopus: "Source title", "EID").
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    journal: str | None = None
+    record_id: str | None = None
+
+
 class BibliometricsConfig(BaseModel):
     """All parameters of one bibliometric run."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    # Column names in the Scopus export.
-    cited_ref_col: str = "References"
-    title_col: str = "Title"
-    eid_col: str = "EID"            # Scopus record id, kept for traceability
-    id_col: str = "paper_id"        # the shared paper id (litsynth.ingestion.paper_ids)
-    doi_col: str = "DOI"
-    citations_col: str = "Cited by"
-    year_col: str = "Year"
-    abstract_col: str = "Abstract"
-    author_col: str = "Authors"
-    source_col: str = "Source title"
+    raw_columns: RawColumns = RawColumns()
 
     # Community detection (Leiden, RBConfiguration) and layout.
     resolution: float = 0.9

@@ -156,7 +156,7 @@ def bibliometrics_cmd(dataset: str, config_path: str | None, out_dir: str | None
     """Bibliographic coupling, co-citation and main-path analysis of DATASET."""
     from pathlib import Path
 
-    from litsynth.bibliometrics.pipeline import run_bibliometrics
+    from litsynth.pipeline.bibliometrics import run_bibliometrics
 
     out = run_bibliometrics(dataset,
                             config_path=Path(config_path) if config_path else None,

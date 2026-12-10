@@ -30,8 +30,9 @@ lint:  ## Ruff over src, tests and scripts
 test:  ## Full test suite
 	$(BIN)/pytest -q
 
-test-fast:  ## Tests without the BERTopic and RAG suites
-	$(BIN)/pytest -q --ignore=tests/text_mining/test_bertopic_model.py --ignore=tests/rag
+test-fast:  ## Tests without the BERTopic and RAG suites and the full-corpus bibliometrics run
+	$(BIN)/pytest -q --ignore=tests/text_mining/test_bertopic_model.py --ignore=tests/rag \
+		--deselect tests/pipeline/test_bibliometrics.py::test_flow_outputs_byte_identical
 
 run:  ## Text-mining pipeline on DATASET (default: flow)
 	$(BIN)/litsynth run $(DATASET)

@@ -1,0 +1,21 @@
+# Bibliometric config of the synthetic regression corpus (synthetic_scopus.csv, made by
+# make_synthetic.py). Low thresholds, so the 46 papers give non-empty coupling and
+# co-citation networks and an internal citation DAG in both windows.
+raw_columns:
+  journal: "Source title"
+  record_id: "EID"
+resolution: 0.9
+seed: 42
+time_periods:
+  - {start: 2000, end: 2005, min_shared_refs: 2, min_node_degree: 1, min_cocitations: 2, min_cocit_node_degree: 1}
+  - {start: 2000, end: 2011, min_shared_refs: 3, min_node_degree: 2, min_cocitations: 3, min_cocit_node_degree: 1}
+title_max_len: 150
+enable_dedup: true
+dedup_threshold: 85
+citation_year_tolerance: 1
+normalize_weights: true
+themes:
+  n_words: 3
+  max_df: 0.8
+  max_features: 1000
+  extra_stop_words: [role, study, sample, participants, predicted]

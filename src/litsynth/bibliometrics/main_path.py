@@ -26,10 +26,10 @@ def create_internal_citation_dag(working_df: pd.DataFrame, raw_df: pd.DataFrame,
     for _, row in raw_df.iterrows():
         pid = str(row["paper_id"])
 
-        author_norm = normalize_author(str(row.get(cfg.author_col, "")).split(";")[0])
+        author_norm = normalize_author(str(row.get("authors", "")).split(";")[0])
         last_name = author_norm.split("|")[0] if author_norm else "anonymous"
-        year = str(row.get(cfg.year_col, ""))[:4]
-        title = title_fingerprint(str(row.get(cfg.title_col, "")), 30)
+        year = str(row.get("year", ""))[:4]
+        title = title_fingerprint(str(row.get("title", "")), 30)
 
         # Index the paper under a band of years, so an online-first/issue-year mismatch
         # does not silently drop a real citation.

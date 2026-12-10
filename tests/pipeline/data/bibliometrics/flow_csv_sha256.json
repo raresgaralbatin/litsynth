@@ -1,0 +1,15 @@
+{
+  "_comment": "CSV outputs of `litsynth bibliometrics flow` with config/bibliometrics/flow.yaml, written by the code that read the corpus CSV directly (before the switch to Paper records). Regenerate only for a deliberate change of results.",
+  "corpus": "csikszentmihalyi_curated_v4.csv",
+  "corpus_sha256": "003fd9cc7f80d38decd0f813ccdf89938ee006946372302f18b78658aa639efd",
+  "csv_sha256": {
+    "bibliographic_coupling_cluster_profile_1975_2010.csv": "5b164eb3ab6c63dd1d32ba09c30be6cc51930b8097c7c7829e4d4772509ea434",
+    "bibliographic_coupling_cluster_profile_1975_2026.csv": "3efa6021c217eb345a16b2fc4e512a186838ef8caf6d8ce1e6243fc4abaa187a",
+    "bibliographic_coupling_cluster_profile_2011_2026.csv": "f711f9712f4cff7d760a560eb9dd36bd20ec5f919f6f602a393fc3daae35fb6d",
+    "bibliographic_coupling_node_index.csv": "2a497d2c328ea76e2e9d82c97e882362cef24be5395cb355da8396e4daa55f4b",
+    "cocitation_cluster_profile_1975_2010.csv": "39fbfdb3ba33eaf5169bdc3aef474c1e1ea4c60020c458a257200ae104e02e34",
+    "cocitation_cluster_profile_1975_2026.csv": "0e24d368f13f0ed28650bcdd52f341d325ea713958de70751bbc415535fe8d62",
+    "cocitation_cluster_profile_2011_2026.csv": "81a2b857acb67c4e4e8b5476c181097d3d86ae17e2753b1ac0b54689926d1d7a",
+    "cocitation_node_index.csv": "e18349fa473cdbfb8ec0ca05321161b603cd9c3f7d21d71abb04e0c3a7718501"
+  }
+}

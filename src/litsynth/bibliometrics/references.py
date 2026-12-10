@@ -8,7 +8,6 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 
-import pandas as pd
 from rapidfuzz import fuzz, process
 
 from litsynth.bibliometrics.config import BibliometricsConfig
@@ -135,13 +134,15 @@ def make_reference_key(ref: str, stats: Counter, cfg: BibliometricsConfig) -> st
     return f"{author}|{parsed.year}|{clean_title}"
 
 
-def parse_cited_references(cell: str, stats: Counter, cfg: BibliometricsConfig) -> set[str]:
-    if pd.isna(cell) or not isinstance(cell, str) or not cell.strip():
-        return set()
+def parse_cited_references(refs: list[str], stats: Counter, cfg: BibliometricsConfig) -> set[str]:
+    """Canonical keys of one paper's cited references (``Paper.references``).
 
-    # Scopus-specific split: break on ';' only when preceded by a 4-digit year in parentheses.
-    raw_refs = re.split(r'(?<=\(\d{4}\));\s*', cell)
-    keys = {make_reference_key(raw, stats, cfg) for raw in raw_refs}
+    The Scopus adapter already split the reference cell at "(YYYY); ", the rule this
+    function applied to the raw cell before (litsynth.ingestion.scopus).
+    """
+    if not isinstance(refs, list):
+        return set()
+    keys = {make_reference_key(raw, stats, cfg) for raw in refs}
     return keys - {None}
 
 

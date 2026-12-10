@@ -2,6 +2,12 @@
 # Parameters as in the project-study analysis (T. Wolf, 2026); the input corpus and the
 # paper_id numbering come from config/datasets.yaml (dataset `flow`).
 
+# The corpus is read as Paper records (litsynth.ingestion). Two fields the Paper schema
+# does not carry come from the source row, by their Scopus column names.
+raw_columns:
+  journal: "Source title"
+  record_id: "EID"
+
 # Community detection: Leiden (RBConfiguration), resolution > 1 gives more, smaller clusters.
 resolution: 0.9
 seed: 42

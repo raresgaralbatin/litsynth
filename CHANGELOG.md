@@ -27,6 +27,19 @@ run ids (`65fb1dd7b268`, `f8c3cb7fbe18`) and the curated corpora are unchanged.
 - `litsynth models list | download` for the Hugging Face models named in the
   configuration; tests never download and skip when a model is missing.
 
+### Bibliometrics reads Paper records
+- `litsynth.bibliometrics` reads the corpus through the dataset's adapter as
+  `Paper` records (numbered by `litsynth.ingestion.paper_ids.numbered_papers`)
+  instead of reading the Scopus CSV itself; the ten Scopus column names in its
+  config are gone. Journal and record id, which the `Paper` schema does not
+  carry, come from `Paper.raw` under `raw_columns` in the study config.
+- The per-period run moved to `litsynth.pipeline.bibliometrics`, beside the
+  text-mining runner.
+- Every CSV and figure of `litsynth bibliometrics flow` is byte-identical to
+  before; two regression tests keep it so (`tests/pipeline/`). The
+  bibliometric output id now also digests the source-format YAML, so it differs
+  from the ids of earlier `litsynth bibliometrics` runs.
+
 ### Fixed
 - Scopus adapter: `Paper.references` split the reference cell on every "; ",
   but "; " also separates the authors inside one reference, so the flow
