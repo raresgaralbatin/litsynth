@@ -9,13 +9,16 @@ Verified against: Scopus_13.05.2026_Referenced Csikszentmihalyi.csv
   - Cited by:        integer citation count
   - EID:             Scopus-internal ID, e.g. "2-s2.0-105015396852"
   - DOI:             used as uid when present; EID-based uid is fallback
-  - References:      long semicolon-delimited string; split on "; "
+  - References:      long "; "-delimited string, but "; " also separates the
+                     authors inside one reference; a reference ends at "(YYYY); "
+                     (see ScopusLoader._get_references)
   - Document Type:   "Article" (journal articles only in the current export)
 """
 
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -141,7 +144,7 @@ class ScopusLoader(DataLoader):
             keywords_author=self._get_list(row, "keywords_author"),
             keywords_index=self._get_list(row, "keywords_index"),
             doi=doi,
-            references=self._get_list(row, "references"),
+            references=self._get_references(row),
             citation_count=citation_count,
             research_areas=[],   # Scopus uses Source title, not Research Areas
             source_db=self._source_db,
@@ -157,6 +160,27 @@ class ScopusLoader(DataLoader):
             return None
         s = str(val).strip()
         return s if s else None
+
+    def _get_references(self, row: pd.Series) -> list[str]:
+        """The cited references of a row, one item per reference.
+
+        Scopus separates references with the configured delimiter ("; "), but the
+        same delimiter separates the authors inside a reference:
+        "Davis F.D.; Bagozzi R.P., User acceptance of ..., (1989); Csikszentmihalyi M., ...".
+        Every Scopus reference ends in its year in parentheses, so only a delimiter
+        right after "(YYYY)" ends a reference; splitting on every delimiter cut the
+        flow corpus's 172,831 references into 384,274 fragments. A reference without
+        a parenthesised year stays joined to the next one.
+        """
+        col_name = self._col.get("references")
+        if col_name is None:
+            return []
+        val = row.get(col_name)
+        if val is None or (isinstance(val, float) and val != val):
+            return []
+        delimiter = re.escape(self._delim.get("references", "; ").strip())
+        parts = re.split(rf"(?<=\(\d{{4}}\)){delimiter}\s*", str(val))
+        return [part.strip() for part in parts if part.strip()]
 
     def _get_list(self, row: pd.Series, field: str) -> list[str]:
         col_name = self._col.get(field)

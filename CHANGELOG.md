@@ -28,6 +28,11 @@ run ids (`65fb1dd7b268`, `f8c3cb7fbe18`) and the curated corpora are unchanged.
   configuration; tests never download and skip when a model is missing.
 
 ### Fixed
+- Scopus adapter: `Paper.references` split the reference cell on every "; ",
+  but "; " also separates the authors inside one reference, so the flow
+  corpus's 172,831 references became 384,274 fragments. A reference now ends
+  only at "(YYYY); ". Nothing used `Paper.references` before the bibliometric
+  half; cached `papers_*.parquet` files still hold the old split.
 - Run identity: the seed and a spaCy fallback model were not part of the run
   id, so a run with another seed, or on a machine without the configured spaCy
   model, wrote into the directory of the original run. Both now enter the run
