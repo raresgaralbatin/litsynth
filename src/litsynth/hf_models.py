@@ -12,6 +12,10 @@ YAML file is picked up here automatically:
   ``embeddings.fallback_model`` (bi-encoders that embed the corpus).
 - ``config/rag.yaml``: ``retrieval.dense.model`` / ``fallback_model`` (query
   encoder) and ``retrieval.rerank.model`` (cross-encoder reranker).
+
+Each model is pinned to a hub commit in ``config/hf_models.yaml``, so a download,
+a cache check and every load use the same weights however the repository changes
+later (pins added 2026-12-10, methods review S0).
 """
 
 from __future__ import annotations
@@ -49,6 +53,32 @@ def hub_repo_id(name: str) -> str:
     return name if "/" in name else f"sentence-transformers/{name}"
 
 
+def pinned_revisions(config_dir: Path = CONFIG_DIR) -> dict[str, str]:
+    """Hub id → pinned commit id, read from ``<config_dir>/hf_models.yaml``.
+
+    Returns an empty mapping when the file does not exist. A malformed entry raises
+    (fail loudly): a revision must be a 40-character hexadecimal commit id, because
+    a branch or tag name would move and defeat the pin.
+    """
+    path = config_dir / "hf_models.yaml"
+    if not path.exists():
+        return {}
+    raw = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("revisions") or {}
+    pins: dict[str, str] = {}
+    for repo, revision in raw.items():
+        rev = str(revision)
+        if len(rev) != 40 or any(c not in "0123456789abcdef" for c in rev):
+            raise ValueError(
+                f"{path}: revision for {repo!r} must be a 40-character commit id, got {rev!r}")
+        pins[hub_repo_id(str(repo))] = rev
+    return pins
+
+
+def revision_for(name: str, config_dir: Path = CONFIG_DIR) -> str | None:
+    """Pinned commit of a model given by short name or hub id; None if not pinned."""
+    return pinned_revisions(config_dir).get(hub_repo_id(name))
+
+
 def configured_models(config_dir: Path = CONFIG_DIR) -> list[HFModel]:
     """Every model named in the BERTopic and RAG configs, deduplicated by name."""
     uses: dict[tuple[str, ModelKind], list[str]] = {}
@@ -80,11 +110,18 @@ def configured_models(config_dir: Path = CONFIG_DIR) -> list[HFModel]:
     ]
 
 
-def is_cached(name: str) -> bool:
-    """True if the model's ``config.json`` is already in the local hub cache."""
+def is_cached(name: str, config_dir: Path = CONFIG_DIR) -> bool:
+    """True if the model's ``config.json`` at its pinned commit is in the local hub cache.
+
+    An unpinned model is looked up at the cache's ``main`` reference.
+    """
     from huggingface_hub import try_to_load_from_cache
 
-    return isinstance(try_to_load_from_cache(hub_repo_id(name), "config.json"), str)
+    return isinstance(
+        try_to_load_from_cache(
+            hub_repo_id(name), "config.json", revision=revision_for(name, config_dir)),
+        str,
+    )
 
 
 def download(model: HFModel) -> None:
@@ -101,6 +138,8 @@ def download(model: HFModel) -> None:
         )
     from sentence_transformers import CrossEncoder, SentenceTransformer
 
-    logger.info("Downloading %s (%s)", model.repo_id, model.kind)
+    revision = revision_for(model.name)
+    logger.info("Downloading %s (%s) at revision %s", model.repo_id, model.kind,
+                revision or "main (not pinned)")
     loader = CrossEncoder if model.kind == "cross-encoder" else SentenceTransformer
-    loader(model.name)
+    loader(model.name, revision=revision)

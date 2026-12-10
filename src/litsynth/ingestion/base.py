@@ -29,6 +29,8 @@ import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from litsynth.config import resolve_spacy_model
+from litsynth.hf_models import hub_repo_id, revision_for
+from litsynth.methods import METHODS_VERSION
 
 if TYPE_CHECKING:
     from litsynth.config import Settings
@@ -38,6 +40,15 @@ if TYPE_CHECKING:
 # A fixed constant on purpose: changing the default of ReproducibilitySettings
 # must not change what an existing identifier means.
 _REPORTED_RUNS_SEED = 42
+
+# The BERTopic embedding model and hub commit of every reported run (pinned in
+# config/hf_models.yaml on 2026-12-10; the commit dates from 2025-03-06, before the
+# runs). Fixed here for the same reason as the seed: a later change of the pin must
+# change the run id, while the reported identifiers keep their meaning.
+_REPORTED_RUNS_EMBEDDING = (
+    "sentence-transformers/allenai-specter",
+    "2c68eeca61259b2dd70c3f2628219f925df7031a",
+)
 
 # ---------------------------------------------------------------------------
 # Canonical Paper schema
@@ -327,6 +338,17 @@ class DataLoader(ABC):
             candidate is installed nothing is appended; the run then fails
             when it loads the model.
 
+        Two more follow the same rule (added 2026-12-10, methods review S0):
+          - "methods_version=N" when litsynth.methods.METHODS_VERSION != 0, i.e.
+            once a review decision has changed a method's code (not its config).
+          - "embedding_revision=SHA" when the BERTopic embedding model is pinned
+            (config/hf_models.yaml) to another model or commit than the reported
+            runs used. The model name itself is already in bertopic.yaml; the
+            revision records which weights were loaded. An unpinned model adds
+            nothing (tests/test_hf_models.py requires a pin for every configured
+            model). The pins file is looked up two levels above the model-config
+            directory (config/models/<study> -> config/).
+
         Every model parameter lives in the model YAMLs (the in-code per-dataset
         BERTopic override of the early runs was removed), so nothing that
         changes a result escapes the digest.
@@ -343,26 +365,53 @@ class DataLoader(ABC):
         )
 
         model_dir = paths.model_configs
+        embedding_model: str | None = None
         if model_dir.is_dir():
             for yml in sorted(model_dir.glob("*.yaml")):
                 with yml.open("r", encoding="utf-8") as fh:
                     data = yaml.safe_load(fh) or {}
+                if yml.name == "bertopic.yaml":
+                    embedding_model = (data.get("embeddings") or {}).get("model_name")
                 parts.append(yml.name.encode("utf-8"))
                 parts.append(
                     json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
                     .encode("utf-8")
                 )
 
+        parts += self._parts_differing_from_reported_runs(embedding_model, model_dir)
+        return hashlib.sha256(b"".join(parts)).hexdigest()[:12]
+
+    def _parts_differing_from_reported_runs(
+        self, embedding_model: str | None, model_dir: Path
+    ) -> list[bytes]:
+        """Digest parts that exist only when a setting differs from the reported runs.
+
+        See ``_digest_run_inputs`` for why each part exists. Returns them in a fixed
+        order (seed, spaCy fallback, methods version, embedding revision), so a run
+        that differs in several ways still has one well-defined identifier.
+        """
+        extra: list[bytes] = []
         seed = self.settings.reproducibility.random_seed
         if seed != _REPORTED_RUNS_SEED:
-            parts.append(f"random_seed={seed}".encode())
+            extra.append(f"random_seed={seed}".encode())
 
         prep = self.settings.preprocessing
         loaded_model = resolve_spacy_model(prep)
         if loaded_model is not None and loaded_model != prep.spacy_model:
-            parts.append(f"spacy_model={loaded_model}".encode())
+            extra.append(f"spacy_model={loaded_model}".encode())
 
-        return hashlib.sha256(b"".join(parts)).hexdigest()[:12]
+        if METHODS_VERSION != 0:
+            extra.append(f"methods_version={METHODS_VERSION}".encode())
+
+        revision = (
+            revision_for(embedding_model, config_dir=model_dir.parent.parent)
+            if embedding_model else None
+        )
+        if revision is not None and (
+            (hub_repo_id(embedding_model or ""), revision) != _REPORTED_RUNS_EMBEDDING
+        ):
+            extra.append(f"embedding_revision={revision}".encode())
+        return extra
 
     @abstractmethod
     def iter_papers(self, path: Path) -> Iterator[Paper]:

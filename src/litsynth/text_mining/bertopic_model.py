@@ -40,6 +40,7 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict
 
+from litsynth.hf_models import revision_for
 from litsynth.paths import CONFIG_DIR
 
 if TYPE_CHECKING:
@@ -327,7 +328,14 @@ class BERTopicModel:
             "text_hash": text_hash,
         }
 
-        # Try loading from cache
+        # Try loading from cache.
+        # The cache must also come from the configured encoder at its pinned commit
+        # (2026-12-10). Before, any array with the right corpus fingerprint was reused,
+        # so a shared cache_path silently served another model's vectors. Caches written
+        # before revisions were recorded carry no "revision" key; they are accepted,
+        # because they were written at the commit that is now pinned
+        # (config/hf_models.yaml records the commit dates).
+        pinned_revision = revision_for(cfg_emb.model_name)
         if cache_path and meta_path and cache_path.exists() and meta_path.exists():
             try:
                 cached_meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -335,6 +343,8 @@ class BERTopicModel:
                     cached_meta.get("n_docs") == expected_meta["n_docs"]
                     and cached_meta.get("uid_hash") == expected_meta["uid_hash"]
                     and cached_meta.get("text_hash") == expected_meta["text_hash"]
+                    and cached_meta.get("model_name", cfg_emb.model_name) == cfg_emb.model_name
+                    and cached_meta.get("revision", pinned_revision) == pinned_revision
                 ):
                     embeddings = np.load(cache_path)
                     model_used = cached_meta.get("model_name", cfg_emb.model_name)
@@ -361,7 +371,9 @@ class BERTopicModel:
         if cache_path and meta_path:
             cache_path.parent.mkdir(parents=True, exist_ok=True)
             np.save(cache_path, embeddings)
-            meta = {**expected_meta, "model_name": model_name, "embedding_dim": int(embeddings.shape[1])}
+            meta = {**expected_meta, "model_name": model_name,
+                    "revision": revision_for(model_name),
+                    "embedding_dim": int(embeddings.shape[1])}
             meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
             logger.info("  Cached embeddings to %s", cache_path)
 
@@ -378,7 +390,8 @@ class BERTopicModel:
         cfg_emb = self.config.embeddings
         for name in [cfg_emb.model_name, cfg_emb.fallback_model]:
             try:
-                model = SentenceTransformer(name)
+                # Pinned hub commit (config/hf_models.yaml); None loads the cached main.
+                model = SentenceTransformer(name, revision=revision_for(name))
                 if name != cfg_emb.model_name:
                     logger.warning(
                         "Primary model %r unavailable, using fallback: %s",

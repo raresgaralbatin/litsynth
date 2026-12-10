@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 from rank_bm25 import BM25Okapi
 
+from litsynth.hf_models import revision_for
 from litsynth.rag.settings import RagSettings
 
 logger = logging.getLogger(__name__)
@@ -208,13 +209,16 @@ class HybridRetriever:
             from sentence_transformers import SentenceTransformer
             model_name = self.settings.retrieval.dense.model
             logger.info("Loading query encoder: %s", model_name)
+            # Pinned hub commits (config/hf_models.yaml); None loads the cached main.
             try:
-                self._query_encoder = SentenceTransformer(model_name)
+                self._query_encoder = SentenceTransformer(
+                    model_name, revision=revision_for(model_name))
             except Exception as exc:
                 fallback = self.settings.retrieval.dense.fallback_model
                 logger.warning("Primary model load failed (%s); falling back to %s",
                                exc, fallback)
-                self._query_encoder = SentenceTransformer(fallback)
+                self._query_encoder = SentenceTransformer(
+                    fallback, revision=revision_for(fallback))
         return self._query_encoder.encode(query, show_progress_bar=False)
 
     # ------------------------------------------------------------------
@@ -235,7 +239,7 @@ class HybridRetriever:
         from sentence_transformers import CrossEncoder
         model_name = self.settings.retrieval.rerank.model
         logger.info("Loading cross-encoder reranker: %s", model_name)
-        self._cross_encoder = CrossEncoder(model_name)
+        self._cross_encoder = CrossEncoder(model_name, revision=revision_for(model_name))
         return self._cross_encoder
 
     def _rerank(

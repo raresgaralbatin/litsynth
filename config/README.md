@@ -20,6 +20,7 @@ config/
 ├── diachronic.yaml         concept-drift windows and central terms
 ├── evaluation.yaml         coherence metrics and the model-comparison weights
 ├── experiments.yaml        seeds and grids of the tuning, stability and benchmark scripts
+├── hf_models.yaml          pinned hub commit of every Hugging Face model in use
 ├── llm_extraction.yaml     Track D: model, Batch API and output fields
 └── rag.yaml                Q&A retrieval, reranking and synthesis
 ```
@@ -36,6 +37,8 @@ A run id is a digest of the corpus and of these inputs
 | preprocessing section of `<study>.yaml` | parsed values | no effect |
 | `models/<study>/*.yaml` | parsed values | no effect |
 | `random_seed` in `<study>.yaml` | its value, only if not 42 | no effect |
+| pin of the BERTopic encoder in `hf_models.yaml` | the commit, only if not the reported SPECTER commit | no effect |
+| `METHODS_VERSION` (`src/litsynth/methods.py`) | its value, only if not 0 | — |
 
 All other files (temporal, diachronic, evaluation, experiments, RAG, LLM,
 curation, bibliometrics) do not enter the run id: they configure steps that read
@@ -44,8 +47,13 @@ a finished run, or steps before and beside it.
 `reproducibility.random_seed` in `<study>.yaml` (used by UMAP in BERTopic, the
 NMF, LDA and LSA initialisation and Leiden) enters the run id when it is not 42,
 the seed of the reported runs. The spaCy model enters it when `spacy_model` is
-not installed and a model from `spacy_fallback_models` is loaded instead. Both
-rules leave the reported run ids unchanged.
+not installed and a model from `spacy_fallback_models` is loaded instead.
+`hf_models.yaml` pins every Hugging Face model to a hub commit (download, cache
+check and loading all use it); the BERTopic encoder's commit enters the run id
+when it differs from the one the reported runs used. `METHODS_VERSION` counts
+result-changing changes to method code made by the methods review
+(`docs/methods-review/`) and enters the run id once it is not 0. All four rules
+leave the reported run ids unchanged.
 
 The headers of the stop lists still name the paths these files had when they
 were built (`scripts/build_stopwords.py`, `src/preprocessing/…`). They are left

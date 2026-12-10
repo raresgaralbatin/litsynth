@@ -1,0 +1,24 @@
+# Pinned Hugging Face model revisions (hub commit ids), read by litsynth.hf_models.
+#
+# Why: a model id names a repository, and a repository can change after a run. Loading
+# a pinned commit makes an embedding run repeatable, `litsynth models download` fetches
+# exactly these commits, and the run id records the revision of the BERTopic embedding
+# model whenever it differs from the one the reported runs used
+# (DataLoader._digest_run_inputs).
+#
+# Keys are full hub ids (short sentence-transformers names are expanded, see
+# hf_models.hub_repo_id); the value is a 40-character commit id. Every model named in
+# config/models/*/bertopic.yaml and config/rag.yaml must have an entry
+# (tests/test_hf_models.py checks this).
+#
+# Evidence (checked 2026-12-10 via https://huggingface.co/api/models/<id>/commits/main):
+# each pin is the hub's main commit on that day, and each was committed before the
+# reported runs of September 2026, so the runs loaded these commits.
+#   allenai-specter          2025-03-06  "Remove deprecated (SEB) evaluation results section"
+#   all-MiniLM-L6-v2         2026-06-01  "Add base_model metadata" (no weight change)
+#   ms-marco-MiniLM-L-6-v2   2026-08-09  (the hub now redirects this id to
+#                                         cross-encoder/ms-marco-MiniLM-L6-v2)
+revisions:
+  sentence-transformers/allenai-specter: 2c68eeca61259b2dd70c3f2628219f925df7031a
+  sentence-transformers/all-MiniLM-L6-v2: 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+  cross-encoder/ms-marco-MiniLM-L-6-v2: 233902d25c440f23af6f7d6e94d2946bac0bee0a

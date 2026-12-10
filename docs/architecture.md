@@ -138,7 +138,10 @@ run_id = sha256( source-format YAML bytes
                ‖ canonical JSON of the preprocessing settings
                ‖ for each model YAML of the study: file name ‖ canonical JSON
                ‖ "random_seed=N"     only if the seed is not 42
-               ‖ "spacy_model=NAME"  only if a fallback model would be loaded )[:12]
+               ‖ "spacy_model=NAME"  only if a fallback model would be loaded
+               ‖ "methods_version=N" only if METHODS_VERSION is not 0
+               ‖ "embedding_revision=SHA"  only if the BERTopic encoder is pinned to
+                                           another model or commit than the reported runs )[:12]
 ```
 
 Defined in `DataLoader._digest_run_inputs` (`ingestion/base.py`). The model
@@ -148,15 +151,24 @@ are hashed as raw bytes: **any** edit to them, comments included, creates a new
 run id. Paths and dataset names are not part of the digest, so moving a file
 or renaming a dataset keeps existing runs addressable.
 
-The last two parts are added only when they differ from the setup of the
-reported runs (seed 42, configured spaCy model installed), so the reported run
-ids stay valid. The model a run loads is chosen by
+The last four parts are added only when they differ from the setup of the
+reported runs (seed 42, configured spaCy model installed, methods version 0,
+SPECTER at its pinned commit), so the reported run ids stay valid. The model a run loads is chosen by
 `litsynth.config.resolve_spacy_model`, which the digest and both spaCy loaders
 share; `run_summary.json` records the seed and the model of every run.
 
-The id identifies the inputs, not the code. Every pipeline stage skips itself
-when its outputs already exist, so after a code change that affects results,
-write to a fresh directory instead of re-running into an existing one.
+The id identifies the inputs, and the code only through `METHODS_VERSION`
+(`src/litsynth/methods.py`). The methods review (`docs/methods-review/`) bumps it
+with every decision that changes results through code rather than configuration,
+and `docs/methods/register.yaml` records the same number. Any other code change
+leaves the id as it is. Every pipeline stage skips itself when its outputs
+already exist, so after such a change write to a fresh directory instead of
+re-running into an existing one.
+
+Hugging Face models are pinned to hub commits in `config/hf_models.yaml`.
+`litsynth models download`, the cache check and every load use the pinned
+commit, and the BERTopic embedding cache is reused only for the configured
+model at that commit.
 
 ## Configuration layout
 

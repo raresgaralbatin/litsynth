@@ -184,6 +184,79 @@ class TestEmbeddingCache:
         np.testing.assert_array_equal(emb1, emb2)
 
 
+class _CountingEncoder:
+    """Stands in for a sentence-transformer: fixed vectors, counts encode calls."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def encode(self, texts: list[str], **_: object) -> np.ndarray:
+        self.calls += 1
+        return np.arange(len(texts) * 3, dtype=np.float32).reshape(len(texts), 3)
+
+
+class TestEmbeddingCacheIdentity:
+    """A cached array is reused only for the configured encoder at its pinned commit
+    (methods review S0, 2026-12-10). No model download needed."""
+
+    TEXTS = ["flow experience in games", "intrinsic motivation at work"]
+    UIDS = ["u1", "u2"]
+
+    def _setup(self, bt_config_fast: dict, test_settings, tmp_path: Path, monkeypatch):
+        cache_path = tmp_path / "emb.npy"
+        bt_config_fast["embeddings"]["cache_path"] = str(cache_path)
+        model = BERTopicModel(bt_config_fast, test_settings)
+        encoder = _CountingEncoder()
+        monkeypatch.setattr(
+            model, "_load_encoder", lambda: (model.config.embeddings.model_name, encoder))
+        return model, encoder, cache_path.with_suffix(".meta.json")
+
+    def _edit_meta(self, meta_path: Path, **changes: object) -> None:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        for key, value in changes.items():
+            if value is None:
+                meta.pop(key, None)
+            else:
+                meta[key] = value
+        meta_path.write_text(json.dumps(meta), encoding="utf-8")
+
+    def test_meta_records_model_and_pinned_revision(
+        self, bt_config_fast: dict, test_settings, tmp_path: Path, monkeypatch
+    ) -> None:
+        from litsynth.hf_models import revision_for
+
+        model, encoder, meta_path = self._setup(bt_config_fast, test_settings, tmp_path, monkeypatch)
+        model._get_embeddings(self.TEXTS, self.UIDS)
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        assert meta["model_name"] == "all-MiniLM-L6-v2"
+        assert meta["revision"] == revision_for("all-MiniLM-L6-v2")
+        model._get_embeddings(self.TEXTS, self.UIDS)
+        assert encoder.calls == 1                          # second call hit the cache
+
+    @pytest.mark.parametrize("changes", [
+        {"model_name": "some-other-model"},
+        {"revision": "f" * 40},
+    ])
+    def test_other_model_or_revision_is_not_reused(
+        self, changes: dict, bt_config_fast: dict, test_settings, tmp_path: Path, monkeypatch
+    ) -> None:
+        model, encoder, meta_path = self._setup(bt_config_fast, test_settings, tmp_path, monkeypatch)
+        model._get_embeddings(self.TEXTS, self.UIDS)
+        self._edit_meta(meta_path, **changes)
+        model._get_embeddings(self.TEXTS, self.UIDS)
+        assert encoder.calls == 2
+
+    def test_legacy_meta_without_revision_is_reused(
+        self, bt_config_fast: dict, test_settings, tmp_path: Path, monkeypatch
+    ) -> None:
+        """Caches of the reported runs predate the revision field and stay valid."""
+        model, encoder, meta_path = self._setup(bt_config_fast, test_settings, tmp_path, monkeypatch)
+        model._get_embeddings(self.TEXTS, self.UIDS)
+        self._edit_meta(meta_path, revision=None)
+        model._get_embeddings(self.TEXTS, self.UIDS)
+        assert encoder.calls == 1
+
+
 # ---------------------------------------------------------------------------
 # UMAP
 # ---------------------------------------------------------------------------
