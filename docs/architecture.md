@@ -127,7 +127,9 @@ run_id = sha256( source-format YAML bytes
                ‖ corpus file bytes
                ‖ stopwords.txt ‖ stopwords_keep.txt ‖ concept_stoplist.txt   (bytes)
                ‖ canonical JSON of the preprocessing settings
-               ‖ for each model YAML of the study: file name ‖ canonical JSON )[:12]
+               ‖ for each model YAML of the study: file name ‖ canonical JSON
+               ‖ "random_seed=N"     only if the seed is not 42
+               ‖ "spacy_model=NAME"  only if a fallback model would be loaded )[:12]
 ```
 
 Defined in `DataLoader._digest_run_inputs` (`ingestion/base.py`). The model
@@ -137,9 +139,11 @@ are hashed as raw bytes: **any** edit to them, comments included, creates a new
 run id. Paths and dataset names are not part of the digest, so moving a file
 or renaming a dataset keeps existing runs addressable.
 
-The seed (`reproducibility.random_seed`) and the spaCy model actually loaded
-(after a fallback) are not yet part of the digest; see
-[config/README.md](../config/README.md#which-files-define-a-run).
+The last two parts are added only when they differ from the setup of the
+reported runs (seed 42, configured spaCy model installed), so the reported run
+ids stay valid. The model a run loads is chosen by
+`litsynth.config.resolve_spacy_model`, which the digest and both spaCy loaders
+share; `run_summary.json` records the seed and the model of every run.
 
 The id identifies the inputs, not the code. Every pipeline stage skips itself
 when its outputs already exist, so after a code change that affects results,

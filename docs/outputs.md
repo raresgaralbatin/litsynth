@@ -6,7 +6,7 @@ written by `litsynth run`, `temporal`, `diachronic` and `index`.
 
 ```
 <run_id>/
-├── run_summary.json              dataset, configuration, paper counts, vocabulary size, run time
+├── run_summary.json              dataset, configuration, seed, spaCy model, paper counts, vocabulary size, run time
 ├── <corpus>_with_ids.csv         the corpus with its paper_id column (paper_id = row of the curated CSV)
 ├── papers_index.csv              paper_id, uid, title, year, authors, doi
 ├── all_methods_papers.{csv,xlsx} one row per paper, the assignment of every method side by side

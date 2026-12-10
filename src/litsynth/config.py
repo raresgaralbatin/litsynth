@@ -16,6 +16,7 @@ Usage:
 
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +86,26 @@ class PreprocessingSettings(BaseModel):
     # of documents on corpus v4). The text under each label is kept. See
     # src/litsynth/preprocessing/pipeline.py::strip_structured_headings. Part of run_id.
     strip_structured_headings: bool = True
+
+
+def resolve_spacy_model(preprocessing: PreprocessingSettings) -> str | None:
+    """The spaCy model a run will load: spacy_model if installed, else the first installed fallback.
+
+    Returns None when no candidate is installed (the run then fails when it loads
+    the model). Shared by the run_id digest and every spaCy loader, so that the
+    model a run is identified by is the model it actually loads.
+
+    "Installed" means importable as a package (how `python -m spacy download`
+    installs a model) or an existing model directory, which spacy.load also
+    accepts. importlib is used instead of spacy.util.is_package so that computing
+    a run_id does not import spaCy.
+    """
+    for name in [preprocessing.spacy_model, *preprocessing.spacy_fallback_models]:
+        if Path(name).is_dir():
+            return name
+        if name.isidentifier() and importlib.util.find_spec(name) is not None:
+            return name
+    return None
 
 
 class ReproducibilitySettings(BaseModel):

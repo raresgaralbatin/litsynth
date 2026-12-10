@@ -30,6 +30,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from litsynth.config import resolve_spacy_model
 from litsynth.ingestion.base import Paper, ProcessedCorpus
 
 if TYPE_CHECKING:
@@ -454,36 +455,31 @@ class Preprocessor:
         return self._nlp
 
     def _load_nlp(self) -> Any:
-        """Load preferred spaCy model, falling back through the configured chain.
+        """Load the spaCy model this run is identified by.
 
-        Tries spacy_model first, then each entry in spacy_fallback_models in order.
+        The model is chosen by litsynth.config.resolve_spacy_model (spacy_model
+        if installed, else the first installed entry of spacy_fallback_models),
+        the same function the run_id digest uses, so a fallback run gets its own
+        run_id. A model that is installed but fails to load raises: it does not
+        fall through to the next candidate, which would break that link.
         Parser and NER are disabled — only the tagger and lemmatizer are needed here.
         """
         import spacy
 
-        primary = self.settings.preprocessing.spacy_model
-        fallbacks = self.settings.preprocessing.spacy_fallback_models
-        disabled = ["parser", "ner"]
-
-        for name in [primary, *fallbacks]:
-            try:
-                model = spacy.load(name, disable=disabled)
-                if name == primary:
-                    logger.info("Loaded spaCy model: %s", name)
-                else:
-                    logger.warning(
-                        "spaCy model %r not found, using fallback: %s", primary, name
-                    )
-                return model
-            except OSError:
-                continue
-
-        # All candidates exhausted
-        all_candidates = [primary, *fallbacks]
-        raise RuntimeError(
-            f"No spaCy model available. Tried: {all_candidates}\n"
-            f"Install the fallback with: python -m spacy download {fallbacks[-1]}"
-        )
+        prep = self.settings.preprocessing
+        name = resolve_spacy_model(prep)
+        if name is None:
+            candidates = [prep.spacy_model, *prep.spacy_fallback_models]
+            raise RuntimeError(
+                f"No spaCy model available. Tried: {candidates}\n"
+                f"Install one with: python -m spacy download {prep.spacy_model}"
+            )
+        if name != prep.spacy_model:
+            logger.warning("spaCy model %r not installed, using fallback: %s",
+                           prep.spacy_model, name)
+        model = spacy.load(name, disable=["parser", "ner"])
+        logger.info("Loaded spaCy model: %s", name)
+        return model
 
     @staticmethod
     def _read_word_list(path: Path) -> set[str]:

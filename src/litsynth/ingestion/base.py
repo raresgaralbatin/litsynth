@@ -28,8 +28,16 @@ import pyarrow.parquet as pq
 import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from litsynth.config import resolve_spacy_model
+
 if TYPE_CHECKING:
     from litsynth.config import Settings
+
+# The seed of every reported run. A run with this seed hashes without a seed part,
+# so the published run identifiers stay valid (see DataLoader._digest_run_inputs).
+# A fixed constant on purpose: changing the default of ReproducibilitySettings
+# must not change what an existing identifier means.
+_REPORTED_RUNS_SEED = 42
 
 # ---------------------------------------------------------------------------
 # Canonical Paper schema
@@ -305,6 +313,20 @@ class DataLoader(ABC):
             overwrote the previous run (added 2026-09-03). Hashed as
             canonical JSON for the same reason as above.
 
+        Two further parts are appended ONLY when they differ from the setup of
+        the reported runs, so those runs keep their identifiers (added 2026-12-10):
+          - "random_seed=N" when reproducibility.random_seed != 42. The seed
+            drives UMAP (BERTopic), the NMF/LDA/LSA random_state (classical) and
+            Leiden (co-occurrence); before this, a run with another seed wrote
+            into the run directory of the seed-42 run.
+          - "spacy_model=NAME" when the configured spacy_model is not
+            installed and a fallback from spacy_fallback_models would be
+            loaded instead (see litsynth.config.resolve_spacy_model). The
+            token stream depends on the model, so a fallback run must not
+            reuse the cache of a run made with the configured model. When no
+            candidate is installed nothing is appended; the run then fails
+            when it loads the model.
+
         Every model parameter lives in the model YAMLs (the in-code per-dataset
         BERTopic override of the early runs was removed), so nothing that
         changes a result escapes the digest.
@@ -330,6 +352,15 @@ class DataLoader(ABC):
                     json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
                     .encode("utf-8")
                 )
+
+        seed = self.settings.reproducibility.random_seed
+        if seed != _REPORTED_RUNS_SEED:
+            parts.append(f"random_seed={seed}".encode())
+
+        prep = self.settings.preprocessing
+        loaded_model = resolve_spacy_model(prep)
+        if loaded_model is not None and loaded_model != prep.spacy_model:
+            parts.append(f"spacy_model={loaded_model}".encode())
 
         return hashlib.sha256(b"".join(parts)).hexdigest()[:12]
 

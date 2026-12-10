@@ -28,6 +28,13 @@ run ids (`65fb1dd7b268`, `f8c3cb7fbe18`) and the curated corpora are unchanged.
   configuration; tests never download and skip when a model is missing.
 
 ### Fixed
+- Run identity: the seed and a spaCy fallback model were not part of the run
+  id, so a run with another seed, or on a machine without the configured spaCy
+  model, wrote into the directory of the original run. Both now enter the run
+  id when they differ from the reported runs (seed 42, configured model
+  installed), which keep their ids; `run_summary.json` records both. A spaCy
+  model that is installed but fails to load now raises instead of silently
+  falling through to the next candidate.
 - Q&A: the retriever read the shared embedding cache, which holds the
   embeddings of whichever corpus BERTopic last ran on, so it failed on the other
   corpus; and it checked only the document count, which another corpus of equal

@@ -28,7 +28,7 @@ from typing import Any
 
 import yaml
 
-from litsynth.config import Settings
+from litsynth.config import Settings, resolve_spacy_model
 from litsynth.datasets import Dataset
 from litsynth.ingestion.base import ProcessedCorpus
 from litsynth.preprocessing.pipeline import Preprocessor, has_abstract
@@ -156,6 +156,10 @@ def run_pipeline(dataset: Dataset, options: PipelineOptions = PipelineOptions())
         "n_papers_with_abstract": sum(1 for p in papers if p.abstract),
         "year_range": [min(years), max(years)] if years else None,
         "vocab_size": len(corpus.vocab),
+        # Both are part of run_id only when they differ from the reported runs
+        # (seed 42, configured spaCy model installed); recorded here always.
+        "random_seed": settings.reproducibility.random_seed,
+        "spacy_model": resolve_spacy_model(settings.preprocessing),
         "elapsed_seconds": round(time.time() - t_total, 1),
     }
     (output_base / "run_summary.json").write_text(json.dumps(summary, indent=2))

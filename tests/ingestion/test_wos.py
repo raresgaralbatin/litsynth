@@ -10,6 +10,7 @@ import hashlib
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from litsynth.ingestion.base import Paper
 from litsynth.ingestion.wos import WoSLoader
@@ -211,7 +212,9 @@ class TestComputeRunId:
 
         assert wos_loader.compute_run_id(data_file, config_a) != wos_loader.compute_run_id(data_file, config_b)
 
-    def test_run_id_matches_expected_hash(self, wos_loader: WoSLoader, tmp_path: Path) -> None:
+    def test_run_id_matches_expected_hash(
+        self, wos_loader: WoSLoader, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """run_id mirrors DataLoader._digest_run_inputs exactly.
 
         Updated 2026-06-19: both stopword files are digested.
@@ -220,10 +223,18 @@ class TestComputeRunId:
         config/models/*.yaml (canonical JSON) are digested too, so that a
         model-parameter change can never overwrite an existing run
         directory. This test spells the contract out in full on purpose.
+        Updated 2026-12-10: seed 42 with the configured spaCy model installed
+        (the setup of the reported runs) adds nothing; see TestRunIdSeedAndModel.
         """
         import json
 
         import yaml
+
+        # Pin "configured model installed" so the result does not depend on
+        # which spaCy models this machine has.
+        monkeypatch.setattr(
+            "litsynth.ingestion.base.resolve_spacy_model", lambda prep: prep.spacy_model
+        )
 
         data_file = tmp_path / "data.xls"
         config_file = tmp_path / "wos.yaml"
@@ -272,3 +283,91 @@ class TestComputeRunId:
         # a comment-only edit must NOT change the id (canonical JSON of the values)
         (mdir / "bertopic.yaml").write_text("# comment\nhdbscan:\n  min_cluster_size: 20\n", encoding="utf-8")
         assert wos_loader.compute_run_id(data_file, config_file) == rid_b
+
+
+class TestRunIdSeedAndModel:
+    """The seed and a spaCy fallback enter run_id only when they differ from the
+    setup of the reported runs (seed 42, configured model installed), so the
+    reported identifiers stay valid (2026-12-10)."""
+
+    @pytest.fixture
+    def files(self, tmp_path: Path) -> tuple[Path, Path]:
+        """A data file and a source config to hash."""
+        data_file = tmp_path / "data.xls"
+        config_file = tmp_path / "wos.yaml"
+        data_file.write_bytes(b"d")
+        config_file.write_bytes(b"c")
+        return data_file, config_file
+
+    @pytest.fixture
+    def configured_model_installed(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Pretend spacy_model is installed, whatever this machine has."""
+        monkeypatch.setattr(
+            "litsynth.ingestion.base.resolve_spacy_model", lambda prep: prep.spacy_model
+        )
+
+    @pytest.mark.usefixtures("configured_model_installed")
+    def test_seed_42_adds_nothing(
+        self, wos_loader: WoSLoader, files: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Seed 42 hashes exactly like a digest without a seed part."""
+        rid_42 = wos_loader.compute_run_id(*files)
+        monkeypatch.setattr("litsynth.ingestion.base._REPORTED_RUNS_SEED", 7)
+        monkeypatch.setattr(wos_loader.settings.reproducibility, "random_seed", 7)
+        # With the baseline moved to 7, seed 7 must hash like seed 42 did.
+        assert wos_loader.compute_run_id(*files) == rid_42
+
+    @pytest.mark.usefixtures("configured_model_installed")
+    def test_other_seed_changes_run_id(
+        self, wos_loader: WoSLoader, files: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A different seed gets its own run directory."""
+        rid_42 = wos_loader.compute_run_id(*files)
+        monkeypatch.setattr(wos_loader.settings.reproducibility, "random_seed", 7)
+        rid_7 = wos_loader.compute_run_id(*files)
+        monkeypatch.setattr(wos_loader.settings.reproducibility, "random_seed", 8)
+        assert len({rid_42, rid_7, wos_loader.compute_run_id(*files)}) == 3
+
+    def test_spacy_fallback_changes_run_id(
+        self, wos_loader: WoSLoader, files: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A run that would load a fallback model is a different run."""
+        target = "litsynth.ingestion.base.resolve_spacy_model"
+        monkeypatch.setattr(target, lambda prep: prep.spacy_model)
+        rid_configured = wos_loader.compute_run_id(*files)
+        monkeypatch.setattr(target, lambda prep: prep.spacy_fallback_models[0])
+        rid_fallback = wos_loader.compute_run_id(*files)
+        monkeypatch.setattr(target, lambda prep: None)
+        rid_none = wos_loader.compute_run_id(*files)
+        assert rid_fallback != rid_configured
+        # No model installed: nothing to record, the run fails when it loads one.
+        assert rid_none == rid_configured
+
+
+class TestResolveSpacyModel:
+    """litsynth.config.resolve_spacy_model picks the first installed candidate."""
+
+    def test_order_and_none(self, wos_loader: WoSLoader, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Configured model first, then fallbacks in order; None when nothing is installed."""
+        import importlib.util
+
+        from litsynth.config import resolve_spacy_model
+
+        prep = wos_loader.settings.preprocessing
+        installed: set[str] = set()
+        monkeypatch.setattr(
+            importlib.util, "find_spec", lambda name: object() if name in installed else None
+        )
+        assert resolve_spacy_model(prep) is None
+        installed.update(prep.spacy_fallback_models[1:])
+        assert resolve_spacy_model(prep) == prep.spacy_fallback_models[1]
+        installed.add(prep.spacy_model)
+        assert resolve_spacy_model(prep) == prep.spacy_model
+
+    def test_model_directory(self, wos_loader: WoSLoader, tmp_path: Path, monkeypatch) -> None:
+        """A model directory counts as installed, as spacy.load accepts one."""
+        from litsynth.config import resolve_spacy_model
+
+        prep = wos_loader.settings.preprocessing
+        monkeypatch.setattr(prep, "spacy_model", str(tmp_path))
+        assert resolve_spacy_model(prep) == str(tmp_path)

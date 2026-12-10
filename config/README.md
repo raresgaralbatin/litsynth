@@ -35,18 +35,17 @@ A run id is a digest of the corpus and of these inputs
 | `stopwords/<study>/*.txt` | raw bytes | **changes the run id** |
 | preprocessing section of `<study>.yaml` | parsed values | no effect |
 | `models/<study>/*.yaml` | parsed values | no effect |
+| `random_seed` in `<study>.yaml` | its value, only if not 42 | no effect |
 
 All other files (temporal, diachronic, evaluation, experiments, RAG, LLM,
 curation, bibliometrics) do not enter the run id: they configure steps that read
 a finished run, or steps before and beside it.
 
-**Known gap:** `reproducibility.random_seed` in `<study>.yaml` is used by the
-co-occurrence and BERTopic tracks but is not part of the run id, and neither is
-the spaCy model actually loaded when `spacy_model` is missing and a fallback is
-used. A run with another seed therefore maps to the same directory, where the
-pipeline finds the existing outputs and skips. Until the digest covers them,
-change the seed only together with an input that is hashed, or run into a
-separate checkout.
+`reproducibility.random_seed` in `<study>.yaml` (used by UMAP in BERTopic, the
+NMF, LDA and LSA initialisation and Leiden) enters the run id when it is not 42,
+the seed of the reported runs. The spaCy model enters it when `spacy_model` is
+not installed and a model from `spacy_fallback_models` is loaded instead. Both
+rules leave the reported run ids unchanged.
 
 The headers of the stop lists still name the paths these files had when they
 were built (`scripts/build_stopwords.py`, `src/preprocessing/…`). They are left
