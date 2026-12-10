@@ -44,6 +44,7 @@ lib/
 # Local tooling (editor, code-navigation graphs, coding agents)
 # ---------------------------------------------------------------------------
 .claude/
+/CLAUDE.md
 .code-review-graph/
 .code-review-graphignore
 .mcp.json
