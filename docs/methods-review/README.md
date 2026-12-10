@@ -4,7 +4,9 @@ This folder records the methods review that takes litsynth from the project-stud
 (tag `v0.2-pre-review`) to a published v1.0. Every method step, from corpus curation to
 Q&A, must be shown to be purposeful, the best of a pre-registered set of candidates,
 validated, and fully tested. The goal is a tool paper and then a methods paper, possibly
-with a domain expert and a second rater.
+with a domain expert and a second rater. Since the strategy review of 2026-12-10
+(`strategy/`), the review also builds what makes the tool worth using: uncertainty,
+provenance and reports as outputs, an open-data path, and interfaces for agents.
 
 **Every session reads this file and its stage file first.** The ledger, not a chat
 transcript, carries the state from one session to the next.
@@ -13,6 +15,7 @@ transcript, carries the state from one session to the next.
 |---|---|
 | `README.md` | This protocol (decision rules, statistics, validation kit, stage order, playbook) |
 | `inventory/` | The cold-read inventories and the programme critique of 2026-12-10, verbatim |
+| `strategy/` | Strategy review of 2026-12-10: decision memo (`README.md`), report, seven research notes |
 | `stages/Sx.md` | Per stage: findings, method cards in scope, pre-registration, evidence, decisions, review, sign-off |
 | `literature/README.md` | Literature list with status; `literature/notes/<ID>.md` holds one reading note per paper |
 | `REFERENCES.md` | Verified citations only; nothing is cited from memory |
@@ -24,7 +27,7 @@ transcript, carries the state from one session to the next.
 
 1. The tool comes first, then a paper. The review is held to the methods-paper bar.
 2. **One full pass.** Each stage is taken to full depth (correctness and best-option
-   comparison) before the next starts. The tool is released at the end (S12).
+   comparison) before the next starts. The tool is released at the end (S12b); public pre-releases come earlier (SR).
 3. Better methods may change results, and new defaults get new run ids. The project-study
    runs `65fb1dd7b268` (flow) and `f8c3cb7fbe18` (wilden) stay reproducible from tag
    `project-study-final`.
@@ -33,6 +36,26 @@ transcript, carries the state from one session to the next.
 5. Validation uses artificial designs (V1–V12 below), with a domain expert as the flow
    domain expert. A colleague act as second rater. Wilden (2018) is the
    reproduction reference.
+6. Licence: MIT, agreed with Tobias (commit 12f470c). leidenalg and python-igraph are GPL
+   dependencies, imported, not bundled.
+7. Scope (session 2): the review also makes the tool valuable to researchers in many
+   fields and to AI agents, "bigger than bibliometrix and Leximancer, but transparent and
+   configurable". The resulting changes are proposed in `strategy/README.md` and take
+   effect with the user's sign-off on its decisions D1–D7.
+8. People: collaborators are approached when the user decides. Stages that need them
+   wait for that decision.
+
+## Product goals for v1.0 (proposed 2026-12-10, pending sign-off of D1)
+
+v1.0 is **validated** (the protocol below), **auditable** (every headline number has an
+interval, every map element links to its papers), **open-reproducible** (frozen OpenAlex
+inputs anyone can re-run; licensed corpora are verified, not shared), and
+**agent-readable** (JSON CLI, read-only MCP, `methods_manifest.json`). The six
+capabilities and the stages that build them are in `strategy/README.md`.
+
+**Output rule.** New output types (stability, provenance, reports) appear only under new
+run ids or in a separate derived folder, so the golden hashes in `baseline/` stay valid.
+Every stage after SC emits the output contracts that SC defines, as part of its gate.
 
 ## Decision protocol (every method step)
 
@@ -105,27 +128,38 @@ Fixes that change results are decided in their stage, through the protocol above
 abstracts.
 
 **Sealed confirmation corpus:** built in S1 from OpenAlex (a different field and focal
-work, defined by a keyword query). Its hash is logged and it is **opened only in S12**.
+work, defined by a keyword query). Its hash is logged and it is **opened only in S12b**.
 Headline claims rest on it plus V1, because flow, wilden and flow-open are all in-sample.
 
 ## Stage order
 
+Revised 2026-12-10 by the strategy review (pending sign-off of D1–D7 in
+`strategy/README.md`; bold rows are new). Each stage file has a section "Added by the
+strategy review" with its share of the new scope.
+
 | # | Stage | Sessions | People |
 |---|---|---|---|
-| S0 | Setup, environment, baseline, ledger, licence, literature intake | 1–2 | Tobias (licence) |
-| S1 | Data: retrieval, curation, ingestion, OpenAlex, sealed corpus | 3 | The domain expert: borderline sample |
-| S2a | Preprocessing: defects, parse cache, harness | 1 | — |
-| S3 | Yardstick, statistics, validation kit V1–V7, LLM judge | 3–4 | The domain expert + 2nd rater: calibration |
+| S0 | Setup, environment, baseline, ledger, licence, literature intake | 1–2 (done) | Tobias (licence) |
+| **S0b** | **Go public: history audit, public repository, CI, community files, AGENTS.md, pre-release 0.3** | **1** | — |
+| S1 | Data: retrieval, curation, ingestion, OpenAlex (identifier-first schema, frozen inputs, coverage report, corpus recipes, wilden-open), sealed corpus | 4 | The domain expert: borderline sample |
+| S2a | Preprocessing: defects, parse cache with sentence offsets, harness | 1 | — |
+| S3 | Yardstick, statistics, uncertainty conventions, validation kit V1–V7, LLM judge | 3–4 | The domain expert + 2nd rater: calibration |
+| **SC** | **Output contracts: JSON Schemas for manifest, provenance, uncertainty and CLI envelope; reporting-guideline field map; export formats** | **1–2** | — |
 | S2b | Preprocessing decisions (multiverse, judged with S3) | 1–2 | — |
-| S4 | Track A: co-occurrence | 2–3 | — |
-| S5 | Track C: NMF / LDA / LSA | 1–2 | — |
-| S6 | Track B: BERTopic and alternatives | 3 | — |
-| S9 | Bibliometrics (before S7, which needs its clusters) | 3–4 | Tobias informed |
-| S7 | Cross-method synthesis, external evidence, replication and analysis scripts | 1–2 | The domain expert + 2nd rater: blind topic review |
-| S8 | Temporal and diachronic | 2 | The domain expert: drift plausibility |
-| S10 | LLM layer (Track D, labels, narratives) | 1–2 | The domain expert: coding sample |
-| S11 | RAG / Q&A | 1–2 | The domain expert: query set |
-| S12 | Joint robustness, v1.0 runs, sealed corpus, docs, release, paper outline | 3 | — |
+| S4 | Track A: co-occurrence (+ stability, sentence provenance, exports) | 2–3 | — |
+| S5 | Track C: NMF / LDA / LSA (+ stability, provenance) | 1–2 | — |
+| S6 | Track B: BERTopic and encoders (alternative models deferred, D4) | 2–3 | — |
+| S9 | Bibliometrics (before S7, which needs its clusters; + cross-criterion relatedness, stability, exports) | 3–4 | Tobias informed |
+| S7 | Cross-method synthesis, text–citation crosswalk, open-vs-licensed agreement, replication and analysis scripts | 1–2 | The domain expert + 2nd rater: blind topic review |
+| S8 | Temporal and diachronic (+ usage-level change candidate, intervals) | 2 | The domain expert: drift plausibility |
+| S10 | LLM layer as a logged annotation layer (Track D, labels, narratives, AI-use disclosure) | 1–2 | The domain expert: coding sample |
+| S11 | RAG / Q&A (+ citation resolution check, retrieval for MCP) | 1–2 | The domain expert: query set |
+| **S12a** | **Interfaces: JSON CLI, Python API, read-only MCP, `litsynth report`, exports, licence-aware bundles, run explorer, hosted demo, orchestration** | **2** | — |
+| **S12b** | **Release: joint robustness as a specification curve, sealed corpus, v1.0 runs, open-data tutorial, release criteria, JOSS/pyOpenSci, paper outline** | **3** | 2nd rater: GLOBAL check |
+| **SR** | **Release track, alongside: pre-releases after S1, S6 and S9; pilot users; changelog** | **—** | pilot users, when the user decides |
+| **ET** | **Extensions after v1.0 (E1–E9), each through the protocol and a local gold set** | **—** | The domain expert (E2), when the user decides |
+
+Total about 35–40 sessions (30–34 before the strategy review).
 
 ## Session playbook
 
@@ -161,13 +195,35 @@ Headline claims rest on it plus V1, because flow, wilden and flow-open are all i
 - The review agent's objections are answered in the stage file.
 - The user has signed off.
 
-## Release criteria (S12)
+## Release criteria (S12b)
 
-- V12 kills ≥ 80% of mutants in the pure-math functions.
-- CI passes on GitHub.
-- The v1.0 runs reproduce from a clean clone (flow-open and the sealed corpus from open
-  data; flow and wilden with the Scopus exports), and their run ids are pinned in tests.
-- The judge's and the raters' α are reported.
-- No stale config comment remains.
-- An agent can answer "which methods, which settings, how stable" from a run's
-  `methods_manifest.json` alone.
+Revised 2026-12-10 (strategy report, release-criteria table; pending sign-off of D1).
+
+1. Every in-scope `register.yaml` entry is decided, with a complete card, all applicable
+   test tiers and verified citations.
+2. V12 kills ≥ 80% of mutants in the pure-math functions.
+3. The judge's and the raters' α are reported.
+4. flow-open, wilden-open and the sealed corpus rebuild from frozen OpenAlex JSON on clean
+   Linux and macOS clones; their run ids are pinned in tests.
+5. flow and wilden re-run from the Scopus exports; their DOI lists (not EIDs) are
+   published; the open-vs-licensed agreement report is published.
+6. Every headline output carries the contract's uncertainty fields, or a documented
+   reason why it is exact.
+7. Every map element resolves to its papers through the provenance records, and Track A
+   concepts to sentence offsets.
+8. `litsynth report` yields a methods paragraph, GLOBAL and BIBLIO checklists, an AI-use
+   disclosure and a data statement; the second rater can locate every GLOBAL methods
+   item from it.
+9. Every CLI command's `--json` output validates against the published schemas; the
+   read-only MCP server passes a scripted agent task suite; an agent answers "which
+   methods, which settings, how stable" from `methods_manifest.json` alone.
+10. The shareable bundle contains no licence-restricted field.
+11. `pip install litsynth` works on Linux and macOS with Python 3.12 and 3.13; CI is green
+    on GitHub; Zenodo DOI; CITATION.cff.
+12. Every LLM output is logged with model id, prompt hash and output hash; a cost estimate
+    precedes every Batch submission; no LLM output enters a deterministic run id.
+13. At least six months of public history at JOSS submission; CONTRIBUTING, governance
+    statement, AI-assistance disclosure and CRediT list in place.
+14. The open-data tutorial runs end to end, and the hosted demo serves a precomputed open
+    run.
+15. No stale config comment remains.

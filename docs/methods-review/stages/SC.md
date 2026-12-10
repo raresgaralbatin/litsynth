@@ -1,0 +1,69 @@
+# SC: Output contracts
+
+Status: proposed by the strategy review (2026-12-10); runs after S3 and before S2b once
+D1 in `../strategy/README.md` is signed off. It changes no result. It defines what every
+later stage must emit, so that uncertainty, provenance and reports are built into the
+tracks rather than retrofitted in S12.
+
+**Why here.** The uncertainty fields must follow the statistical conventions S3 fixes,
+and every method stage after SC emits the contracts as part of its gate. If the fields
+were defined in S12, every track built in S4–S11 would have to be reopened (strategy
+report, section "Retrofitting contracts in S12 would reopen every track").
+
+## Findings to verify and decide
+
+- **Four JSON Schemas**, versioned and published with the package:
+  1. **`methods_manifest.json`** per run: register snapshot, parameters with their
+     sources, library and model revisions, seeds, stability summary, limitations, and
+     the reporting fields below. The S3 experiment-harness manifest is a superset of
+     this format, so there is only one.
+  2. **Provenance records:** map element (concept, community, topic, cluster, path,
+     table cell) → paper ids → sentence offsets where the text allows it (offsets from
+     the S2a parse cache).
+  3. **Uncertainty fields:** value, interval, method, number of draws, resampling unit,
+     seed list. Conventions from S3: subsampling without replacement for text; the
+     resampling of citation networks is decided in S9.
+  4. **CLI envelope** for `--json`: run id, status, output paths, warnings, cost (LLM
+     features), schema version.
+- **Register fields the reports need:** formula, citation, limitations, uncertainty
+  method and default per register entry (`../../methods/register.yaml`).
+- **Reporting-guideline map:** every item of GLOBAL (28 items), BIBLIO (20 items),
+  PRISMA-S and the joint Cochrane–Campbell–JBI–CEE statement on AI points to the manifest
+  field that answers it. Items that need the author's input are flagged, never invented.
+  The search query and export date become curation-config fields (GLOBAL 3.5–3.6,
+  PRISMA-S); S1 adds them.
+- **Export formats:** VOSviewer map/network JSON, GEXF/GraphML, Pajek, tidy CSV,
+  BibTeX/RIS of the corpus. Bibliographic exports are written from the source data to
+  disk, never re-typed by a model.
+- **Licence tags:** the field-level tags from S1 decide what a shareable bundle may
+  contain.
+- **Output rule.** New output types appear only under new run ids (methods version ≥ 1)
+  or in a separate derived folder; the golden hashes of the reported runs stay valid.
+- **Tests:** schema validation in CI; a hand-computable fixture run (V1-style toy corpus)
+  whose manifest, provenance and uncertainty files are checked field by field.
+
+## Method cards in scope
+<!-- contracts.output_schemas, contracts.reporting_map, uncertainty.element_stability,
+provenance.element_links, pipeline.methods_manifest, exports.formats. -->
+
+## Literature for this stage
+<!-- L1209 GLOBAL, L1210 BIBLIO, L1211 joint statement on AI, L108 PRISMA-S, L1213 tool
+design guidance for agents. -->
+
+## Pre-registration
+<!-- Not applicable unless a schema choice is settled by an experiment. -->
+
+## Evidence
+<!-- Schema files, fixture run, guideline map. -->
+
+## Decisions
+<!-- Per contract: fields, versioning, what is required and what is optional. -->
+
+## Defect fixes (result-neutral)
+<!-- Fixes that leave results at the reported settings unchanged, each with its test. -->
+
+## Adversarial review
+<!-- The stage-end review agent's objections and the answers. -->
+
+## Sign-off
+<!-- Date, what was signed off, by whom. -->

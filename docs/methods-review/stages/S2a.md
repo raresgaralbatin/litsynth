@@ -29,6 +29,12 @@ file:line references refer to tag v0.2-pre-review and are re-verified when the s
     what makes the S2b multiverse affordable.
   - Add real-spaCy tests under `requires_model`.
 
+### Added by the strategy review (2026-12-10, pending sign-off)
+
+Source: `../strategy/README.md` and the strategy report's programme table.
+
+- **The parse cache stores token and sentence character offsets.** Sentence-level
+  provenance (concept → sentences) then costs no extra parsing.
 
 ## Method cards in scope
 <!-- One line per register.yaml id: id | card file | status (draft / decided). -->

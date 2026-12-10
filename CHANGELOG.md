@@ -13,6 +13,10 @@ reported run ids unchanged.
 - The BERTopic embedding cache is reused only for the configured model at its
   pinned commit.
 - Method register `docs/methods/register.yaml`, checked by `tests/test_methods.py`.
+- Strategy review (`docs/methods-review/strategy/`): positioning, v1.0 capabilities
+  and a revised stage order with new stages S0b (go public), SC (output contracts),
+  S12a (interfaces) and S12b (release), proposed for sign-off. The register gains the
+  corresponding steps.
 
 ## 0.2.0 (unreleased): one package for both halves
 

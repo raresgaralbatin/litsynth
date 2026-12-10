@@ -175,6 +175,36 @@ section/page locator>
 | L1207 | S12 | MacIver et al. (2019). Hypothesis: A new approach to property-based testing. *The Journal of Open Source Software* | doi:10.21105/joss.01891 | ✓ on disk |
 | L1208 | S12 | JOSS review criteria, https://joss.readthedocs.io/en/latest/review_criteria.html (web page) | — | web |
 
+### Added by the strategy review (2026-12-10, pending sign-off)
+
+These come from the strategy research notes (`../strategy/research_notes/`) and are **not
+yet resolved** against OpenAlex or arXiv. S0b resolves them, fetches the open ones and
+lists the rest under "To supply". Titles in brackets are descriptions, not verified
+titles.
+
+| ID | Stage | Work | Identifier | Status |
+|---|---|---|---|---|
+| L109 | S1 | [Data-quality review of OpenAlex, 2025] | arXiv:2512.16434 | to resolve |
+| L110 | S1 | [CWTS Leiden Ranking Open Edition: methodology, 2025] (web) | leidenmadtrics.nl | web |
+| L617 | S6 | Huang et al. (2022). [Evaluation of dimension-reduction methods for visualisation] | PMC9296444 | to resolve |
+| L813 | S8 | Cassotti et al. (2023). XL-LEXEME. *ACL* (short) | aclanthology 2023.acl-short.135 | to resolve |
+| L915 | S9 | Ahlgren et al. (2020). [Enhanced direct citation vs other relatedness measures, PubMed] *QSS* | — | to resolve |
+| L916 | S7, S9 | Xie & Waltman (2025). [Topic-model vs citation-based partitions] | arXiv:2309.06160 | to resolve |
+| L917 | S9 | Gläser, Glänzel & Scharnhorst (2017). [Same data, different results?] *Scientometrics* 111 | — | to resolve |
+| L918 | S9 | [CWTS cluster stability by resampling; a citable source to be found in S9] | — | to resolve |
+| L1005 | S10 | Kataoka et al. (2025). [Data extraction for systematic reviews with GPT-4o and o3] *Research Synthesis Methods* | — | to resolve |
+| L1006 | S10 | Gartlehner et al. (2025). [LLM-assisted data extraction] *Annals of Internal Medicine* | — | to resolve |
+| L1107 | S11 | Asai et al. OpenScholar (arXiv 2024; *Nature* 2026) | arXiv:2411.14199 | to resolve |
+| L1108 | S11 | [Deterministic citation checking for LLM outputs, 2026] | arXiv:2604.03173 | to resolve |
+| L1209 | SC | [GLOBAL reporting guideline for bibliometric analyses, 2026] | arXiv:2610.38748 | to resolve |
+| L1210 | SC | Montazeri et al. (2023). [BIBLIO, preliminary reporting guideline] *Systematic Reviews* | — | to resolve |
+| L1211 | SC | [Joint Cochrane–Campbell–JBI–CEE position statement on AI in evidence synthesis, 2025] | PMC12594113 | to resolve |
+| L1212 | SC | [RAISE: responsible AI in evidence synthesis, 2025] | — | to resolve |
+| L1213 | SC, S12a | Anthropic. [Writing effective tools for agents] (web) | anthropic.com/engineering | web |
+| L1214 | S0b, S12b | JOSS (2026). [Preparing JOSS for a generative AI future] (blog, 5 Jan 2026) | blog.joss.theoj.org | web |
+| L1215 | S12b | Malviya Thakur et al. (2026). [Sustainability of scientific open-source projects] (optional) | arXiv:2606.20966 | to resolve |
+| L1216 | S12a | Howison & Bullard (2016). [Software in the scientific literature] *JASIST* 67(9) (optional) | — | to resolve |
+
 ## To supply
 
 Save each as `docs/reference/methods/<ID>.pdf` (via TUM access). On 2026-12-10 the user

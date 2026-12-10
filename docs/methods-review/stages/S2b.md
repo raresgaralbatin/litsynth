@@ -15,6 +15,14 @@ S3 yardstick on downstream recovery and stability for each track. Decisions:
 - **an algorithmic, corpus-general stop-list procedure**, plus a shipped "academic genre"
   resource replacing the hand-made lists.
 
+### Added by the strategy review (2026-12-10, pending sign-off)
+
+Source: `../strategy/README.md` and the strategy report's programme table.
+
+- **Emits its manifest fragment** under the SC contract.
+- **Own NPMI phrase scorer as a candidate** (D7), against gensim Phrases.
+- **The algorithmic, corpus-general stop-list procedure is a v1.0 must-have.**
+  Hand-made stop and keep lists cannot serve any researcher's corpus.
 
 ## Method cards in scope
 <!-- One line per register.yaml id: id | card file | status (draft / decided). -->

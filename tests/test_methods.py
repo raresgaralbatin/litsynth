@@ -17,8 +17,11 @@ from litsynth.paths import PROJECT_ROOT
 
 REGISTER = PROJECT_ROOT / "docs" / "methods" / "register.yaml"
 INVENTORY = PROJECT_ROOT / "docs" / "methods-review" / "inventory"
-STAGES = {"S0", "S1", "S2a", "S2b", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10",
-          "S11", "S12"}
+STAGE_FILES = PROJECT_ROOT / "docs" / "methods-review" / "stages"
+# Stage order revised by the strategy review (docs/methods-review/strategy/README.md):
+# S0b and SC are new, S12 split into S12a (interfaces) and S12b (release).
+STAGES = {"S0", "S0b", "S1", "S2a", "S2b", "S3", "SC", "S4", "S5", "S6", "S7", "S8", "S9",
+          "S10", "S11", "S12a", "S12b"}
 STATUSES = {"inventoried", "carded", "pre-registered", "decided"}
 DECISIONS = {None, "keep", "change-default", "option", "remove"}
 
@@ -58,6 +61,12 @@ def test_fields_take_allowed_values(entries: list[dict]) -> None:
             assert e["status"] == "decided", f"{e['id']}: decision without status 'decided'"
         if e["card"] is not None:
             assert (PROJECT_ROOT / e["card"]).is_file(), f"{e['id']}: missing card {e['card']}"
+
+
+def test_every_stage_has_a_stage_file(entries: list[dict]) -> None:
+    """A register entry's stage must name a ledger file, so a renamed stage leaves no orphans."""
+    missing = sorted({e["stage"] for e in entries if not (STAGE_FILES / f"{e['stage']}.md").is_file()})
+    assert missing == []
 
 
 def test_named_paths_exist(entries: list[dict]) -> None:
