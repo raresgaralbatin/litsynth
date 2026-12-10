@@ -16,8 +16,9 @@ install:  ## Create .venv with the locked environment and install litsynth (edit
 	$(PYTHON) -m venv $(VENV)
 	$(BIN)/pip install -r requirements/lock.txt
 	$(BIN)/pip install --no-deps -e .
-	@# macOS: Python 3.12 skips .pth files that carry the "hidden" flag, which
-	@# files under ~/Documents can acquire; without the .pth litsynth is not importable.
+	@# macOS: Python 3.12 skips .pth files that carry the "hidden" flag; without the
+	@# .pth litsynth is not importable. iCloud Drive re-sets the flag on files in dot
+	@# folders it syncs, so there keep .venv outside iCloud (docs/getting-started.md).
 	@if [ "$$(uname)" = Darwin ]; then chflags nohidden $(VENV)/lib/python3.*/site-packages/*.pth; fi
 
 models:  ## Download the Hugging Face models named in config/

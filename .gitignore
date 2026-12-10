@@ -20,7 +20,7 @@ build/
 dist/
 
 # Virtual environments and secrets
-.venv/
+.venv
 .venv-*/
 .venv[0-9]*/
 venv/
@@ -45,8 +45,12 @@ lib/
 # ---------------------------------------------------------------------------
 .claude/
 .code-review-graph/
+.code-review-graphignore
+.mcp.json
+.claudeignore
 graphify-out/
 .graphify_cache/
+.graphifyignore
 tags
 .DS_Store
 .vscode/

@@ -20,13 +20,20 @@ repository it is installed from (`src/litsynth/paths.py`). To point it at
 another project directory, set `LITSYNTH_ROOT`.
 
 **macOS, `ModuleNotFoundError: No module named 'litsynth'` after the install.**
-Python 3.12 skips `.pth` files that carry the macOS "hidden" flag, and files
-created under `~/Documents` (for example by iCloud Drive) can get that flag.
-Clear it:
+Python 3.12 skips `.pth` files that carry the macOS "hidden" flag, and the
+editable install is such a file. When the repository is in a folder that
+iCloud Drive syncs (Desktop and Documents, if that option is on), iCloud sets
+the flag on every file inside a folder whose name starts with a dot, such as
+`.venv`, and sets it again a few seconds after it is cleared. Keep the
+environment outside iCloud and link it into the repository:
 
 ```bash
-chflags nohidden .venv/lib/python3.12/site-packages/*.pth
+python3.12 -m venv ~/.venvs/litsynth && ln -s ~/.venvs/litsynth .venv
 ```
+
+(An existing `.venv` can be moved there with `mv .venv ~/.venvs/litsynth`
+before the `ln -s`.) Outside iCloud, a flag left by a copied file can be
+cleared once with `chflags nohidden .venv/lib/python3.12/site-packages/*.pth`.
 
 ## 2. Download the embedding models
 
@@ -116,7 +123,7 @@ reported run ids ([reproducing.md](reproducing.md)).
 
 | Symptom | Fix |
 |---|---|
-| `No module named 'litsynth'` on macOS | Clear the hidden flag of the `.pth` files (section 1). |
+| `No module named 'litsynth'` on macOS | The `.pth` file is hidden; keep `.venv` outside iCloud Drive (section 1). |
 | Log warning that `en_core_web_lg` is not installed | The run falls back to a smaller spaCy model and will not reproduce the reported results. The spaCy models come with `requirements/lock.txt`; install from the lock, not from `pyproject.toml` alone. |
 | A test or the dashboard reports a missing Hugging Face model | `litsynth models download` |
 | `litsynth ask` returns `[MOCK SYNTHESIS]` | Pass `--llm` and set the API key in `.env`. |
