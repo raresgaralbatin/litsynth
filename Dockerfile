@@ -40,7 +40,7 @@ RUN pip install --upgrade pip wheel && pip install -r /tmp/lock.txt
 # Editable install at the same path the runtime stage uses: litsynth finds
 # config/ and data/ relative to its source tree (src/litsynth/paths.py).
 WORKDIR /app
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN pip install --no-deps -e .
 
@@ -68,7 +68,7 @@ RUN groupadd --gid 1000 litsynth \
 
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
-COPY --chown=litsynth:litsynth pyproject.toml README.md ./
+COPY --chown=litsynth:litsynth pyproject.toml README.md LICENSE ./
 COPY --chown=litsynth:litsynth src ./src
 COPY --chown=litsynth:litsynth config ./config
 COPY --chown=litsynth:litsynth .streamlit ./.streamlit

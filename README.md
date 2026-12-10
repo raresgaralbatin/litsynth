@@ -128,5 +128,10 @@ See [CITATION.cff](CITATION.cff). The methods build on:
 
 ## License
 
-No license has been chosen yet, so all rights are reserved for now. An open
-license will be added once both authors have agreed on it.
+MIT ([LICENSE](LICENSE)), agreed by both authors in December 2026.
+
+Two dependencies are licensed under the GNU GPL: `leidenalg` (GPL-3.0-or-later) and
+`python-igraph` (GPL-2.0-or-later). litsynth imports them but does not include
+them, so its own code stays MIT. Whoever redistributes litsynth together with
+those packages, for example as a Docker image, must also meet the GPL-3.0 terms
+for that combined distribution.

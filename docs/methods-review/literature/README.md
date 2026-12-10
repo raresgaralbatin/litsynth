@@ -58,18 +58,18 @@ section/page locator>
 | L103 | S1 | Priem et al. (2022). OpenAlex: A fully-open index of scholarly works, authors, venues, institutions, and concepts. *arXiv* | doi:10.48550/arxiv.2205.01833 | ✓ on disk |
 | L104 | S1 | Olensky et al. (2015). Evaluation of the citation matching algorithms of CWTS and i FQ in comparison to the W eb of science. *Journal of the Association for Information Science and Technology* | doi:10.1002/asi.23590 | ✓ on disk |
 | L105 | S1 | Tkaczyk et al. (2018). Machine Learning vs. Rules and Out-of-the-Box vs. Retrained: An Evaluation of Open-Source Bibliographic Reference and Citation Parsers. *ACM/IEEE Joint Conference on Digital Libraries* | doi:10.1145/3197026.3197048 | ✓ on disk |
-| L106 | S1 | Elmagarmid et al. (2006). Duplicate Record Detection: A Survey. *IEEE Transactions on Knowledge and Data Engineering* | doi:10.1109/tkde.2007.250581 | **you supply** |
-| L107 | S1 | Page et al. (2021). The PRISMA 2020 statement: An updated guideline for reporting systematic reviews. *BMJ 372:n71 (also reprinted in other journals)* | doi:10.1136/bmj.n71 | **you supply** |
+| L106 | S1 | Elmagarmid et al. (2006). Duplicate Record Detection: A Survey. *IEEE Transactions on Knowledge and Data Engineering* | doi:10.1109/tkde.2007.250581 | ✓ on disk |
+| L107 | S1 | Page et al. (2021). The PRISMA 2020 statement: An updated guideline for reporting systematic reviews. *BMJ 372:n71 (also reprinted in other journals)* | doi:10.1136/bmj.n71 | ✓ on disk |
 | L108 | S1 | Rethlefsen et al. (2021). PRISMA-S: an extension to the PRISMA Statement for Reporting Literature Searches in Systematic Reviews. *Systematic Reviews* | doi:10.1186/s13643-020-01542-z | ✓ on disk |
 | L201 | S2 | Denny & Spirling (2018). Text Preprocessing For Unsupervised Learning: Why It Matters, When It Misleads, And What To Do About It. *Political Analysis* | doi:10.1017/pan.2017.44 | **you supply** |
 | L202 | S2 | Schofield & Mimno (2016). Comparing Apples to Apple: The Effects of Stemmers on Topic Models. *Transactions of the Association for Computational Linguistics* | doi:10.1162/tacl_a_00099 | ✓ on disk |
 | L203 | S2 | Schofield et al. (2017). Pulling Out the Stops: Rethinking Stopword Removal for Topic Models. *Conference of the European Chapter of the Association for Computational Linguistics* | doi:10.18653/v1/e17-2069 | ✓ on disk |
-| L204 | S2 | Maier et al. (2018). Applying LDA Topic Modeling in Communication Research: Toward a Valid and Reliable Methodology. *Communication Methods and Measures* | doi:10.1080/19312458.2018.1430754 | **you supply** |
+| L204 | S2 | Maier et al. (2018). Applying LDA Topic Modeling in Communication Research: Toward a Valid and Reliable Methodology. *Communication Methods and Measures* | doi:10.1080/19312458.2018.1430754 | ✓ on disk |
 | L205 | S2 | Bouma (2009). Normalized (pointwise) mutual information in collocation extraction. *?* |  | ✓ on disk |
 | L206 | S2 | Hannigan et al. (2019). Topic Modeling in Management Research: Rendering New Theory from Textual Data. *Academy of Management Annals* | doi:10.5465/annals.2017.0099 | ✓ on disk |
 | L301 | S3 | Newman et al. (2010). Automatic evaluation of topic coherence. *NAACL-HLT 2010, pp. 100–108* |  | ✓ on disk |
 | L302 | S3 | Lau et al. (2014). Machine Reading Tea Leaves: Automatically Evaluating Topic Coherence and Topic Model Quality. *Conference of the European Chapter of the Association for Computational Linguistics* | doi:10.3115/v1/e14-1056 | ✓ on disk |
-| L303 | S3 | Röder et al. (2015). Exploring the Space of Topic Coherence Measures. *ACM International Conference on Web Search and Data Mining (WSDM)* | doi:10.1145/2684822.2685324 | **you supply** |
+| L303 | S3 | Röder et al. (2015). Exploring the Space of Topic Coherence Measures. *ACM International Conference on Web Search and Data Mining (WSDM)* | doi:10.1145/2684822.2685324 | ✓ on disk |
 | L304 | S3 | Hoyle et al. (2021). Is Automated Topic Model Evaluation Broken?: The Incoherence of Coherence. *neural information processing systems* | doi:10.48550/arxiv.2107.02173 | ✓ on disk |
 | L305 | S3 | Doogan & Buntine (2021). Topic Model or Topic Twaddle? Re-evaluating Semantic Interpretability Measures. *Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (NAACL-HLT)* | doi:10.18653/v1/2021.naacl-main.300 | ✓ on disk |
 | L306 | S3 | Stammbach et al. (2023). Revisiting Automated Topic Model Evaluation with Large Language Models. *Conference on Empirical Methods in Natural Language Processing (EMNLP)* | doi:10.18653/v1/2023.emnlp-main.581 | ✓ on disk |
@@ -80,18 +80,18 @@ section/page locator>
 | L311 | S3 | Bernhard-Harrer et al. (2025). Beyond standardization: a comprehensive review of topic modeling validation methods for computational social science research. *Political Science Research and Methods* | doi:10.1017/psrm.2025.10008 | ✓ on disk |
 | L312 | S3 | Chang et al. (2009). Reading Tea Leaves: How Humans Interpret Topic Models. *neural information processing systems* |  | ✓ on disk |
 | L313 | S3 | Greene et al. (2014). How Many Topics? Stability Analysis for Topic Models. *Lecture notes in computer science* | doi:10.1007/978-3-662-44848-9_32 | ✓ on disk |
-| L314 | S3 | Hennig (2006). Cluster-wise assessment of cluster stability. *Computational Statistics & Data Analysis* | doi:10.1016/j.csda.2006.11.025 | **you supply** |
+| L314 | S3 | Hennig (2006). Cluster-wise assessment of cluster stability. *Computational Statistics & Data Analysis* | doi:10.1016/j.csda.2006.11.025 | ✓ on disk |
 | L315 | S3 | Luxburg (2010). Clustering Stability: An Overview. *Foundations and Trends® in Machine Learning* | doi:10.1561/2200000008 | ✓ on disk |
 | L316 | S3 | Demšar (2006). Statistical Comparisons of Classifiers over Multiple Data Sets. *Journal of Machine Learning Research* |  | ✓ on disk |
 | L317 | S3 | Benavoli et al. (2016). Time for a change: a tutorial for comparing multiple classifiers through Bayesian analysis. *Journal of Machine Learning Research* | doi:10.48550/arxiv.1606.04316 | ✓ on disk |
 | L318 | S3 | Cawley & Talbot (2010). On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation. *Journal of Machine Learning Research* |  | ✓ on disk |
 | L319 | S3 | Bouthillier et al. (2021). Accounting for Variance in Machine Learning Benchmarks. *arXiv* | doi:10.48550/arxiv.2103.03098 | ✓ on disk |
-| L320 | S3 | Holm (1979). A Simple Sequentially Rejective Multiple Test Procedure. *Scandinavian Journal of Statistics* |  | optional |
-| L321 | S3 | Steegen et al. (2016). Increasing Transparency Through a Multiverse Analysis. *Perspectives on Psychological Science* | doi:10.1177/1745691616658637 | **you supply** |
+| L320 | S3 | Holm (1979). A Simple Sequentially Rejective Multiple Test Procedure. *Scandinavian Journal of Statistics* |  | ✓ on disk |
+| L321 | S3 | Steegen et al. (2016). Increasing Transparency Through a Multiverse Analysis. *Perspectives on Psychological Science* | doi:10.1177/1745691616658637 | ✓ on disk |
 | L322 | S3 | Simonsohn et al. (2020). Specification curve analysis. *Nature Human Behaviour* | doi:10.1038/s41562-020-0912-z | **you supply** |
-| L323 | S3 | Hayes & Krippendorff (2007). Answering the Call for a Standard Reliability Measure for Coding Data. *Communication Methods and Measures* | doi:10.1080/19312450709336664 | **you supply** |
+| L323 | S3 | Hayes & Krippendorff (2007). Answering the Call for a Standard Reliability Measure for Coding Data. *Communication Methods and Measures* | doi:10.1080/19312450709336664 | ✓ on disk |
 | L324 | S3 | Grimmer & Stewart (2013). Text as Data: The Promise and Pitfalls of Automatic Content Analysis Methods for Political Texts. *Political Analysis* | doi:10.1093/pan/mps028 | ✓ on disk |
-| L325 | S3 | Lakens (2017). Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses. *Social Psychological and Personality Science* | doi:10.1177/1948550617697177 | **you supply** |
+| L325 | S3 | Lakens (2017). Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses. *Social Psychological and Personality Science* | doi:10.1177/1948550617697177 | ✓ on disk |
 | L401 | S4 | Smith & Humphreys (2006). Evaluation of unsupervised semantic mapping of natural language with Leximancer concept mapping. *Behavior Research Methods* | doi:10.3758/bf03192778 | ✓ on disk |
 | L402 | S4 | Leximancer user guide, release 4.5 (manual; optional) | — | optional |
 | L403 | S4 | Levy et al. (2015). Improving Distributional Similarity with Lessons Learned from Word Embeddings. *Transactions of the Association for Computational Linguistics* | doi:10.1162/tacl_a_00134 | ✓ on disk |
@@ -106,11 +106,11 @@ section/page locator>
 | L412 | S4 | Serrano et al. (2009). Extracting the multiscale backbone of complex weighted networks. *Proceedings of the National Academy of Sciences* | doi:10.1073/pnas.0808904106 | ✓ on disk |
 | L413 | S4 | Lancichinetti et al. (2008). Benchmark graphs for testing community detection algorithms. *Physical Review E* | doi:10.1103/physreve.78.046110 | ✓ on disk |
 | L414 | S4 | Monti et al. (2003). Consensus Clustering: A Resampling-Based Method for Class Discovery and Visualization of Gene Expression Microarray Data. *Machine Learning* | doi:10.1023/a:1023949509487 | ✓ on disk |
-| L501 | S5 | O’Callaghan et al. (2015). An analysis of the coherence of descriptors in topic modeling. *Expert Systems with Applications* | doi:10.1016/j.eswa.2015.02.055 | **you supply** |
+| L501 | S5 | O’Callaghan et al. (2015). An analysis of the coherence of descriptors in topic modeling. *Expert Systems with Applications* | doi:10.1016/j.eswa.2015.02.055 | ✓ on disk |
 | L502 | S5 | Wallach et al. (2009). Rethinking LDA: Why Priors Matter. *neural information processing systems* |  | ✓ on disk |
 | L503 | S5 | Wallach et al. (2009). Evaluation methods for topic models. *International Conference on Machine Learning* | doi:10.1145/1553374.1553515 | ✓ on disk |
-| L504 | S5 | Griffiths & Steyvers (2004). Finding scientific topics. *Proceedings of the National Academy of Sciences* | doi:10.1073/pnas.0307752101 | **you supply** |
-| L505 | S5 | Brunet et al. (2004). Metagenes and molecular pattern discovery using matrix factorization. *Proceedings of the National Academy of Sciences* | doi:10.1073/pnas.0308531101 | **you supply** |
+| L504 | S5 | Griffiths & Steyvers (2004). Finding scientific topics. *Proceedings of the National Academy of Sciences* | doi:10.1073/pnas.0307752101 | ✓ on disk |
+| L505 | S5 | Brunet et al. (2004). Metagenes and molecular pattern discovery using matrix factorization. *Proceedings of the National Academy of Sciences* | doi:10.1073/pnas.0308531101 | ✓ on disk |
 | L506 | S5 | Févotte & Idier (2010). Algorithms for nonnegative matrix factorization with the beta-divergence. *arXiv* | doi:10.48550/arxiv.1010.1763 | ✓ on disk |
 | L507 | S5 | Agrawal et al. (2018). What is wrong with topic modeling? And how to fix it using search-based software engineering. *Information and Software Technology* | doi:10.1016/j.infsof.2018.02.005 | ✓ on disk |
 | L508 | S5 | Roberts et al. (2016). Navigating the Local Modes of Big Data: The Case of Topic Models. *Computational Social Science* | doi:10.1017/cbo9781316257340.004 | **you supply** |
@@ -122,7 +122,7 @@ section/page locator>
 | L606 | S6 | Brinner & Zarriess (2025). SemCSE: Semantic Contrastive Sentence Embeddings Using LLM-Generated Summaries For Scientific Abstracts. *arXiv:2507.13105* | arXiv:2507.13105 | ✓ on disk |
 | L607 | S6 | Wilinski & Färber (2026). SciEmbed: Citation-Context Supervision for Scientific Document Embeddings. *Findings of EMNLP 2026, pp. 43793–43819* | doi:10.18653/2026.findings-emnlp.2057 | ✓ on disk |
 | L608 | S6 | McInnes et al. (2018). UMAP: Uniform Manifold Approximation and Projection for Dimension Reduction. *arXiv* | doi:10.48550/arxiv.1802.03426 | ✓ on disk |
-| L609 | S6 | Campello et al. (2015). Hierarchical Density Estimates for Data Clustering, Visualization, and Outlier Detection. *ACM Transactions on Knowledge Discovery from Data* | doi:10.1145/2733381 | **you supply** |
+| L609 | S6 | Campello et al. (2015). Hierarchical Density Estimates for Data Clustering, Visualization, and Outlier Detection. *ACM Transactions on Knowledge Discovery from Data* | doi:10.1145/2733381 | ✓ on disk |
 | L610 | S6 | Malzer & Baum (2020). A Hybrid Approach To Hierarchical Density-based Cluster Selection. *IEEE International Conference on Multisensor Fusion and Integration for Intelligent Systems (MFI)* | doi:10.1109/mfi49285.2020.9235263 | ✓ on disk |
 | L611 | S6 | Chari & Pachter (2023). The specious art of single-cell genomics. *PLoS Computational Biology* | doi:10.1371/journal.pcbi.1011288 | ✓ on disk |
 | L612 | S6 | Zhang et al. (2022). Is Neural Topic Modelling Better than Clustering? An Empirical Study on Clustering with Contextual Embeddings for Topics. *Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (NAACL-HLT)* | doi:10.18653/v1/2022.naacl-main.285 | ✓ on disk |
@@ -138,24 +138,24 @@ section/page locator>
 | L806 | S7–S8 | Schlechtweg et al. (2020). SemEval-2020 Task 1: Unsupervised Lexical Semantic Change Detection. *International Workshop on Semantic Evaluation (SemEval)* | doi:10.18653/v1/2020.semeval-1.1 | ✓ on disk |
 | L807 | S7–S8 | Ehrenworth & Keith (2023). Literary Intertextual Semantic Change Detection: Application and Motivation for Evaluating Models on Small Corpora. *Workshop on Computational Approaches to Historical Language Change (LChange)* | doi:10.18653/v1/2023.lchange-1.1 | ✓ on disk |
 | L808 | S7–S8 | Blei & Lafferty (2006). Dynamic topic models. *International Conference on Machine Learning* | doi:10.1145/1143844.1143859 | ✓ on disk |
-| L809 | S7–S8 | Wilson (1927). Probable Inference, the Law of Succession, and Statistical Inference. *Journal of the American Statistical Association* | doi:10.1080/01621459.1927.10502953 | optional |
-| L810 | S7–S8 | Agresti & Coull (1998). Approximate is Better than “Exact” for Interval Estimation of Binomial Proportions. *The American Statistician* | doi:10.1080/00031305.1998.10480550 | **you supply** |
+| L809 | S7–S8 | Wilson (1927). Probable Inference, the Law of Succession, and Statistical Inference. *Journal of the American Statistical Association* | doi:10.1080/01621459.1927.10502953 | ✓ on disk |
+| L810 | S7–S8 | Agresti & Coull (1998). Approximate is Better than “Exact” for Interval Estimation of Binomial Proportions. *The American Statistician* | doi:10.1080/00031305.1998.10480550 | ✓ on disk |
 | L811 | S7–S8 | Rosvall & Bergstrom (2010). Mapping Change in Large Networks. *PLoS ONE* | doi:10.1371/journal.pone.0008694 | ✓ on disk |
-| L812 | S7–S8 | Glänzel & Thijs (2017). Using hybrid methods and ‘core documents’ for the representation of clusters and topics: the astronomy dataset. *Scientometrics* | doi:10.1007/s11192-017-2301-6 | optional |
+| L812 | S7–S8 | Glänzel & Thijs (2017). Using hybrid methods and ‘core documents’ for the representation of clusters and topics: the astronomy dataset. *Scientometrics* | doi:10.1007/s11192-017-2301-6 | ✓ on disk |
 | L901 | S9 | Klavans & Boyack (2016). Which Type of Citation Analysis Generates the Most Accurate Taxonomy of Scientific and Technical Knowledge?. *Journal of the Association for Information Science and Technology* | doi:10.1002/asi.23734 | ✓ on disk |
 | L902 | S9 | Šubelj et al. (2016). Clustering Scientific Publications Based on Citation Relations: A Systematic Comparison of Different Methods. *PLoS ONE* | doi:10.1371/journal.pone.0154404 | ✓ on disk |
 | L903 | S9 | Waltman et al. (2020). A principled methodology for comparing relatedness measures for clustering publications. *Quantitative Science Studies* | doi:10.1162/qss_a_00035 | ✓ on disk |
 | L904 | S9 | Waltman & Eck (2012). A new methodology for constructing a publication‐level classification system of science. *Journal of the American Society for Information Science and Technology* | doi:10.1002/asi.22748 | ✓ on disk |
-| L905 | S9 | Hummon & Doreian (1989). Connectivity in a citation network: The development of DNA theory. *Social Networks* | doi:10.1016/0378-8733(89)90017-8 | **you supply** |
+| L905 | S9 | Hummon & Doreian (1989). Connectivity in a citation network: The development of DNA theory. *Social Networks* | doi:10.1016/0378-8733(89)90017-8 | ✓ on disk |
 | L906 | S9 | Batagelj (2003). Efficient Algorithms for Citation Network Analysis. *arXiv* | doi:10.48550/arxiv.cs/0309023 | ✓ on disk |
-| L907 | S9 | Liu & Lu (2011). An integrated approach for main path analysis: Development of the Hirsch index as an example. *Journal of the American Society for Information Science and Technology* | doi:10.1002/asi.21692 | **you supply** |
-| L908 | S9 | Liu et al. (2019). A few notes on main path analysis. *Scientometrics* | doi:10.1007/s11192-019-03034-x | **you supply** |
-| L909 | S9 | Kuan & Liao (2024). Assessing main paths by uncovering their coverage with key-node path search. *Scientometrics* | doi:10.1007/s11192-024-05155-4 | **you supply** |
+| L907 | S9 | Liu & Lu (2011). An integrated approach for main path analysis: Development of the Hirsch index as an example. *Journal of the American Society for Information Science and Technology* | doi:10.1002/asi.21692 | ✓ on disk |
+| L908 | S9 | Liu et al. (2019). A few notes on main path analysis. *Scientometrics* | doi:10.1007/s11192-019-03034-x | ✓ on disk |
+| L909 | S9 | Kuan & Liao (2024). Assessing main paths by uncovering their coverage with key-node path search. *Scientometrics* | doi:10.1007/s11192-024-05155-4 | ✓ on disk |
 | L910 | S9 | Price & Evans (2025). Understanding Main Path Analysis. *arXiv:2512.12355* | arXiv:2512.12355 | ✓ on disk |
 | L911 | S9 | Sjögårde et al. (2021). Algorithmic labeling in hierarchical classifications of publications: Evaluation of bibliographic fields and term weighting approaches. *Journal of the Association for Information Science and Technology* | doi:10.1002/asi.24452 | ✓ on disk |
 | L912 | S9 | Koopman & Wang (2017). Mutual information based labelling and comparing clusters. *Scientometrics* | doi:10.1007/s11192-017-2305-2 | ✓ on disk |
 | L913 | S9 | Eck & Waltman (2017). Citation-based clustering of publications using CitNetExplorer and VOSviewer. *Scientometrics* | doi:10.1007/s11192-017-2300-7 | ✓ on disk |
-| L914 | S9 | Aria & Cuccurullo (2017). bibliometrix : An R-tool for comprehensive science mapping analysis. *Journal of Informetrics* | doi:10.1016/j.joi.2017.08.007 | **you supply** |
+| L914 | S9 | Aria & Cuccurullo (2017). bibliometrix : An R-tool for comprehensive science mapping analysis. *Journal of Informetrics* | doi:10.1016/j.joi.2017.08.007 | ✓ on disk |
 | L1001 | S10 | Ziems et al. (2024). Can Large Language Models Transform Computational Social Science?. *Computational Linguistics* | doi:10.1162/coli_a_00502 | ✓ on disk |
 | L1002 | S10 | Gilardi et al. (2023). ChatGPT outperforms crowd workers for text-annotation tasks. *Proceedings of the National Academy of Sciences* | doi:10.1073/pnas.2305016120 | ✓ on disk |
 | L1003 | S10 | Khraisha et al. (2024). Can large language models replace humans in systematic reviews? Evaluating GPT ‐4's efficacy in screening and extracting data from peer‐reviewed and grey literature in multiple languages. *Research Synthesis Methods* | doi:10.1002/jrsm.1715 | ✓ on disk |
@@ -166,48 +166,26 @@ section/page locator>
 | L1104 | S11 | Thakur et al. (2021). BEIR: A Heterogenous Benchmark for Zero-shot Evaluation of Information Retrieval Models. *arXiv* | doi:10.48550/arxiv.2104.08663 | ✓ on disk |
 | L1105 | S11 | Gao et al. (2023). Enabling Large Language Models to Generate Text with Citations. *Conference on Empirical Methods in Natural Language Processing (EMNLP)* | doi:10.18653/v1/2023.emnlp-main.398 | ✓ on disk |
 | L1106 | S11 | Bonifacio et al. (2022). InPars: Data Augmentation for Information Retrieval using Large Language Models. *SIGIR 2022 (arXiv:2202.05144)* | arXiv:2202.05144 | ✓ on disk |
-| L1201 | S12 | Antons et al. (2021). Computational Literature Reviews: Method, Algorithms, and Roadmap. *Organizational Research Methods* | doi:10.1177/1094428121991230 | **you supply** |
+| L1201 | S12 | Antons et al. (2021). Computational Literature Reviews: Method, Algorithms, and Roadmap. *Organizational Research Methods* | doi:10.1177/1094428121991230 | ✓ on disk |
 | L1202 | S12 | Kunisch et al. (2022). Review Research as Scientific Inquiry. *Organizational Research Methods* | doi:10.1177/10944281221127292 | ✓ on disk |
 | L1203 | S12 | Schmiedel et al. (2018). Topic Modeling as a Strategy of Inquiry in Organizational Research: A Tutorial With an Application Example on Organizational Culture. *Organizational Research Methods* | doi:10.1177/1094428118773858 | ✓ on disk |
 | L1204 | S12 | Lamprecht et al. (2019). Towards FAIR principles for research software. *Data Science* | doi:10.3233/ds-190026 | ✓ on disk |
-| L1205 | S12 | Chen et al. (2018). Metamorphic Testing: A Review of Challenges and Opportunities. *ACM Computing Surveys* | doi:10.1145/3143561 | **you supply** |
-| L1206 | S12 | Jia & Harman (2010). An Analysis and Survey of the Development of Mutation Testing. *IEEE Transactions on Software Engineering* | doi:10.1109/tse.2010.62 | optional |
+| L1205 | S12 | Chen et al. (2018). Metamorphic Testing: A Review of Challenges and Opportunities. *ACM Computing Surveys* | doi:10.1145/3143561 | ✓ on disk |
+| L1206 | S12 | Jia & Harman (2010). An Analysis and Survey of the Development of Mutation Testing. *IEEE Transactions on Software Engineering* | doi:10.1109/tse.2010.62 | ✓ on disk |
 | L1207 | S12 | MacIver et al. (2019). Hypothesis: A new approach to property-based testing. *The Journal of Open Source Software* | doi:10.21105/joss.01891 | ✓ on disk |
 | L1208 | S12 | JOSS review criteria, https://joss.readthedocs.io/en/latest/review_criteria.html (web page) | — | web |
 
 ## To supply
 
-Save each as `docs/reference/methods/<ID>.pdf`. Items marked *free* are open access
-but refuse automated downloads; open the DOI in a browser and save the PDF. The others
-need TUM access. **Needed now (S1–S3):** the first block. The rest are due one stage
-before their stage starts.
+Save each as `docs/reference/methods/<ID>.pdf` (via TUM access). On 2026-12-10 the user
+supplied 24 files; each was renamed only after its title was found on its first pages.
 
-| ID | Stage | Work | DOI | Access |
-|---|---|---|---|---|
-| L106 | S1 | Elmagarmid et al. (2006). Duplicate Record Detection: A Survey. *IEEE Transactions on Knowledge and Data Engineering* | doi:10.1109/tkde.2007.250581 | TUM |
-| L107 | S1 | Page et al. (2021). The PRISMA 2020 statement: An updated guideline for reporting systematic reviews. *BMJ 372:n71 (also reprinted in other journals)* | doi:10.1136/bmj.n71 | free |
-| L201 | S2 | Denny & Spirling (2018). Text Preprocessing For Unsupervised Learning: Why It Matters, When It Misleads, And What To Do About It. *Political Analysis* | doi:10.1017/pan.2017.44 | TUM |
-| L204 | S2 | Maier et al. (2018). Applying LDA Topic Modeling in Communication Research: Toward a Valid and Reliable Methodology. *Communication Methods and Measures* | doi:10.1080/19312458.2018.1430754 | TUM |
-| L303 | S3 | Röder et al. (2015). Exploring the Space of Topic Coherence Measures. *ACM International Conference on Web Search and Data Mining (WSDM)* | doi:10.1145/2684822.2685324 | free |
-| L310 | S3 | Ying et al. (2021). Topics, Concepts, and Measurement: A Crowdsourced Procedure for Validating Topics as Measures. *Political Analysis* | doi:10.1017/pan.2021.33 | TUM |
-| L314 | S3 | Hennig (2006). Cluster-wise assessment of cluster stability. *Computational Statistics & Data Analysis* | doi:10.1016/j.csda.2006.11.025 | TUM |
-| L321 | S3 | Steegen et al. (2016). Increasing Transparency Through a Multiverse Analysis. *Perspectives on Psychological Science* | doi:10.1177/1745691616658637 | TUM |
-| L322 | S3 | Simonsohn et al. (2020). Specification curve analysis. *Nature Human Behaviour* | doi:10.1038/s41562-020-0912-z | TUM |
-| L323 | S3 | Hayes & Krippendorff (2007). Answering the Call for a Standard Reliability Measure for Coding Data. *Communication Methods and Measures* | doi:10.1080/19312450709336664 | TUM |
-| L325 | S3 | Lakens (2017). Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses. *Social Psychological and Personality Science* | doi:10.1177/1948550617697177 | free |
-| | | *later stages:* | | |
-| L501 | S5 | O’Callaghan et al. (2015). An analysis of the coherence of descriptors in topic modeling. *Expert Systems with Applications* | doi:10.1016/j.eswa.2015.02.055 | TUM |
-| L504 | S5 | Griffiths & Steyvers (2004). Finding scientific topics. *Proceedings of the National Academy of Sciences* | doi:10.1073/pnas.0307752101 | free |
-| L505 | S5 | Brunet et al. (2004). Metagenes and molecular pattern discovery using matrix factorization. *Proceedings of the National Academy of Sciences* | doi:10.1073/pnas.0308531101 | free |
-| L508 | S5 | Roberts et al. (2016). Navigating the Local Modes of Big Data: The Case of Topic Models. *Computational Social Science* | doi:10.1017/cbo9781316257340.004 | free |
-| L609 | S6 | Campello et al. (2015). Hierarchical Density Estimates for Data Clustering, Visualization, and Outlier Detection. *ACM Transactions on Knowledge Discovery from Data* | doi:10.1145/2733381 | TUM |
-| L810 | S7–S8 | Agresti & Coull (1998). Approximate is Better than “Exact” for Interval Estimation of Binomial Proportions. *The American Statistician* | doi:10.1080/00031305.1998.10480550 | TUM |
-| L905 | S9 | Hummon & Doreian (1989). Connectivity in a citation network: The development of DNA theory. *Social Networks* | doi:10.1016/0378-8733(89)90017-8 | TUM |
-| L907 | S9 | Liu & Lu (2011). An integrated approach for main path analysis: Development of the Hirsch index as an example. *Journal of the American Society for Information Science and Technology* | doi:10.1002/asi.21692 | TUM |
-| L908 | S9 | Liu et al. (2019). A few notes on main path analysis. *Scientometrics* | doi:10.1007/s11192-019-03034-x | TUM |
-| L909 | S9 | Kuan & Liao (2024). Assessing main paths by uncovering their coverage with key-node path search. *Scientometrics* | doi:10.1007/s11192-024-05155-4 | TUM |
-| L914 | S9 | Aria & Cuccurullo (2017). bibliometrix : An R-tool for comprehensive science mapping analysis. *Journal of Informetrics* | doi:10.1016/j.joi.2017.08.007 | TUM |
-| L1201 | S12 | Antons et al. (2021). Computational Literature Reviews: Method, Algorithms, and Roadmap. *Organizational Research Methods* | doi:10.1177/1094428121991230 | TUM |
-| L1205 | S12 | Chen et al. (2018). Metamorphic Testing: A Review of Challenges and Opportunities. *ACM Computing Surveys* | doi:10.1145/3143561 | TUM |
+| ID | Stage | Work | DOI |
+|---|---|---|---|
+| L201 | S2 | Denny & Spirling (2018). Text Preprocessing For Unsupervised Learning: Why It Matters, When It Misleads, And What To Do About It. *Political Analysis* | doi:10.1017/pan.2017.44 |
+| L310 | S3 | Ying et al. (2021). Topics, Concepts, and Measurement: A Crowdsourced Procedure for Validating Topics as Measures. *Political Analysis* | doi:10.1017/pan.2021.33 |
+| L322 | S3 | Simonsohn et al. (2020). Specification curve analysis. *Nature Human Behaviour* | doi:10.1038/s41562-020-0912-z |
+| L508 | S5 | Roberts et al. (2016). Navigating the Local Modes of Big Data: The Case of Topic Models. *Computational Social Science* | doi:10.1017/cbo9781316257340.004 |
 
-Optional (citation only, get them when convenient): L320 (Holm (1979)), L809 (Wilson (1927)), L812 (Glänzel & Thijs (2017)), L1206 (Jia & Harman (2010)).
+Needed before S2/S3 start: L201, L310, L322.
+Optional items still missing: none.

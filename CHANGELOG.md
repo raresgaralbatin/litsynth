@@ -1,5 +1,19 @@
 # Changelog
 
+## Methods review (in progress, branch `methods-review`)
+
+The staged review toward v1.0 (`docs/methods-review/`). Changes so far leave the
+reported run ids unchanged.
+
+- Licence: MIT (`LICENSE`), agreed by both authors.
+- Hugging Face models pinned to hub commits (`config/hf_models.yaml`); downloads,
+  cache checks and all loads use the pin.
+- `litsynth.methods.METHODS_VERSION` and the run-id parts `methods_version` and
+  `embedding_revision`, appended only when they differ from the reported runs.
+- The BERTopic embedding cache is reused only for the configured model at its
+  pinned commit.
+- Method register `docs/methods/register.yaml`, checked by `tests/test_methods.py`.
+
 ## 0.2.0 (unreleased): one package for both halves
 
 The project-study code reorganised as an installable package. The reported
