@@ -92,4 +92,4 @@ number of topics per seed and the pairwise agreement (AMI) of the partitions.
 | `data/curation/<study>/` | Curation funnel, dropped papers with reasons, journal allow-list, source comparisons. |
 | `data/benchmark/` | Embedding, method and tokeniser benchmarks (`scripts/benchmarks/`). |
 | `data/tuning/` | Hyperparameter grids (`scripts/tuning/`). |
-| `data/outputs/bibliometrics/<study>/` | Output of `litsynth bibliometrics`: per period, coupling and co-citation clusters, themes, main paths, figures. |
+| `data/outputs/bibliometrics/<dataset>_<id>/` | Output of `litsynth bibliometrics`: per period, coupling and co-citation clusters, themes, main paths, figures. `<id>` is a 12-character digest of the corpus file and the validated bibliometric configuration (`bibliometric_run_id`), so a changed setting gets a new directory. |

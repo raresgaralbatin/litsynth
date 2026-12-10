@@ -150,7 +150,8 @@ def index_cmd(dataset: str, run_id: str | None) -> None:
 @click.option("--config", "config_path", type=click.Path(dir_okay=False), default=None,
               help="Bibliometric config (default: config/bibliometrics/DATASET.yaml).")
 @click.option("--out", "out_dir", type=click.Path(file_okay=False), default=None,
-              help="Output directory (default: data/outputs/bibliometrics/DATASET/).")
+              help="Output directory (default: data/outputs/bibliometrics/DATASET_BIBID/, "
+                   "BIBID = digest of corpus and config).")
 def bibliometrics_cmd(dataset: str, config_path: str | None, out_dir: str | None) -> None:
     """Bibliographic coupling, co-citation and main-path analysis of DATASET."""
     from pathlib import Path

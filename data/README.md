@@ -14,7 +14,7 @@ data/
 ├── corpora/             curated corpora: the input of every run
 ├── curation/<study>/    curation logs and hand-made curation inputs
 ├── processed/           caches of the pipeline (Paper records, tokens)
-├── outputs/<run_id>/    one directory per run; outputs/bibliometrics/<study>/
+├── outputs/<run_id>/    one directory per run; outputs/bibliometrics/<dataset>_<id>/
 ├── benchmark/           benchmark results (scripts/benchmarks/)
 ├── tuning/              hyperparameter grids (scripts/tuning/)
 └── logs/                logs of long script runs
