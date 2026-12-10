@@ -1,0 +1,45 @@
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 61%]
+......................................................s................. [ 81%]
+..................................................................       [100%]
+=============================== warnings summary ===============================
+tests/text_mining/test_bertopic_model.py: 28 warnings
+  ~/.venvs/litsynth/lib/python3.12/site-packages/umap/umap_.py:2462: UserWarning: n_neighbors is larger than the dataset size; truncating to X.shape[0] - 1
+    warn(
+
+tests/text_mining/test_bertopic_model.py::TestFullPipeline::test_doc_topics_completeness
+tests/text_mining/test_bertopic_model.py::TestFullPipeline::test_doc_topics_has_required_columns
+tests/text_mining/test_bertopic_model.py::TestFullPipeline::test_refit_topic_count_within_bounds
+tests/text_mining/test_bertopic_model.py::TestFullPipeline::test_refit_topic_count_within_bounds
+tests/text_mining/test_bertopic_model.py::TestTopicKeywords::test_topic_keywords_covers_all_topics
+tests/text_mining/test_bertopic_model.py::TestPersistence::test_save_creates_all_files
+tests/text_mining/test_bertopic_model.py::TestPersistence::test_topic_keywords_json_valid
+tests/text_mining/test_bertopic_model.py::TestPersistence::test_doc_topics_parquet_roundtrip
+tests/text_mining/test_temporal.py::test_dynamic_bertopic_runs
+  ~/.venvs/litsynth/lib/python3.12/site-packages/sklearn/feature_extraction/text.py:411: UserWarning: Your stop_words may be inconsistent with your preprocessing. Tokenizing the stop words generated tokens ['ll', 've'] not in stop_words.
+    warnings.warn(
+
+tests/text_mining/test_bertopic_model.py::TestFullPipeline::test_doc_topics_completeness
+tests/text_mining/test_bertopic_model.py::TestFullPipeline::test_doc_topics_has_required_columns
+tests/text_mining/test_bertopic_model.py::TestFullPipeline::test_refit_topic_count_within_bounds
+tests/text_mining/test_bertopic_model.py::TestFullPipeline::test_refit_topic_count_within_bounds
+tests/text_mining/test_bertopic_model.py::TestTopicKeywords::test_topic_keywords_covers_all_topics
+tests/text_mining/test_bertopic_model.py::TestPersistence::test_save_creates_all_files
+tests/text_mining/test_bertopic_model.py::TestPersistence::test_topic_keywords_json_valid
+tests/text_mining/test_bertopic_model.py::TestPersistence::test_doc_topics_parquet_roundtrip
+  ~/.venvs/litsynth/lib/python3.12/site-packages/bertopic/representation/_mmr.py:62: UserWarning: MaximalMarginalRelevance can only be used BERTopic was instantiatedwith the `embedding_model` parameter.
+    warnings.warn(
+
+tests/text_mining/test_classical.py: 15 warnings
+  ~/.venvs/litsynth/lib/python3.12/site-packages/sklearn/decomposition/_nmf.py:1720: ConvergenceWarning: Maximum number of iterations 50 reached. Increase it to improve convergence.
+    warnings.warn(
+
+tests/text_mining/test_temporal.py::test_four_panel_figure_saved
+  src/litsynth/visualization/temporal_plots.py:545: UserWarning: This figure includes Axes that are not compatible with tight_layout, so results might be incorrect.
+    plt.tight_layout()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/text_mining/test_bertopic_model.py:379: ANTHROPIC_API_KEY not set
+353 passed, 1 skipped, 61 warnings in 137.26s (0:02:17)

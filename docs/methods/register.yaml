@@ -1,0 +1,168 @@
+# Method register for litsynth: one entry per method step, analytic figures included.
+#
+# Read by the method cards (docs/methods/<id>.md), the per-run methods_manifest.json
+# (planned for S12) and AI agents that need to know which methods a run used and why.
+# The review protocol that fills it is docs/methods-review/README.md.
+#
+# `version` identifies the set of method defaults. Version 0 is the state of tag
+# v0.2-pre-review, which produced the reported runs 65fb1dd7b268 (flow) and
+# f8c3cb7fbe18 (wilden). A stage decision that changes results bumps it; the run-id
+# digest includes it only when it differs from 0, so the reported ids stay valid.
+#
+# Fields per entry (defaults below apply where an entry omits a field):
+#   id          stable identifier <layer>.<step>, used in cards, stage files, manifests
+#   name        what the step does, in plain words
+#   stage       review stage that owns the decision (docs/methods-review/stages/<stage>.md)
+#   code        modules or scripts (file:line evidence is in the inventory entry)
+#   config      config files or keys that set it; [] means hard-coded or library default
+#   inventory   evidence entry in docs/methods-review/inventory/
+#   new         true for steps the review adds (they have no inventory entry)
+#   status      inventoried | carded | pre-registered | decided
+#   decision    null | keep | change-default | option | remove
+#   results_change  null | true | false (true needs a before/after report and sign-off)
+#   card        null | docs/methods/<id>.md
+
+version: 0
+
+defaults:
+  status: inventoried
+  decision: null
+  results_change: null
+  card: null
+  new: false
+
+methods:
+  # S0: infrastructure that defines what a run is
+  - {id: ingestion.run_id, stage: S0, name: "Content-addressed run id (digest of corpus, configs, stop lists, model YAMLs)", code: [src/litsynth/ingestion/base.py], config: [config/sources/, config/stopwords/, config/models/], inventory: "data_bibliometrics.md#B2"}
+  - {id: hf_models.revisions, stage: S0, name: "Hugging Face model download and revision pinning", code: [src/litsynth/hf_models.py], config: [], inventory: "programme_critique.md"}
+
+  # S1: data (retrieval, curation, ingestion)
+  - {id: curation.citation_check, stage: S1, name: "Decide whether a record cites the focal work (surname edit distance, swapped name, work title)", code: [src/litsynth/curation/citations.py, src/litsynth/curation/text.py], config: [config/curation/flow.yaml, config/curation/flow_work_titles.txt], inventory: "data_bibliometrics.md#A1"}
+  - {id: curation.journal_allowlist, stage: S1, name: "Keep records from listed journals (FT50, ABS, VHB, Scopus Q1)", code: [src/litsynth/curation/journals.py], config: [config/curation/flow.yaml], inventory: "data_bibliometrics.md#A2"}
+  - {id: curation.abstract_rule, stage: S1, name: "Decide whether a record has a usable abstract", code: [src/litsynth/curation/abstracts.py, src/litsynth/preprocessing/pipeline.py], config: [config/curation/flow.yaml], inventory: "data_bibliometrics.md#A3"}
+  - {id: curation.abstract_recovery, stage: S1, name: "Recover missing abstracts from a hand-made table", code: [src/litsynth/curation/abstracts.py], config: [config/curation/flow.yaml], inventory: "data_bibliometrics.md#A3"}
+  - {id: curation.near_duplicates, stage: S1, name: "Detect duplicate records (title blocking and fuzzy matching)", code: [src/litsynth/curation/duplicates.py, src/litsynth/curation/text.py], config: [config/curation/flow.yaml], inventory: "data_bibliometrics.md#A4"}
+  - {id: curation.rank_paper_id, stage: S1, name: "Canonical ranking that defines paper_id (citations, reference counts)", code: [src/litsynth/curation/ranking.py], config: [], inventory: "data_bibliometrics.md#A5"}
+  - {id: curation.drivers, stage: S1, name: "Curation drivers for flow and wilden, and their summaries", code: [scripts/curation/curate_csikszentmihalyi.py, scripts/curation/curate_wilden.py, scripts/curation/build_ranked_wilden_csv.py], config: [config/curation/], inventory: "data_bibliometrics.md#A6"}
+  - {id: ingestion.paper_schema, stage: S1, name: "Canonical Paper model shared by all tracks", code: [src/litsynth/ingestion/base.py], config: [], inventory: "data_bibliometrics.md#B1"}
+  - {id: ingestion.scopus_adapter, stage: S1, name: "Map Scopus export columns to Paper (incl. reference splitting)", code: [src/litsynth/ingestion/scopus.py], config: [config/sources/scopus.yaml], inventory: "data_bibliometrics.md#B3"}
+  - {id: ingestion.wos_adapter, stage: S1, name: "Map Web of Science export to Paper (incl. hash uid fallback)", code: [src/litsynth/ingestion/wos.py], config: [config/sources/wos.yaml], inventory: "data_bibliometrics.md#B4"}
+  - {id: ingestion.corpus_definition, stage: S1, name: "One corpus and paper_id definition for the text and bibliometric halves", code: [src/litsynth/ingestion/paper_ids.py, src/litsynth/bibliometrics/data.py, src/litsynth/pipeline/paper_index.py], config: [], inventory: "data_bibliometrics.md#B5"}
+  - {id: ingestion.openalex_adapter, stage: S1, name: "OpenAlex adapter with an ID-based reference model", code: [], config: [], new: true}
+  - {id: corpus.sealed_confirmation, stage: S1, name: "Sealed confirmation corpus (opened only in S12)", code: [], config: [], new: true}
+
+  # S2a / S2b: preprocessing
+  - {id: preprocessing.text_unit, stage: S2b, name: "Text unit (title + abstract; title-only papers)", code: [src/litsynth/preprocessing/pipeline.py], config: [config/flow.yaml], inventory: "data_bibliometrics.md#C1"}
+  - {id: preprocessing.copyright_trailer, stage: S2a, name: "Cut publisher copyright trailers from abstracts", code: [src/litsynth/preprocessing/pipeline.py], config: [], inventory: "data_bibliometrics.md#C2"}
+  - {id: preprocessing.structured_headings, stage: S2a, name: "Remove structured-abstract headings (Purpose, Design, ...)", code: [src/litsynth/preprocessing/pipeline.py], config: [], inventory: "data_bibliometrics.md#C3"}
+  - {id: preprocessing.spacy_model, stage: S2a, name: "spaCy model choice and fallback", code: [src/litsynth/preprocessing/pipeline.py, src/litsynth/config.py], config: [config/flow.yaml], inventory: "data_bibliometrics.md#C4"}
+  - {id: preprocessing.token_filter, stage: S2b, name: "Token filter (POS, stop words, keep-list, minimum length, lemmas)", code: [src/litsynth/preprocessing/pipeline.py], config: [config/flow.yaml, config/stopwords/], inventory: "data_bibliometrics.md#C5"}
+  - {id: preprocessing.phrases, stage: S2b, name: "Phrase detection (gensim Phrases, bigrams and trigrams)", code: [src/litsynth/preprocessing/pipeline.py], config: [config/flow.yaml], inventory: "data_bibliometrics.md#C6"}
+  - {id: preprocessing.vocabulary, stage: S2b, name: "Vocabulary limits (document frequency, size)", code: [src/litsynth/preprocessing/pipeline.py], config: [config/flow.yaml], inventory: "data_bibliometrics.md#C7"}
+  - {id: preprocessing.stop_lists, stage: S2b, name: "Stop lists, keep-lists and how they are built", code: [scripts/preprocessing/build_stopwords.py], config: [config/stopwords/], inventory: "data_bibliometrics.md#C8"}
+  - {id: preprocessing.parse_cache, stage: S2a, name: "Parse once with spaCy, cache the parse, filter afterwards", code: [], config: [], new: true}
+
+  # S3: yardstick, statistics, validation kit
+  - {id: evaluation.coherence, stage: S3, name: "Topic coherence (c_v, NPMI, u_mass): reference corpus, windows, word form", code: [src/litsynth/evaluation/coherence.py], config: [config/evaluation.yaml], inventory: "evaluation_llm_rag_scripts.md#1"}
+  - {id: evaluation.diversity, stage: S3, name: "Topic diversity and overlap", code: [src/litsynth/evaluation/diversity.py], config: [config/evaluation.yaml], inventory: "evaluation_llm_rag_scripts.md#1"}
+  - {id: evaluation.stability, stage: S3, name: "Stability over seeds and subsamples (AMI, per-topic Jaccard)", code: [src/litsynth/evaluation/stability.py], config: [config/evaluation.yaml], inventory: "evaluation_llm_rag_scripts.md#1"}
+  - {id: evaluation.human_ratings, stage: S3, name: "Human interpretability ratings", code: [src/litsynth/evaluation/interpretability.py], config: [config/evaluation.yaml], inventory: "evaluation_llm_rag_scripts.md#1"}
+  - {id: evaluation.model_comparison, stage: S3, name: "Cross-method comparison and selection rule (replaces the weighted composite)", code: [src/litsynth/evaluation/comparison.py, src/litsynth/experiments.py], config: [config/experiments.yaml], inventory: "evaluation_llm_rag_scripts.md#1"}
+  - {id: evaluation.tuning_protocol, stage: S3, name: "Hyperparameter tuning protocol (seed-aware, held-out)", code: [scripts/tuning/], config: [config/experiments.yaml], inventory: "evaluation_llm_rag_scripts.md#2"}
+  - {id: evaluation.robustness_scripts, stage: S3, name: "Robustness scripts (seed, embedding and classical stability)", code: [scripts/robustness/], config: [], inventory: "evaluation_llm_rag_scripts.md#3"}
+  - {id: evaluation.benchmark, stage: S3, name: "Method and tokenizer benchmark (K matching, multiple-testing correction)", code: [scripts/benchmarks/], config: [config/experiments.yaml], inventory: "evaluation_llm_rag_scripts.md#4"}
+  - {id: evaluation.experiment_harness, stage: S3, name: "Experiment manifests (git SHA, config, data hash, seeds, versions)", code: [], config: [], new: true}
+  - {id: evaluation.reference_corpus, stage: S3, name: "External reference corpus for coherence (OpenAlex field dump)", code: [], config: [], new: true}
+  - {id: validation.kit, stage: S3, name: "Validation kit V1-V7 (semi-synthetic corpora, planted graphs, nulls, metamorphic, injected signals, curation noise, reference round-trip)", code: [], config: [], new: true}
+  - {id: validation.llm_judge, stage: S3, name: "LLM judge V10 calibrated against two human raters", code: [], config: [], new: true}
+  - {id: figure.evaluation_plots, stage: S3, name: "Evaluation figures", code: [src/litsynth/visualization/evaluation_plots.py], config: [], inventory: "evaluation_llm_rag_scripts.md#1"}
+
+  # S4: Track A, co-occurrence network (Leximancer replacement)
+  - {id: track_a.frequency_floors, stage: S4, name: "Concept frequency floors (absolute and per cent of documents)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A1"}
+  - {id: track_a.concept_extraction, stage: S4, name: "Concept extraction from noun chunks", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A2"}
+  - {id: track_a.concept_stop_list, stage: S4, name: "Concept stop list (exact, part, contains)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/stopwords/], inventory: "text_mining.md#A3"}
+  - {id: track_a.max_concepts, stage: S4, name: "Cap on the number of concepts", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A4"}
+  - {id: track_a.window, stage: S4, name: "Co-occurrence window (unit, size, sentence boundaries)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A5"}
+  - {id: track_a.association, stage: S4, name: "Association measure (PMI / PPMI; marginals, smoothing, minimum counts)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A6"}
+  - {id: track_a.graph, stage: S4, name: "Concept graph construction (edges, isolated nodes)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A7"}
+  - {id: track_a.community_detection, stage: S4, name: "Community detection (Leiden RBConfiguration; Louvain comparison)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A8-A9"}
+  - {id: track_a.partition_selection, stage: S4, name: "Reported partition: medoid of seeded partitions (or consensus)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A10"}
+  - {id: track_a.stability, stage: S4, name: "Partition stability and significance of modularity", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A11"}
+  - {id: track_a.community_names, stage: S4, name: "Community names (highest weighted-degree member)", code: [src/litsynth/text_mining/cooccurrence.py], config: [], inventory: "text_mining.md#A12"}
+  - {id: track_a.connectivity_table, stage: S4, name: "Year x community table (prevalence vs Leximancer connectivity)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A13"}
+  - {id: track_a.community_summaries, stage: S4, name: "Community summaries and tables (cohesion, top concepts)", code: [src/litsynth/text_mining/cooccurrence.py, src/litsynth/text_mining/community_tables.py], config: [], inventory: "text_mining.md#A14,B"}
+  - {id: track_a.concept_neighbours, stage: S4, name: "Second-order concept similarity (neighbours)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A15"}
+  - {id: figure.concept_network, stage: S4, name: "Concept network figure and persistence", code: [src/litsynth/text_mining/cooccurrence.py, scripts/figures/rerender_cooccurrence_viz.py, scripts/figures/cooccurrence_tables.py], config: [], inventory: "text_mining.md#A16"}
+
+  # S5: Track C, classical topic models
+  - {id: track_c.tfidf, stage: S5, name: "Document-term matrix (TF-IDF / counts; df limits)", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D2"}
+  - {id: track_c.lsa, stage: S5, name: "LSA (truncated SVD)", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D3"}
+  - {id: track_c.lda, stage: S5, name: "LDA (online variational Bayes, priors)", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D4"}
+  - {id: track_c.nmf, stage: S5, name: "NMF (loss, solver, initialisation)", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D1,D5"}
+  - {id: track_c.k_selection, stage: S5, name: "Choosing the number of topics K", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D6"}
+  - {id: track_c.compare_all, stage: S5, name: "Within-track comparison of LSA, LDA, NMF", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D7"}
+
+  # S6: Track B, BERTopic and alternatives
+  - {id: track_b.input_text, stage: S6, name: "Text given to the encoder (title and abstract join)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C1"}
+  - {id: track_b.embeddings, stage: S6, name: "Document encoder and embedding cache", code: [src/litsynth/text_mining/bertopic_model.py, src/litsynth/hf_models.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C2"}
+  - {id: track_b.umap, stage: S6, name: "UMAP reduction (and the double fit)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C3,C5"}
+  - {id: track_b.hdbscan, stage: S6, name: "HDBSCAN clustering (selection method, epsilon, giant topic)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C4"}
+  - {id: track_b.ctfidf, stage: S6, name: "c-TF-IDF vectoriser and transformer", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C6,C7"}
+  - {id: track_b.representation, stage: S6, name: "Topic word representation (MMR diversity)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C8"}
+  - {id: track_b.outliers, stage: S6, name: "Outlier handling (keep -1 or reassign)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C9"}
+  - {id: track_b.labels, stage: S6, name: "Topic labels (c-TF-IDF name; optional LLM label)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C10"}
+  - {id: track_b.alternatives, stage: S6, name: "Alternative topic models (FASTopic, clustering without c-TF-IDF, CTM, LLM-based)", code: [scripts/benchmarks/], config: [], new: true}
+  - {id: figure.topic_plots, stage: S6, name: "Topic figures (dendrogram linkage, intertopic map, 2-D UMAP)", code: [src/litsynth/visualization/topic_plots.py, scripts/figures/regenerate_bertopic_plots.py, scripts/figures/regenerate_classical_plots.py], config: [], inventory: "programme_critique.md"}
+
+  # S9: bibliometrics
+  - {id: biblio.frame, stage: S9, name: "Paper records to the bibliometric frame (journal, record id from raw)", code: [src/litsynth/bibliometrics/data.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D0"}
+  - {id: biblio.reference_parsing, stage: S9, name: "Reference parsing and keys (author, year, title fingerprint)", code: [src/litsynth/bibliometrics/references.py, src/litsynth/bibliometrics/text.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D1"}
+  - {id: biblio.reference_dedup, stage: S9, name: "Fuzzy deduplication of cited references", code: [src/litsynth/bibliometrics/references.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D2"}
+  - {id: biblio.coupling_cocitation, stage: S9, name: "Bibliographic coupling and co-citation, normalisation (cosine vs association strength)", code: [src/litsynth/bibliometrics/networks.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D3"}
+  - {id: biblio.thresholds_kcore, stage: S9, name: "Edge thresholds and k-core per period", code: [src/litsynth/bibliometrics/networks.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D4"}
+  - {id: biblio.centralities, stage: S9, name: "Centralities (degree, betweenness)", code: [src/litsynth/bibliometrics/networks.py], config: [], inventory: "data_bibliometrics.md#D5"}
+  - {id: biblio.leiden, stage: S9, name: "Leiden clustering of coupling networks (resolution, seeds)", code: [src/litsynth/bibliometrics/networks.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D6"}
+  - {id: biblio.themes, stage: S9, name: "Cluster themes and labels (TF-IDF over cluster texts)", code: [src/litsynth/bibliometrics/themes.py, src/litsynth/bibliometrics/labels.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D7"}
+  - {id: biblio.internal_citations, stage: S9, name: "Internal citation network (matching references to corpus papers)", code: [src/litsynth/bibliometrics/main_path.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D8"}
+  - {id: biblio.cycles, stage: S9, name: "Breaking cycles in the citation DAG", code: [src/litsynth/bibliometrics/main_path.py], config: [], inventory: "data_bibliometrics.md#D9"}
+  - {id: biblio.splc, stage: S9, name: "Search path link count (SPLC) weights", code: [src/litsynth/bibliometrics/main_path.py], config: [], inventory: "data_bibliometrics.md#D10"}
+  - {id: biblio.main_path, stage: S9, name: "Main path (global; local and key-route candidates)", code: [src/litsynth/bibliometrics/main_path.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D11"}
+  - {id: biblio.corridor, stage: S9, name: "Main-path corridor (near-optimal paths)", code: [src/litsynth/bibliometrics/main_path.py], config: [], inventory: "data_bibliometrics.md#D12"}
+  - {id: biblio.orchestration, stage: S9, name: "Bibliometric run orchestration and output id", code: [src/litsynth/pipeline/bibliometrics.py, src/litsynth/bibliometrics/config.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D13"}
+  - {id: biblio.diagnostics, stage: S9, name: "Bibliometric diagnostics", code: [src/litsynth/bibliometrics/diagnostics.py], config: [], inventory: "data_bibliometrics.md#D14"}
+  - {id: figure.bibliometric_network, stage: S9, name: "Bibliometric network figures (spring layout)", code: [src/litsynth/visualization/bibliometric_plots.py], config: [], inventory: "programme_critique.md"}
+
+  # S7: cross-method synthesis and external evidence
+  - {id: synthesis.paper_index, stage: S7, name: "Paper index: each paper's primary community and topics", code: [src/litsynth/pipeline/paper_index.py], config: [], inventory: "text_mining.md#G"}
+  - {id: synthesis.cross_track_agreement, stage: S7, name: "Cross-track agreement (aligned topics, not Pearson on unaligned vectors)", code: [src/litsynth/text_mining/temporal.py, scripts/analysis/method_agreement.py], config: [config/temporal.yaml], inventory: "text_mining.md#E5"}
+  - {id: synthesis.robust_themes, stage: S7, name: "Themes found by two or more methods (alignment graph)", code: [], config: [], new: true}
+  - {id: synthesis.text_vs_citation, stage: S7, name: "Text clusters vs citation clusters and Wilden A3 (V9)", code: [scripts/replication/compare_wilden_text.py, scripts/replication/compare_wilden_sources.py], config: [], inventory: "evaluation_llm_rag_scripts.md#5"}
+  - {id: replication.wilden_published, stage: S7, name: "Comparison with Wilden's published trends and figures", code: [scripts/replication/compare_wilden_to_published.py, scripts/replication/wilden_keyword_frequencies.py, scripts/replication/wilden_source_decision.py], config: [], inventory: "evaluation_llm_rag_scripts.md#5"}
+  - {id: analysis.compare_runs, stage: S7, name: "Comparing two runs", code: [scripts/analysis/compare_runs.py], config: [], inventory: "evaluation_llm_rag_scripts.md#5"}
+
+  # S8: temporal and diachronic
+  - {id: temporal.years, stage: S8, name: "Year handling and low-count years", code: [src/litsynth/text_mining/temporal.py, src/litsynth/pipeline/temporal.py], config: [config/temporal.yaml], inventory: "text_mining.md#E1"}
+  - {id: temporal.prevalence_tables, stage: S8, name: "Year x topic prevalence tables (with intervals) and the A5-style normalisation", code: [src/litsynth/text_mining/temporal.py, scripts/analysis/connectivity_normalise.py], config: [config/temporal.yaml], inventory: "text_mining.md#E2,E3,E6"}
+  - {id: temporal.dynamic_bertopic, stage: S8, name: "Topics over time (dynamic BERTopic)", code: [src/litsynth/pipeline/temporal.py, src/litsynth/text_mining/temporal.py], config: [config/temporal.yaml], inventory: "text_mining.md#E4"}
+  - {id: diachronic.windows, stage: S8, name: "Time windows and window sensitivity", code: [src/litsynth/text_mining/diachronic.py], config: [config/diachronic.yaml], inventory: "text_mining.md#F3"}
+  - {id: diachronic.vocabulary_terms, stage: S8, name: "Shared vocabulary and central terms", code: [src/litsynth/text_mining/diachronic.py], config: [config/diachronic.yaml], inventory: "text_mining.md#F1,F2"}
+  - {id: diachronic.drift, stage: S8, name: "Per-window PPMI rows, neighbours and drift (frequency control, nulls)", code: [src/litsynth/text_mining/diachronic.py, src/litsynth/pipeline/diachronic.py], config: [config/diachronic.yaml], inventory: "text_mining.md#F4,F5,F6"}
+  - {id: diachronic.llm_narrative, stage: S8, name: "LLM narrative of drift (off by default; future decided in S10)", code: [src/litsynth/text_mining/diachronic.py], config: [config/diachronic.yaml], inventory: "text_mining.md#F7"}
+  - {id: figure.temporal_plots, stage: S8, name: "Temporal and drift figures", code: [src/litsynth/visualization/temporal_plots.py], config: [], inventory: "text_mining.md#E"}
+
+  # S10: LLM layer
+  - {id: llm.extraction, stage: S10, name: "Structured extraction per paper (Batch API, schema, reliability)", code: [src/litsynth/llm/extractor.py, src/litsynth/llm/provider.py], config: [config/llm_extraction.yaml], inventory: "evaluation_llm_rag_scripts.md#6"}
+  - {id: llm.prompts_schema, stage: S10, name: "Extraction prompt and output schema", code: [src/litsynth/llm/prompts.py, src/litsynth/llm/schemas.py], config: [config/llm_extraction.yaml], inventory: "evaluation_llm_rag_scripts.md#6"}
+  - {id: llm.topic_labels, stage: S10, name: "LLM topic labels (corpus-general prompt)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C10"}
+
+  # S11: RAG / Q&A
+  - {id: rag.query_tokeniser, stage: S11, name: "Query tokeniser (same preprocessing as the corpus)", code: [src/litsynth/rag/retriever.py], config: [config/rag.yaml], inventory: "evaluation_llm_rag_scripts.md#7"}
+  - {id: rag.sparse, stage: S11, name: "BM25 retrieval", code: [src/litsynth/rag/retriever.py], config: [config/rag.yaml], inventory: "evaluation_llm_rag_scripts.md#7"}
+  - {id: rag.dense, stage: S11, name: "Dense retrieval (query encoder, fallback dimensions)", code: [src/litsynth/rag/retriever.py], config: [config/rag.yaml], inventory: "evaluation_llm_rag_scripts.md#7"}
+  - {id: rag.fusion, stage: S11, name: "Reciprocal rank fusion", code: [src/litsynth/rag/retriever.py], config: [config/rag.yaml], inventory: "evaluation_llm_rag_scripts.md#7"}
+  - {id: rag.reranker, stage: S11, name: "Cross-encoder reranking", code: [src/litsynth/rag/retriever.py], config: [config/rag.yaml], inventory: "evaluation_llm_rag_scripts.md#7"}
+  - {id: rag.synthesis, stage: S11, name: "Answer synthesis and citation checking", code: [src/litsynth/rag/synthesizer.py, src/litsynth/rag/ask.py, src/litsynth/rag/api.py], config: [config/rag.yaml], inventory: "evaluation_llm_rag_scripts.md#7"}
+
+  # S12: orchestration and provenance
+  - {id: pipeline.orchestration, stage: S12, name: "Stage order, skip rules, resume, failure handling", code: [src/litsynth/pipeline/runner.py], config: [], inventory: "text_mining.md#G"}
+  - {id: pipeline.methods_manifest, stage: S12, name: "Per-run methods_manifest.json for agents (register snapshot, parameters, versions, stability)", code: [], config: [], new: true}

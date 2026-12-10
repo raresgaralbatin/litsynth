@@ -1,0 +1,44 @@
+# S2b: Preprocessing decisions
+
+Status: not started. Findings below are copied from the approved plan (2026-12-10);
+file:line references refer to tag v0.2-pre-review and are re-verified when the stage starts.
+
+## Findings to verify and decide
+
+Run the preprocessing multiverse (the preText idea of Denny & Spirling), scored with the
+S3 yardstick on downstream recovery and stability for each track. Decisions:
+
+- the text unit;
+- the token filter (keep-list precedence, short domain terms);
+- where phrase detection runs and its scoring (Mikolov or NPMI);
+- the minimum document frequency;
+- **an algorithmic, corpus-general stop-list procedure**, plus a shipped "academic genre"
+  resource replacing the hand-made lists.
+
+
+## Method cards in scope
+<!-- One line per register.yaml id: id | card file | status (draft / decided). -->
+
+## Literature for this stage
+<!-- IDs from ../literature/README.md; mark read notes as they land in ../literature/notes/. -->
+
+## Pre-registration
+<!-- Committed on its own, before any experiment runs (README, decision protocol step 4):
+primary endpoint; guardrails with non-inferiority margins; SESOI and TOST use; Holm family;
+tie rule; transparency rubric; compute budget. -->
+
+## Evidence
+<!-- Experiment ids (data/experiments/<id>/manifest.json) and literature notes. -->
+
+## Decisions
+<!-- Per method: keep / change default / expose as option / remove, the rule that decided
+it, and whether results change (then a before/after report and sign-off). -->
+
+## Defect fixes (result-neutral)
+<!-- Fixes that leave results at the reported settings unchanged, each with its test. -->
+
+## Adversarial review
+<!-- The stage-end review agent's objections and the answers. -->
+
+## Sign-off
+<!-- Date, what was signed off, by whom. -->

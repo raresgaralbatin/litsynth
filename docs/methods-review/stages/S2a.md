@@ -1,0 +1,58 @@
+# S2a: Preprocessing defects and infrastructure
+
+Status: not started. Findings below are copied from the approved plan (2026-12-10);
+file:line references refer to tag v0.2-pre-review and are re-verified when the stage starts.
+
+## Findings to verify and decide
+
+- **Text unit.** Title + abstract, and title-only papers are dropped.
+  `test_pipeline.py:108` expects them to be kept and passes only by accident.
+- **Copyright cut.** The 0.25 cut-off is hard-coded (`pipeline.py:77`); some branches are
+  untested.
+- **Heading regex** is broader than its docstring (l.127).
+- **spaCy defaults** disagree: `config.py:74` and the docstring say `en_core_sci_lg`, the
+  config says `en_core_web_lg`.
+- **Token filter** (l.363-373).
+  - spaCy's `is_stop` overrides the keep-list. Verified: "top" is lost, so
+    `top_management` never forms.
+  - `min_token_length=3` drops AI, VR, AR, IT and UX.
+- **Phrases** (l.390-421).
+  - They run after stop-word and POS removal, so phrases join across removed words and
+    `connector_words` has no effect.
+  - The fallback silently drops `connector_words`.
+  - Completely untested.
+- **Vocabulary.** No minimum document frequency; `max_vocab_size` never binds.
+- **Stop-list builder.** `--check` always reports drift (the date line), and its default
+  paths are stale. The wilden run loaded the flow keep-list.
+- **Infrastructure.**
+  - Parse with spaCy **once**, cache the parse, and apply every filter after it. This is
+    what makes the S2b multiverse affordable.
+  - Add real-spaCy tests under `requires_model`.
+
+
+## Method cards in scope
+<!-- One line per register.yaml id: id | card file | status (draft / decided). -->
+
+## Literature for this stage
+<!-- IDs from ../literature/README.md; mark read notes as they land in ../literature/notes/. -->
+
+## Pre-registration
+<!-- Committed on its own, before any experiment runs (README, decision protocol step 4):
+primary endpoint; guardrails with non-inferiority margins; SESOI and TOST use; Holm family;
+tie rule; transparency rubric; compute budget. -->
+
+## Evidence
+<!-- Experiment ids (data/experiments/<id>/manifest.json) and literature notes. -->
+
+## Decisions
+<!-- Per method: keep / change default / expose as option / remove, the rule that decided
+it, and whether results change (then a before/after report and sign-off). -->
+
+## Defect fixes (result-neutral)
+<!-- Fixes that leave results at the reported settings unchanged, each with its test. -->
+
+## Adversarial review
+<!-- The stage-end review agent's objections and the answers. -->
+
+## Sign-off
+<!-- Date, what was signed off, by whom. -->
