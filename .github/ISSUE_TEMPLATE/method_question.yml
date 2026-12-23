@@ -1,0 +1,22 @@
+name: Method question
+description: Question or propose a method, a default value or a stop list
+labels: [method]
+body:
+  - type: input
+    id: method
+    attributes:
+      label: Which method step?
+      description: If you can, give its id from docs/methods/register.yaml.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Question or proposal
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: References (with DOI) or results. State the data and the metric.

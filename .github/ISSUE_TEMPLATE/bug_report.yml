@@ -1,0 +1,27 @@
+name: Bug report
+description: Something fails or gives a wrong result
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not paste records or abstracts from Scopus or Web of Science. They are licensed.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Command and full error message
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and platform
+      placeholder: "litsynth 0.3.0, Python 3.12, macOS 15 arm64, requirements/lock.txt"
+    validations:
+      required: true
