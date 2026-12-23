@@ -88,7 +88,7 @@ section/page locator>
 | L319 | S3 | Bouthillier et al. (2021). Accounting for Variance in Machine Learning Benchmarks. *arXiv* | doi:10.48550/arxiv.2103.03098 | ✓ on disk |
 | L320 | S3 | Holm (1979). A Simple Sequentially Rejective Multiple Test Procedure. *Scandinavian Journal of Statistics* |  | ✓ on disk |
 | L321 | S3 | Steegen et al. (2016). Increasing Transparency Through a Multiverse Analysis. *Perspectives on Psychological Science* | doi:10.1177/1745691616658637 | ✓ on disk |
-| L322 | S3 | Simonsohn et al. (2020). Specification curve analysis. *Nature Human Behaviour* | doi:10.1038/s41562-020-0912-z | **you supply** |
+| L322 | S3 | Simonsohn et al. (2020). Specification curve analysis. *Nature Human Behaviour* | doi:10.1038/s41562-020-0912-z | ✓ on disk in open versions: working paper of November 2015 (`L322.pdf`) and the publisher's supplement (`L322_supplement.pdf`); see "To supply" |
 | L323 | S3 | Hayes & Krippendorff (2007). Answering the Call for a Standard Reliability Measure for Coding Data. *Communication Methods and Measures* | doi:10.1080/19312450709336664 | ✓ on disk |
 | L324 | S3 | Grimmer & Stewart (2013). Text as Data: The Promise and Pitfalls of Automatic Content Analysis Methods for Political Texts. *Political Analysis* | doi:10.1093/pan/mps028 | ✓ on disk |
 | L325 | S3 | Lakens (2017). Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses. *Social Psychological and Personality Science* | doi:10.1177/1948550617697177 | ✓ on disk |
@@ -113,7 +113,9 @@ section/page locator>
 | L505 | S5 | Brunet et al. (2004). Metagenes and molecular pattern discovery using matrix factorization. *Proceedings of the National Academy of Sciences* | doi:10.1073/pnas.0308531101 | ✓ on disk |
 | L506 | S5 | Févotte & Idier (2010). Algorithms for nonnegative matrix factorization with the beta-divergence. *arXiv* | doi:10.48550/arxiv.1010.1763 | ✓ on disk |
 | L507 | S5 | Agrawal et al. (2018). What is wrong with topic modeling? And how to fix it using search-based software engineering. *Information and Software Technology* | doi:10.1016/j.infsof.2018.02.005 | ✓ on disk |
-| L508 | S5 | Roberts et al. (2016). Navigating the Local Modes of Big Data: The Case of Topic Models. *Computational Social Science* | doi:10.1017/cbo9781316257340.004 | **you supply** |
+| L508 | S5 | Roberts et al. (2016). Navigating the Local Modes of Big Data: The Case of Topic Models. *Computational Social Science* | doi:10.1017/cbo9781316257340.004 | not needed, replaced by L509 |
+| L509 | S5 | Roberts et al. (2019). stm: An R Package for Structural Topic Models. *Journal of Statistical Software* 91(2) (added 2026-12-23) | doi:10.18637/jss.v091.i02 | ✓ on disk |
+| L510 | S5 | Belford et al. (2017). Stability of topic modeling via matrix factorization. *Expert Systems with Applications* (arXiv version; added 2026-12-23) | doi:10.1016/j.eswa.2017.08.047 | ✓ on disk |
 | L601 | S6 | Grootendorst (2022). BERTopic: Neural topic modeling with a class-based TF-IDF procedure. *arXiv* | doi:10.48550/arxiv.2203.05794 | ✓ on disk |
 | L602 | S6 | Cohan et al. (2020). SPECTER: Document-level Representation Learning using Citation-informed Transformers. *Proceedings of the conference - Association for Computational Linguistics. Meeting* | doi:10.18653/v1/2020.acl-main.207 | ✓ on disk |
 | L603 | S6 | Singh et al. (2023). SciRepEval: A Multi-Format Benchmark for Scientific Document Representations. *Conference on Empirical Methods in Natural Language Processing (EMNLP)* | doi:10.18653/v1/2023.emnlp-main.338 | ✓ on disk |
@@ -188,7 +190,7 @@ documents against their OSF project. Same acceptance rule for PDFs as above.
 | L813 | S8 | Cassotti et al. (2023). XL-LEXEME: WiC Pretrained Model for Cross-Lingual LEXical sEMantic changE. *ACL (short papers)* | doi:10.18653/v1/2023.acl-short.135 | ✓ on disk |
 | L915 | S9 | Ahlgren et al. (2020). Enhancing direct citations: A comparison of relatedness measures for community detection in a large set of PubMed publications. *Quantitative Science Studies* | doi:10.1162/qss_a_00027 | ✓ on disk |
 | L916 | S7, S9 | Xie & Waltman (2025). A comparison of citation-based clustering and topic modeling for science mapping. *Scientometrics* | doi:10.1007/s11192-025-05324-z | ✓ on disk (arXiv version, 2309.06160) |
-| L917 | S9 | Gläser et al. (2017). Same data—different results? Towards a comparative approach to the identification of thematic structures in science. *Scientometrics* | doi:10.1007/s11192-017-2296-z | **you supply** (open access) |
+| L917 | S9 | Gläser et al. (2017). Same data—different results? Towards a comparative approach to the identification of thematic structures in science. *Scientometrics* | doi:10.1007/s11192-017-2296-z | ✓ on disk |
 | L918 | S9 | [CWTS cluster stability by resampling.] Leads: van Eck's CWTS slides on cluster stability; arXiv:2505.18180 | — | to resolve in S9 |
 | L1005 | S10 | Kataoka et al. (2025). Automating the data extraction process for systematic reviews using GPT-4o and o3. *Research Synthesis Methods* | doi:10.1017/rsm.2025.10030 | ✓ on disk |
 | L1006 | S10 | Gartlehner et al. (2025). Artificial Intelligence–Assisted Data Extraction With a Large Language Model: A Study Within Reviews. *Annals of Internal Medicine* | doi:10.7326/annals-25-00739 | ✓ on disk (medRxiv preprint, 21 Mar 2025; check numbers against the published version) |
@@ -206,15 +208,28 @@ documents against their OSF project. Same acceptance rule for PDFs as above.
 
 ## To supply
 
-Save each as `docs/reference/methods/<ID>.pdf`. **Nothing is missing for S0b, S1 or S2a.**
+**Nothing is missing.** The last three items were settled on 2026-12-23:
 
-| ID | Needed before | Work | Where |
-|---|---|---|---|
-| L322 | S3 | Simonsohn et al. (2020). Specification curve analysis. *Nature Human Behaviour* 4, 1208–1214. Only the 2015 working paper is open. A publisher correction exists (doi:10.1038/s41562-020-00974-w). | doi:10.1038/s41562-020-0912-z, via TUM access |
-| L508 | S5 | Roberts et al. (2016). Navigating the Local Modes of Big Data: The Case of Topic Models | Free copy on Brandon Stewart's page, "Copy available here": https://bstewart.scholar.princeton.edu/publications/navigating-local-modes-big-data-case-topic-models (the site blocks scripts) |
-| L917 | S9 | Gläser et al. (2017). Same data—different results? | Open access: https://doi.org/10.1007/s11192-017-2296-z (the site blocks scripts) |
+- **L917:** supplied by the user and renamed after its title was checked.
+- **L322** (*Nature Human Behaviour* 4, 1208–1214) is not available through TUM. S12b needs
+  the three steps and the joint tests, and the working paper has both (pp. 6 and 14). The
+  publisher's supplement adds bootstrapped inference and other ways to draw the curve.
+  Cite the version a statement was read in. If the article itself has to be quoted, order
+  it through the library's document delivery. A publisher correction exists
+  (doi:10.1038/s41562-020-00974-w).
+- **L508** is not available to the user. **L509**, by the same three authors and open access,
+  covers what S5 needs from it: the estimation problem is multi-modal and sensitive to
+  initialisation (PDF p. 9), many runs are compared with `selectModel` (p. 10), and
+  multi-modality is checked across runs (appendix A.3, p. 38). **L510** adds the same
+  question for NMF, the production model of Track C.
+
+Archived author copies exist for L322 (2018 version) and L508. They timed out for scripts;
+in a browser they may open:
+`web.archive.org/web/20250711044529/https://urisohn.com/sohn_files/wp/wordpress/wp-content/uploads/Paper-Specification-curve-2018-11-02.pdf`
+and `web.archive.org/web/20250405020451/https://scholar.harvard.edu/files/dtingley/files/multimod.pdf`.
 
 Optional: L1216, and the published version of L1006 (doi:10.7326/annals-25-00739).
 
 History: on 2026-12-10 the user supplied 24 files; each was renamed only after its title
-was found on its first pages. On 2026-12-23 open copies were found for 17 more.
+was found on its first pages. On 2026-12-23 open copies were found for 17 more, the user
+supplied L917, and L322 (open versions), L509 and L510 were added.
