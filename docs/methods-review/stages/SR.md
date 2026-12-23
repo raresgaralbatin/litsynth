@@ -27,8 +27,12 @@ methods that are still under review; the README says which stages are done.
 ## Pilot users
 
 Two or three outside researchers run the open-data tutorial and file issues. Who and
-when is the user's decision. the domain expert's group and other TUM chairs are candidates, to be
+when is the user's decision. The domain expert's group and other university chairs are candidates, to be
 approached only when the user says so.
 
 ## Log
 <!-- Date | release or feedback | what changed or what was learned | issue link. -->
+
+| Date | Release or feedback | What changed or was learned |
+|---|---|---|
+| 2026-12-23 | 0.3.0 | First public pre-release (S0b); no method or result changes |

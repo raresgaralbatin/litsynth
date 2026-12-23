@@ -1,12 +1,12 @@
 <!-- Provenance: Explore agent report, methods-review planning session, 2026-12-10.
      Saved verbatim, except that absolute home paths were shortened to repo-relative
-     ones. File:line references refer to commit 5bf7a39 (tag v0.2-pre-review).
+     ones. File:line references refer to tag v0.2-pre-review.
      Findings marked verified were checked by the agent; unmarked ones are leads, to be
      re-verified in their stage before any decision rests on them. -->
 
 I found 19 likely defects and many places where comments, configs and code disagree. The most serious: Track C always uses seed 42, the c-TF-IDF config is ignored, the cross-track correlation pairs up unrelated topics, and the Leiden/medoid path that production uses has no tests.
 
-**How this was gathered.** The code-review graph (CRG) points to an old checkout path (`~/...`), so its results do not describe this repo. The `graphify` command is broken: its script points to a Python interpreter in that old location. Every claim below therefore comes from reading the files directly. Where behaviour depends on a library, I read the installed source in `.venv`: bertopic 0.17.4, leidenalg 0.12.0, python-louvain 0.16, gensim 4.4.0, scikit-learn 1.8.0, umap-learn 0.5.11, hdbscan 0.8.42. Paths below are relative to ``. "cooc.py" means `src/litsynth/text_mining/cooccurrence.py`.
+**How this was gathered.** The code-review graph (CRG) points to an old checkout path, so its results do not describe this repo. The `graphify` command is broken: its script points to a Python interpreter in that old location. Every claim below therefore comes from reading the files directly. Where behaviour depends on a library, I read the installed source in `.venv`: bertopic 0.17.4, leidenalg 0.12.0, python-louvain 0.16, gensim 4.4.0, scikit-learn 1.8.0, umap-learn 0.5.11, hdbscan 0.8.42. Paths below are relative to ``. "cooc.py" means `src/litsynth/text_mining/cooccurrence.py`.
 
 ---
 

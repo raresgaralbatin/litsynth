@@ -1,6 +1,6 @@
 <!-- Provenance: Explore agent report, methods-review planning session, 2026-12-10.
      Saved verbatim, except that absolute home paths were shortened to repo-relative
-     ones. File:line references refer to commit 5bf7a39 (tag v0.2-pre-review).
+     ones. File:line references refer to tag v0.2-pre-review.
      Findings marked verified were checked by the agent; unmarked ones are leads, to be
      re-verified in their stage before any decision rests on them. -->
 
@@ -238,7 +238,7 @@
 **Regression tests** (`tests/pipeline/test_bibliometrics.py`)
 - `::test_synthetic_outputs_unchanged`: a 46-paper synthetic corpus; 6 CSVs compared with rtol 1e-9.
 - `::test_flow_outputs_byte_identical`: sha256 of every output CSV; skips without the corpus.
-- Both guard against changes relative to commit 26a0e94. Neither checks correctness.
+- Both guard against changes relative to the code that still read the corpus CSV directly. Neither checks correctness.
 
 ## (a) Hardcoded numeric and threshold literals
 

@@ -14,8 +14,8 @@ claim rests on a number inside the source, that number and its locator.
 
 # Seed: the project-study report's verified list
 
-Copied unchanged on 2026-12-10 from the course folder,
-`report/sources/REFERENCES.md` (verified 9–12 September 2026). Its "Still to verify"
+Copied unchanged on 2026-12-10 from the project report's
+source folder (verified 9–12 September 2026). Its "Still to verify"
 section is still unverified. Chapter and section numbers refer to the report.
 
 ## (report) References — verified

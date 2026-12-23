@@ -1,6 +1,6 @@
 <!-- Provenance: Explore agent report, methods-review planning session, 2026-12-10.
      Saved verbatim, except that absolute home paths were shortened to repo-relative
-     ones. File:line references refer to commit 5bf7a39 (tag v0.2-pre-review).
+     ones. File:line references refer to tag v0.2-pre-review.
      Findings marked verified were checked by the agent; unmarked ones are leads, to be
      re-verified in their stage before any decision rests on them. -->
 
@@ -8,7 +8,7 @@
 
 All paths are under . Each section gives the full path once, and the bullets under it cite `Lnn` in that file.
 
-**How this was gathered.** CRG returned 0 nodes for both `semantic_search_nodes` and `query_graph tests_for`. `.venv/bin/graphify` does not run because its shebang points at an old "~/..." path. `~/.local/bin/graphify query` ran but returned no EXTRACTED rows for these modules. So everything below comes from reading the files in full, plus grep. I checked library behaviour in the installed gensim 4.4.0 source. I checked model, API and pricing facts against the bundled claude-api skill docs.
+**How this was gathered.** CRG returned 0 nodes for both `semantic_search_nodes` and `query_graph tests_for`. `.venv/bin/graphify` does not run because its shebang points at an old checkout path. `~/.local/bin/graphify query` ran but returned no EXTRACTED rows for these modules. So everything below comes from reading the files in full, plus grep. I checked library behaviour in the installed gensim 4.4.0 source. I checked model, API and pricing facts against the bundled claude-api skill docs.
 
 ## 1. Evaluation layer
 
@@ -107,7 +107,7 @@ All paths are under . Each section gives the full path once, and the bullets und
    - The embedded text is title + " " + abstract (L92, L100-101).
 4. Tests: UNTESTED.
 5. Flags:
-   - [BUG?] `import bertopic_stability_sweep as sweep` (L79) fails. That module has been in scripts/robustness/ since commit 1b902ac, and no .pth file or PYTHONPATH entry covers it.
+   - [BUG?] `import bertopic_stability_sweep as sweep` (L79) fails. That module has been in scripts/robustness/ since the move to one package, and no .pth file or PYTHONPATH entry covers it.
    - It inherits `sweep._fit` and the missing stopword list (see §3).
    - [METHOD-Q] Selection uses c_v and diversity on the same corpus that the benchmark later evaluates.
 
@@ -156,7 +156,7 @@ All paths are under . Each section gives the full path once, and the bullets und
    - Outlier reduction: "distributions" strategy, threshold 0.1.
 4. Tests: UNTESTED.
 5. Flags:
-   - [BUG?] `_vectorizer` reads `PROJECT_ROOT/"src"/"preprocessing"/"stopwords.txt"` (L128). That file was deleted in 1b902ac; it was identical to config/stopwords/flow/stopwords.txt (510 lines, checked with diff). The script now silently uses only sklearn's ENGLISH_STOP_WORDS.
+   - [BUG?] `_vectorizer` reads `PROJECT_ROOT/"src"/"preprocessing"/"stopwords.txt"` (L128). That file was deleted in the move to one package; it was identical to config/stopwords/flow/stopwords.txt (510 lines, checked with diff). The script now silently uses only sklearn's ENGLISH_STOP_WORDS.
    - [MISMATCH] It is described as production-equivalent, but it has no MMR, no reduce_frequent_words, and top_n_words 10 instead of 15.
 
 ### scripts/robustness/bertopic_embedding_stability.py
@@ -468,6 +468,6 @@ All of these are UNTESTED.
 5. **Tokenizer K = 7**: comments in benchmark_tokenizers.py say it comes from the production c_v grid on run 45b2eb8f2142 (unverified).
 
 `★ Insight ─────────────────────────────────────`
-- Several problems come from one cause: commit 1b902ac moved the scripts into subfolders and deleted `src/preprocessing/stopwords.txt`. Three evidence scripts now quietly run without the project stop list, and one cannot import its sibling module. The published evidence may have been produced before that commit, but these scripts cannot reproduce it now.
+- Several problems come from one cause: the commit that made one package moved the scripts into subfolders and deleted `src/preprocessing/stopwords.txt`. Three evidence scripts now quietly run without the project stop list, and one cannot import its sibling module. The published evidence may have been produced before that commit, but these scripts cannot reproduce it now.
 - The coherence numbers depend on settings nobody chose explicitly: gensim's default windows (110 for c_v, 10 for c_npmi), silent removal of out-of-vocabulary words, and the topn denominator. Together these mean scores are not comparable across methods whose topic words have different forms (unlemmatised BERTopic keywords vs lemmas) or different list lengths.
 `─────────────────────────────────────────────────`

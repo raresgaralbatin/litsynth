@@ -4,7 +4,7 @@ This folder records the methods review that takes litsynth from the project-stud
 (tag `v0.2-pre-review`) to a published v1.0. Every method step, from corpus curation to
 Q&A, must be shown to be purposeful, the best of a pre-registered set of candidates,
 validated, and fully tested. The goal is a tool paper and then a methods paper, possibly
-with a domain expert and a second rater. Since the strategy review of 2026-12-10
+with domain experts as co-authors. Since the strategy review of 2026-12-10
 (`strategy/`), the review also builds what makes the tool worth using: uncertainty,
 provenance and reports as outputs, an open-data path, and interfaces for agents.
 
@@ -33,10 +33,10 @@ transcript, carries the state from one session to the next.
    `project-study-final`.
 4. The bibliometric half (Tobias Wolf's) gets a full review, and changes are allowed.
    Tobias is informed at the start of S9.
-5. Validation uses artificial designs (V1–V12 below), with a domain expert as the flow
-   domain expert. A colleague act as second rater. Wilden (2018) is the
+5. Validation uses artificial designs (V1–V12 below), with a flow
+   domain expert. A colleague acts as second rater. Wilden (2018) is the
    reproduction reference.
-6. Licence: MIT, agreed with Tobias (commit 12f470c). leidenalg and python-igraph are GPL
+6. Licence: MIT, agreed with Tobias. leidenalg and python-igraph are GPL
    dependencies, imported, not bundled.
 7. Scope (session 2): the review also makes the tool valuable to researchers in many
    fields and to AI agents, "bigger than bibliometrix and Leximancer, but transparent and
@@ -141,25 +141,39 @@ strategy review" with its share of the new scope.
 |---|---|---|---|
 | S0 | Setup, environment, baseline, ledger, licence, literature intake | 1–2 (done) | Tobias (licence) |
 | **S0b** | **Go public: history audit, public repository, CI, community files, AGENTS.md, pre-release 0.3** | **1** | — |
-| S1 | Data: retrieval, curation, ingestion, OpenAlex (identifier-first schema, frozen inputs, coverage report, corpus recipes, wilden-open), sealed corpus | 4 | The domain expert: borderline sample |
+| S1 | Data: retrieval, curation, ingestion, OpenAlex (identifier-first schema, frozen inputs, coverage report, corpus recipes, wilden-open), sealed corpus | 4 | Domain expert: borderline sample |
 | S2a | Preprocessing: defects, parse cache with sentence offsets, harness | 1 | — |
-| S3 | Yardstick, statistics, uncertainty conventions, validation kit V1–V7, LLM judge | 3–4 | The domain expert + 2nd rater: calibration |
+| S3 | Yardstick, statistics, uncertainty conventions, validation kit V1–V7, LLM judge | 3–4 | Domain expert + 2nd rater: calibration |
 | **SC** | **Output contracts: JSON Schemas for manifest, provenance, uncertainty and CLI envelope; reporting-guideline field map; export formats** | **1–2** | — |
 | S2b | Preprocessing decisions (multiverse, judged with S3) | 1–2 | — |
 | S4 | Track A: co-occurrence (+ stability, sentence provenance, exports) | 2–3 | — |
 | S5 | Track C: NMF / LDA / LSA (+ stability, provenance) | 1–2 | — |
 | S6 | Track B: BERTopic and encoders (alternative models deferred, D4) | 2–3 | — |
 | S9 | Bibliometrics (before S7, which needs its clusters; + cross-criterion relatedness, stability, exports) | 3–4 | Tobias informed |
-| S7 | Cross-method synthesis, text–citation crosswalk, open-vs-licensed agreement, replication and analysis scripts | 1–2 | The domain expert + 2nd rater: blind topic review |
-| S8 | Temporal and diachronic (+ usage-level change candidate, intervals) | 2 | The domain expert: drift plausibility |
-| S10 | LLM layer as a logged annotation layer (Track D, labels, narratives, AI-use disclosure) | 1–2 | The domain expert: coding sample |
-| S11 | RAG / Q&A (+ citation resolution check, retrieval for MCP) | 1–2 | The domain expert: query set |
+| S7 | Cross-method synthesis, text–citation crosswalk, open-vs-licensed agreement, replication and analysis scripts | 1–2 | Domain expert + 2nd rater: blind topic review |
+| S8 | Temporal and diachronic (+ usage-level change candidate, intervals) | 2 | Domain expert: drift plausibility |
+| S10 | LLM layer as a logged annotation layer (Track D, labels, narratives, AI-use disclosure) | 1–2 | Domain expert: coding sample |
+| S11 | RAG / Q&A (+ citation resolution check, retrieval for MCP) | 1–2 | Domain expert: query set |
 | **S12a** | **Interfaces: JSON CLI, Python API, read-only MCP, `litsynth report`, exports, licence-aware bundles, run explorer, hosted demo, orchestration** | **2** | — |
 | **S12b** | **Release: joint robustness as a specification curve, sealed corpus, v1.0 runs, open-data tutorial, release criteria, JOSS/pyOpenSci, paper outline** | **3** | 2nd rater: GLOBAL check |
 | **SR** | **Release track, alongside: pre-releases after S1, S6 and S9; pilot users; changelog** | **—** | pilot users, when the user decides |
-| **ET** | **Extensions after v1.0 (E1–E9), each through the protocol and a local gold set** | **—** | The domain expert (E2), when the user decides |
+| **ET** | **Extensions after v1.0 (E1–E9), each through the protocol and a local gold set** | **—** | Domain expert (E2), when the user decides |
 
 Total about 35–40 sessions (30–34 before the strategy review).
+
+## S0b in short
+
+S0b made the repository public and changed no method and no result. It has no stage file here.
+
+- **History.** This repository starts from a cleaned copy of the private development history.
+  Stored notebook outputs, private working notes, local paths and the names of people who had
+  not been asked were removed from every commit; a few sentences and commit messages were
+  reworded. The number of commits, their dates and their authors are unchanged, their ids are not.
+- **Reproducibility.** `src/` and `config/` are byte-identical to the private repository at the
+  tags `project-study-final` and `v0.2-pre-review`, so the reported run ids still follow from them.
+- **Added.** CI on Linux and macOS with Python 3.12 and 3.13, `requirements/lock-linux.txt` and
+  `lock-macos-py313.txt`, CONTRIBUTING, GOVERNANCE, a code of conduct, issue templates and
+  `AGENTS.md`. Python 3.14 waits for an upgrade of the locked environment.
 
 ## Session playbook
 
@@ -175,8 +189,7 @@ Total about 35–40 sessions (30–34 before the strategy review).
 | Review agent | At stage end, one fresh Opus agent gets the code and outputs (not the conclusions) and tries to break each decision. Answers go under "Adversarial review". |
 | End of session | Ledger, register and cards updated; `pytest -q` and `ruff check src tests scripts` green; a commit; result-changing decisions listed for sign-off. |
 
-**Kickoff prompt** for the method stages (replace Sx). S0b changes no method and has its own
-prompt in `stages/S0b.md`.
+**Kickoff prompt** for the method stages (replace Sx).
 
 > Methods review, stage Sx. Read docs/methods-review/README.md, stages/Sx.md, the Sx part
 > of inventory/ and the literature notes it lists. Read the code of every method in scope

@@ -1,6 +1,6 @@
 # Baseline before the methods review
 
-State: tag `v0.2-pre-review` (commit 5bf7a39), 2026-12-10, macOS arm64, Python 3.12.13,
+State: tag `v0.2-pre-review`, 2026-12-10, macOS arm64, Python 3.12.13,
 environment rebuilt from `requirements/lock.txt`.
 
 | Check | Result |

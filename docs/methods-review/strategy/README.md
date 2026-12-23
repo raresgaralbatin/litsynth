@@ -86,8 +86,8 @@ details.
 - **The hosted demo shows structure, titles, identifiers and links.** Abstract text
   appears only as short snippets. OpenAlex stores abstracts as inverted indexes "due to
   legal constraints", so reconstructed full abstracts are not republished in bulk.
-- **People:** pilot users (SR), the second rater's GLOBAL check (S12b) and the domain expert's
-  coding are scheduled only when you decide to involve them.
+- **People:** pilot users (SR), the second rater's GLOBAL check (S12b) and the domain
+  expert's coding are scheduled only when you decide to involve them.
 - **Resampling** stays subsampling without replacement for anything computed from text,
   as the report also concludes. CWTS-style edge-weight resampling is pre-registered only
   as a candidate for citation networks in S9.

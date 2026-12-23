@@ -1,6 +1,6 @@
 <!-- Provenance: Plan agent report, methods-review planning session, 2026-12-10.
      Saved verbatim, except that absolute home paths were shortened to repo-relative
-     ones. File:line references refer to commit 5bf7a39 (tag v0.2-pre-review).
+     ones. File:line references refer to tag v0.2-pre-review.
      Findings marked verified were checked by the agent; unmarked ones are leads, to be
      re-verified in their stage before any decision rests on them. -->
 
