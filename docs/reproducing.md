@@ -8,7 +8,7 @@ traces to one of these directories:
 | Flow theory: papers citing Csikszentmihalyi (1975) | `flow` | **`65fb1dd7b268`** | 1,925 | 1984–2026 | 15 topics | 7 topics | 5 communities |
 | Exploration–exploitation: papers citing March (1991), after Wilden et al. (2018) | `wilden` | **`f8c3cb7fbe18`** | 4,709 | 1991–2016 | 29 topics | 13 topics | 6 communities |
 
-Earlier run ids that appear in [development/](development/) are superseded
+Other run ids that appear in the code or its history are superseded
 (older corpus versions, configurations or a since-fixed embedding cache).
 
 ## 1. Environment

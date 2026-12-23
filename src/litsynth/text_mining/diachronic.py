@@ -15,8 +15,7 @@ Tracks, for a small list of supervisor-chosen "central terms" (e.g. ``flow``,
 Year windows are non-overlapping by default (configurable). The PMI row
 for a term in a window comes from a fresh per-window co-occurrence matrix
 restricted to the existing cooccurrence-track vocabulary — so we measure
-how the term's *relationships* shift while holding the vocab constant. This
-matches the recommended approach in docs/development/plan_diachronic_drift.md.
+how the term's *relationships* shift while holding the vocab constant.
 """
 
 from __future__ import annotations

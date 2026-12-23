@@ -1,9 +1,22 @@
 # Changelog
 
-## Methods review (in progress, branch `methods-review`)
+## 0.3.0 (2026-12-23): first public pre-release
 
-The staged review toward v1.0 (`docs/methods-review/`). Changes so far leave the
-reported run ids unchanged.
+The first release of the public repository, and the start of the staged methods review
+toward v1.0 (`docs/methods-review/`). The reported run ids are unchanged.
+
+### Public repository
+- The history was cleaned before publication; what was removed is listed under "S0b in short"
+  in `docs/methods-review/README.md`.
+- Continuous integration on Linux and macOS with Python 3.12 and 3.13.
+- `requirements/lock-linux.txt` and `requirements/lock-macos-py313.txt`, with the versions of
+  `lock.txt`; a test keeps them in step.
+- CONTRIBUTING, GOVERNANCE, a code of conduct, issue templates, and `AGENTS.md` for coding agents.
+- Fixed: the Docker build failed because `.dockerignore` left out `LICENSE`.
+- Fixed: no lock file contained Streamlit, so `litsynth dashboard` could not start. Its packages
+  are pinned in `requirements/lock-dashboard.txt`, which the Docker image installs too.
+
+### Methods review
 
 - Licence: MIT (`LICENSE`), agreed by both authors.
 - Hugging Face models pinned to hub commits (`config/hf_models.yaml`); downloads,
@@ -37,8 +50,7 @@ run ids (`65fb1dd7b268`, `f8c3cb7fbe18`) and the curated corpora are unchanged.
   `config/datasets.yaml`.
 - Scripts grouped by purpose (`curation`, `replication`, `tuning`, `robustness`,
   `benchmarks`, `analysis`, `figures`).
-- Documentation in `docs/`; working documents of the project in
-  `docs/development/`.
+- Documentation in `docs/`.
 - Locked environments in `requirements/`; continuous integration (ruff and
   pytest); Dockerfile and Compose file; Makefile; pre-commit hooks.
 - `LITSYNTH_ROOT` to point the package at another project directory.

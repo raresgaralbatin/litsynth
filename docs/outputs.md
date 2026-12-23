@@ -25,7 +25,7 @@ Topic and community ids are local to each method: `nmf_topic_id = 3` and
 
 ## Track A: co-occurrence (`cooccurrence/`)
 
-The concept network that replaces Leximancer: concepts are nouns and noun
+The concept network, an open alternative to Leximancer's concept maps: concepts are nouns and noun
 phrases, edges are PPMI-weighted co-occurrences in a ±5-token window, and
 communities are found by Leiden (the medoid partition over seeds).
 

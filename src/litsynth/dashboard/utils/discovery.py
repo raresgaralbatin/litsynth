@@ -1,7 +1,7 @@
 """Discover the runs and artefacts available on disk.
 
 A "run" is a folder under data/outputs/ named by its sha256-derived run_id
-(see CLAUDE.md §3). For each run we report which tracks were executed
+(see AGENTS.md, principle 3). For each run we report which tracks were executed
 (bertopic / classical / cooccurrence / consensus / drift) and which variant
 subfolders exist, so the dashboard can adapt its UI to what the user
 actually has.

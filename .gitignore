@@ -6,8 +6,9 @@
 data/*
 !data/README.md
 
-# Copyrighted reference papers kept locally for development
+# Copyrighted reference papers and private working notes, kept locally
 docs/reference/
+docs/development/
 
 # ---------------------------------------------------------------------------
 # Python

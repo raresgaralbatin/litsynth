@@ -1,7 +1,7 @@
 """Regression tests for litsynth.pipeline.bibliometrics: the analysis results stay fixed.
 
 The expected outputs in data/bibliometrics/ were written by the code that still read
-the corpus CSV directly (commit 26a0e94); since then the bibliometric half reads Paper
+the corpus CSV directly; since then the bibliometric half reads Paper
 records. Both tests prove that switch changed no result:
 
 - the synthetic corpus (invented papers in the Scopus format, made by

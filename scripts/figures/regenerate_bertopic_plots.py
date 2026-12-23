@@ -13,7 +13,7 @@ ever firing. This script reads what's already on disk and produces:
     - intertopic_distance.html   (2D bubble plot, topic = bubble)
     - topic_wordclouds.png       (wordcloud grid)
 
-  Phase-M additions (config-independent — see project_evolution Phase M):
+  Phase-M additions (config-independent):
     - topic_hierarchy.html       (Jaccard dendrogram of topic top words)
     - topic_paper_bipartite.html (topic hub ↔ paper bipartite)
     - theme_sankey.html          (theme persistence across decades)

@@ -19,7 +19,7 @@ psychology. This page fixes the sense in which a term is used here.
 | **NMF / LDA / LSA** | Non-negative matrix factorisation (TF-IDF input, deterministic initialisation; the production classical model), latent Dirichlet allocation (word counts, probabilistic) and latent semantic analysis (truncated SVD of TF-IDF). |
 | **Seed-aware tuning** | Choosing hyperparameters on their behaviour over several seeds (spread of K, agreement between partitions, collapsed fits), not on one lucky seed (`scripts/tuning/tune_bertopic_seedaware.py`). |
 
-## Co-occurrence track (the Leximancer replacement)
+## Co-occurrence track (an open alternative to Leximancer's concept maps)
 
 | Term | Meaning here |
 |---|---|
@@ -54,7 +54,7 @@ psychology. This page fixes the sense in which a term is used here.
 |---|---|
 | **Wilden et al. (2018)** | The reference study: bibliographic coupling and Leximancer text mining of the papers citing March (1991). Replicated by the `wilden` study. |
 | **March (1991)** | *Exploration and exploitation in organizational learning*: exploration (search, variation, experimentation) against exploitation (refinement, efficiency, execution). |
-| **Leximancer** | The proprietary text-mining tool of the reference study; its concept-map method is replaced here by the transparent co-occurrence track. |
+| **Leximancer** | The proprietary text-mining tool of the reference study; the co-occurrence track is an open, documented alternative to its concept maps. |
 | **Csikszentmihalyi (1975)** | *Play and intrinsic rewards*, the focal work of the `flow` study. |
 | **Flow** | The experience of complete absorption in an activity, which arises when challenge and skill are in balance; **autotelic**: rewarding in itself. |
 | **Journal allow-list** | FT50 ∪ ABS ≥ 3 ∪ VHB Marketing ≥ B ∪ Scopus Q1 Marketing: the journals the `flow` corpus is restricted to. |

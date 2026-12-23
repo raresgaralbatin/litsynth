@@ -24,7 +24,7 @@ Usage:
 
 Nothing in this script invents data — counts come from `topic_info.csv`,
 keywords come from `topic_keywords.json`, the relabelled names come from
-the supervisor's message above. Topic 1 in the chart = topic_id 0 from
+the supervisor's list below. Topic 1 in the chart = topic_id 0 from
 BERTopic (1-indexed for the supervisor's convenience).
 """
 
@@ -38,7 +38,7 @@ import pandas as pd
 from litsynth.datasets import dataset_choices, resolve_run_id
 from litsynth.paths import PROJECT_ROOT
 
-# Supervisor's reframed labels, in the order she supplied them. Index in
+# Supervisor's reframed labels, in the order they were supplied. Index in
 # this list maps to BERTopic topic_id (so "Travel, Tourism, and Experiences"
 # is topic_id=0, displayed on the chart as "Topic 1").
 SUPERVISOR_LABELS: list[str] = [
@@ -95,7 +95,7 @@ def main() -> None:
     topics = topics.sort_values("Topic").reset_index(drop=True)
 
     # Sanity: must have exactly len(SUPERVISOR_LABELS) topics or the
-    # mapping is wrong. Fail loudly per CLAUDE.md.
+    # mapping is wrong. Fail loudly per AGENTS.md.
     if len(topics) != len(SUPERVISOR_LABELS):
         raise SystemExit(
             f"Topic-count mismatch: production has {len(topics)} non-outlier "

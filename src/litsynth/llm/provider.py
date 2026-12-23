@@ -10,7 +10,7 @@ This module is deliberately small and transparent — each provider has
 its own ~20-line adapter so a reader can see exactly which SDK call we
 make. No third-party abstraction layer (no LiteLLM, no LangChain) — the
 project's design principle is "no opaque wrappers around core analysis
-logic" (see CLAUDE.md).
+logic" (see AGENTS.md).
 
 Available providers (selected via ``LLM_PROVIDER`` env var):
 

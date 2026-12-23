@@ -114,6 +114,6 @@ def load_cooccurrence_papers(
 
 
 # Consensus + Drift loaders were removed on 2026-06-20 along with the source
-# tracks (Idea 1 and Idea 3 from INNOVATION_IDEAS.md). The supervisor-facing
+# tracks. The supervisor-facing
 # tool no longer surfaces those analyses; git history preserves the previous
 # loader signatures and the on-disk file formats they read.

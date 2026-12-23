@@ -41,7 +41,7 @@ Sources
    or merely mentions it — is the most valuable thing an LLM can do that
    keyword co-occurrence cannot.
 
-3. CLAUDE.md non-negotiables: schema-first, fail-loudly, source-agnostic.
+3. AGENTS.md principles: schema-first, fail-loudly, source-agnostic.
    All schemas here are frozen Pydantic v2 models with extra="forbid", so
    drift in the LLM output format raises on parse instead of silently
    corrupting downstream artefacts.

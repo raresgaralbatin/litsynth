@@ -4,7 +4,7 @@
 DESIGN DECISION: standard messages API (looped), not Batch API
 =============================================================================
 
-CLAUDE.md says "Do not run LLM extraction synchronously per-paper — always
+AGENTS.md says "Do not run LLM extraction synchronously per-paper — always
 use the Batch API." That guidance is the right default for *production*
 runs. Phase 5 is not a production run: it is the first end-to-end wiring
 of schemas, prompts, validation, caching, and cost accounting. For that

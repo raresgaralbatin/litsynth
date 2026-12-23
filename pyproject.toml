@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "litsynth"
-version = "0.2.0"
+version = "0.3.0"
 description = "Reproducible, transparent computational literature synthesis: topic models and citation networks over a curated corpus."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.12,<3.14"
 authors = [
     { name = "Rares Garalbatin" },
     { name = "Tobias Wolf" },
@@ -20,6 +20,7 @@ keywords = [
 ]
 classifiers = [
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
@@ -102,7 +103,7 @@ all = ["litsynth[nlp,topic,bibliometrics,llm,rag]"]
 litsynth = "litsynth.cli:main"
 
 [project.urls]
-Repository = "https://github.com/raresgaralbatin/computational-research-synthesis"
+Repository = "https://github.com/raresgaralbatin/litsynth"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/litsynth"]

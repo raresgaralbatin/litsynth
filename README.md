@@ -10,7 +10,7 @@ from its inputs.
 
 It started as a replication of the quantitative literature review of
 Wilden et al. (2018), which used BibExcel, Gephi and the proprietary text-mining
-tool Leximancer. litsynth replaces each of them with documented, open methods
+tool Leximancer. litsynth uses documented, open methods in their place
 and adds neural topic models, temporal analysis and a question-answering
 interface over the corpus.
 
@@ -21,8 +21,8 @@ interface over the corpus.
   to a journal allow-list, recovers or drops placeholder abstracts, removes
   near-duplicates, and logs every dropped paper with its reason.
 - **Text mining, three independent tracks:**
-  - A: a concept co-occurrence network (PPMI, Leiden communities), the open
-    replacement for Leximancer;
+  - A: a concept co-occurrence network (PPMI, Leiden communities), an open,
+    documented alternative to Leximancer's concept maps;
   - B: BERTopic on SPECTER embeddings;
   - C: NMF, with LDA and LSA for comparison.
 
@@ -52,14 +52,15 @@ interface over the corpus.
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements/lock.txt && pip install --no-deps -e .
+pip install -r requirements/lock.txt     # Linux: requirements/lock-linux.txt
+pip install --no-deps -e .
 litsynth models download                 # sentence encoders and reranker, once
 
 litsynth datasets                        # registered corpora and their run ids
 litsynth run flow                        # text-mining pipeline -> data/outputs/<run_id>/
 litsynth bibliometrics flow              # coupling, co-citation, main paths
 litsynth ask "How is flow measured in consumer research?"
-litsynth dashboard                       # the Q&A in the browser
+litsynth dashboard                       # the Q&A in the browser (needs requirements/lock-dashboard.txt)
 ```
 
 The bibliographic data is licensed and not part of this repository:
@@ -77,6 +78,13 @@ The bibliographic data is licensed and not part of this repository:
 | `litsynth ask QUESTION` / `litsynth dashboard` | Question answering over the corpus |
 | `litsynth runs list \| show` | Inspect the runs on disk |
 | `litsynth datasets` / `litsynth models list \| download` | Registered corpora; Hugging Face models |
+
+## Status
+
+Version 0.3.0 is a pre-release. The code and the two reported runs are complete, but every
+method is being reviewed before v1.0, and defaults may change. Finished so far: the setup (S0)
+and the move to this public repository (S0b). The [methods review](docs/methods-review/README.md)
+lists the stages and their state.
 
 ## Repository layout
 
@@ -101,7 +109,7 @@ The bibliographic data is licensed and not part of this repository:
 | [Reproducing the results](docs/reproducing.md) | Environment, run ids, curation, re-deriving a run |
 | [Testing](docs/testing.md) | Test tiers, markers, continuous integration |
 | [Glossary](docs/glossary.md) | Terms from topic modelling, bibliometrics and the two studies |
-| [Development history](docs/development/) | Plans, reviews and method reports written during the project |
+| [Methods review](docs/methods-review/README.md) | The ongoing review of every method toward v1.0: protocol, stages, decisions |
 
 ## Authors
 
@@ -109,6 +117,12 @@ Developed in a project study at the Technical University of Munich (summer
 2026) by **Rares Garalbatin** (curation, text mining, temporal analysis, Q&A)
 and **Tobias Wolf** (bibliometric analysis: coupling, co-citation and main-path
 analysis).
+
+## Contributing
+
+Bug reports, questions and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md),
+[GOVERNANCE.md](GOVERNANCE.md) and the [code of conduct](CODE_OF_CONDUCT.md). Coding agents
+start with [AGENTS.md](AGENTS.md).
 
 ## Citing
 

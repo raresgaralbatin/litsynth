@@ -8,4 +8,4 @@ Two halves share one curated corpus and one ``paper_id`` contract:
   and main path analysis over the papers' reference lists.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
