@@ -5,6 +5,8 @@ PYTHON  ?= python3.12
 VENV    ?= .venv
 BIN     := $(VENV)/bin
 DATASET ?= flow
+# lock.txt is the environment of the reported runs (macOS); Linux has its own lock.
+LOCK    ?= $(if $(filter Linux,$(shell uname)),requirements/lock-linux.txt,requirements/lock.txt)
 
 .DEFAULT_GOAL := help
 .PHONY: help install models lint test test-fast run dashboard docker clean
@@ -14,7 +16,7 @@ help:  ## List the targets
 
 install:  ## Create .venv with the locked environment and install litsynth (editable)
 	$(PYTHON) -m venv $(VENV)
-	$(BIN)/pip install -r requirements/lock.txt
+	$(BIN)/pip install -r $(LOCK)
 	$(BIN)/pip install --no-deps -e .
 	@# macOS: Python 3.12 skips .pth files that carry the "hidden" flag; without the
 	@# .pth litsynth is not importable. iCloud Drive re-sets the flag on files in dot

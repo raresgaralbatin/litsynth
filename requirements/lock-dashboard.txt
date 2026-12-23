@@ -1,0 +1,8 @@
+# The Streamlit dashboard, installed on top of any of the lock files (changes no version in them):
+#   pip install -r requirements/lock-dashboard.txt
+altair==6.4.0
+itsdangerous==2.2.0
+pydeck==0.9.4
+streamlit==1.69.0
+streamlit-extras==1.6.0
+streamlit-shadcn-ui==1.6.0

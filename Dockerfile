@@ -17,12 +17,9 @@ ARG PYTHON_VERSION=3.12
 # -----------------------------------------------------------------------------
 FROM python:${PYTHON_VERSION}-slim AS builder
 
-# The extra index serves CPU builds of torch/torchvision: pip prefers the local
-# version "2.x.y+cpu" over the CUDA wheel from PyPI.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # gensim is pinned to a git commit (NumPy 2 support) and is built from source,
 # which needs git and a C compiler.
@@ -34,8 +31,10 @@ RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 
 # Dependencies first, so editing the code does not invalidate this layer.
-COPY requirements/lock.txt /tmp/lock.txt
-RUN pip install --upgrade pip wheel && pip install -r /tmp/lock.txt
+COPY requirements/lock-linux.txt requirements/lock-dashboard.txt /tmp/
+RUN pip install --upgrade pip wheel \
+    && pip install -r /tmp/lock-linux.txt \
+    && pip install -r /tmp/lock-dashboard.txt
 
 # Editable install at the same path the runtime stage uses: litsynth finds
 # config/ and data/ relative to its source tree (src/litsynth/paths.py).

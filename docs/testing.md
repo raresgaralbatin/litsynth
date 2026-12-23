@@ -71,7 +71,9 @@ stub for the same reason.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs two jobs on every push to `main` and every pull request:
-`ruff check` and the test suite on Linux with the locked environment
-(CPU PyTorch). It downloads only `all-MiniLM-L6-v2`, so tests that need other
-models skip, and data-dependent tests skip because `data/` is not versioned.
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request:
+`ruff check`, and the test suite on Linux and macOS with Python 3.12 and 3.13, each
+with its lock file from `requirements/`. No Hugging Face model is downloaded, so tests
+marked `requires_model` skip, and data-dependent tests skip because `data/` is not
+versioned. Run the full suite locally, with the models and the data, before changing an
+analysis step.

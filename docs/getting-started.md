@@ -2,13 +2,14 @@
 
 This page takes you from a fresh clone to a finished run and the corpus Q&A.
 It assumes Python 3.12; the locked environment takes about 3 GB of disk space.
+Python 3.13 works too ([requirements/README.md](../requirements/README.md)).
 
 ## 1. Install
 
 ```bash
-git clone <repository-url> litsynth && cd litsynth
+git clone https://github.com/raresgaralbatin/litsynth.git && cd litsynth
 python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements/lock.txt      # Linux: add --extra-index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements/lock.txt      # Linux: requirements/lock-linux.txt
 pip install --no-deps -e .
 ```
 
@@ -95,6 +96,9 @@ litsynth ask "..." --llm                 # real synthesis; needs an API key
 litsynth ask "..." --bibtex refs.bib     # also export the retrieved papers
 litsynth dashboard                       # the same in the browser, http://localhost:8501
 ```
+
+The dashboard needs six more packages:
+`pip install -r requirements/lock-dashboard.txt`.
 
 In a notebook: `from litsynth.rag.widget import RagWidget; RagWidget()`
 (see `notebooks/06_rag_examples.ipynb`).

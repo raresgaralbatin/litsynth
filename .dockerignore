@@ -3,7 +3,9 @@
 *
 !pyproject.toml
 !README.md
-!requirements/lock.txt
+!LICENSE
+!requirements/lock-linux.txt
+!requirements/lock-dashboard.txt
 !src/
 !config/
 !.streamlit/
