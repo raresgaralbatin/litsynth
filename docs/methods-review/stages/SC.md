@@ -1,8 +1,8 @@
 # SC: Output contracts
 
-Status: proposed by the strategy review (2026-12-10); runs after S3 and before S2b once
-D1 in `../strategy/README.md` is signed off. It changes no result. It defines what every
-later stage must emit, so that uncertainty, provenance and reports are built into the
+Status: not started. Added by the strategy review (2026-12-10, signed off 2026-12-23);
+runs after S3 and before S2b. It changes no result. It defines what every later stage must
+emit, so that uncertainty, provenance and reports are built into the
 tracks rather than retrofitted in S12.
 
 **Why here.** The uncertainty fields must follow the statistical conventions S3 fixes,

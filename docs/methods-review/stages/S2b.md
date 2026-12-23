@@ -15,7 +15,7 @@ S3 yardstick on downstream recovery and stability for each track. Decisions:
 - **an algorithmic, corpus-general stop-list procedure**, plus a shipped "academic genre"
   resource replacing the hand-made lists.
 
-### Added by the strategy review (2026-12-10, pending sign-off)
+### Added by the strategy review (2026-12-10, signed off 2026-12-23)
 
 Source: `../strategy/README.md` and the strategy report's programme table.
 

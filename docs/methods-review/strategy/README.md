@@ -1,8 +1,8 @@
 # Strategy review (2026-12-10): what the tool should become
 
-Status: **proposed, awaiting the user's sign-off on D1–D7 below.** The revised stage
-order and the new stage files take effect once they are signed off. Nothing here changes
-a result: result-changing choices are still decided in their stage, through the
+Status: **signed off by the user on 2026-12-23**: D1–D7 as recommended below, and the
+revised stage order. One condition was added to D2 the same day, after the sign-off (see
+D2). Nothing here changes a result: result-changing choices are still decided in their stage, through the
 protocol in `../README.md`.
 
 | Path | Holds |
@@ -65,14 +65,14 @@ S11 → **S12a** → **S12b**. **SR** (release track) runs alongside throughout,
 with the deferrals in D4 (37–42 without them). The table in `../README.md` gives the
 details.
 
-## Decisions for you
+## Decisions (signed off 2026-12-23)
 
-| # | Decision | Recommendation | Why |
+| # | Decision | Decided | Why |
 |---|---|---|---|
 | D1 | Adopt the position and the v1.0 definition: validated, auditable, open-reproducible, agent-readable. Frontier items wait for v1.x/v2 behind gold sets. | **Yes** | It is the gap the research documents, and it reuses what the review builds anyway |
-| D2 | **Go public now** (S0b), so that JOSS's six-month public-history rule (January 2026) is met at release | **Yes, as a new public repository holding only the clean `methods-review` lineage** | Cheapest high-value step: the clock runs during S1–S12 instead of after v1.0. The history is cleaned in a separate clone first. |
+| D2 | **Go public now** (S0b), so that JOSS's six-month public-history rule (January 2026) is met at release | **Yes, as a new public repository holding only the `methods-review` lineage, after its history is cleaned** | Cheapest high-value step: the clock runs during S1–S12 instead of after v1.0. The history is cleaned in a separate clone first. |
 | D3 | Change the `Paper` schema: a typed identifier map (DOI, OpenAlex, S2, EID, UT), references as resolved ids or raw strings, a licence tag per field. This amends design principle 1. | **Yes, in S1** | Needed for OpenAlex, deduplication and shareable bundles |
-| D4 | Defer to v1.x: the alternative topic models (FASTopic, CTM, TopicGPT-style), local and key-route main paths, and optionally dynamic BERTopic. This narrows "one full pass". | **Yes** (dynamic BERTopic: your call) | Pays for the added scope; the programme critique already proposed it |
+| D4 | Defer to v1.x: the alternative topic models (FASTopic, CTM, TopicGPT-style), local and key-route main paths, and optionally dynamic BERTopic. This narrows "one full pass". | **Yes.** Dynamic BERTopic was left open; it is decided in S8 | Pays for the added scope; the programme critique already proposed it |
 | D5 | leidenalg and python-igraph (GPL): keep them as required dependencies, or move them to a `litsynth[leiden]` extra | **Keep required** (the report proposes the extra) | Leiden is the default of two tracks; an MIT-clean core that cannot run its own defaults is worse. GPL duties apply only to bundles such as the Docker image, as the README already says. In either case, never fall back silently to Louvain. |
 | D6 | A read-only MCP server over finished runs in v1.0 (the critique proposed deferring it) | **Yes** | Thin wrapper once SC's contracts exist; no science-mapping MCP server exists yet |
 | D7 | gensim (LGPL, no push since November 2025, broken by SciPy 1.13 once): own NPMI phrase scoring (S2b) and own coherence (S3) become pre-registered candidates. Dropping gensim would amend the tech stack in CLAUDE.md. | **Heads-up only**; decided in S2b/S3 | Dependency risk, but only evidence can justify a swap |

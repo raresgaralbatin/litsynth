@@ -1,6 +1,6 @@
 # ET: Extensions after v1.0
 
-Status: proposed by the strategy review (2026-12-10). Nothing here is in v1.0. Each item
+Status: added by the strategy review (2026-12-10, signed off 2026-12-23). Nothing here is in v1.0. Each item
 enters through the decision protocol in `../README.md` (method card, candidate set with
 "remove it", pre-registration, four test tiers). **The rule:** a frontier item ships only
 as an opt-in module, with a local gold set and reported agreement. The evidence for each

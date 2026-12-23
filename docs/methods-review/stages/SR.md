@@ -1,7 +1,7 @@
 # SR: Release track (alongside the stages)
 
-Status: proposed by the strategy review (2026-12-10); starts with S0b once D2 is signed
-off. It is not a stage with a gate. It is a log of public releases and of outside
+Status: added by the strategy review (2026-12-10, signed off 2026-12-23); starts with
+S0b. It is not a stage with a gate. It is a log of public releases and of outside
 feedback, kept up to date at the end of the stages it names.
 
 **Why.** JOSS (January 2026) looks at development history and at evidence of impact:

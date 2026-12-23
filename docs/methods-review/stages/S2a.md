@@ -29,7 +29,7 @@ file:line references refer to tag v0.2-pre-review and are re-verified when the s
     what makes the S2b multiverse affordable.
   - Add real-spaCy tests under `requires_model`.
 
-### Added by the strategy review (2026-12-10, pending sign-off)
+### Added by the strategy review (2026-12-10, signed off 2026-12-23)
 
 Source: `../strategy/README.md` and the strategy report's programme table.
 

@@ -40,12 +40,12 @@ transcript, carries the state from one session to the next.
    dependencies, imported, not bundled.
 7. Scope (session 2): the review also makes the tool valuable to researchers in many
    fields and to AI agents, "bigger than bibliometrix and Leximancer, but transparent and
-   configurable". The resulting changes are proposed in `strategy/README.md` and take
-   effect with the user's sign-off on its decisions D1–D7.
+   configurable". The resulting changes are in `strategy/README.md`; the user signed off its
+   decisions D1–D7 and the revised stage order on 2026-12-23.
 8. People: collaborators are approached when the user decides. Stages that need them
    wait for that decision.
 
-## Product goals for v1.0 (proposed 2026-12-10, pending sign-off of D1)
+## Product goals for v1.0 (D1, signed off 2026-12-23)
 
 v1.0 is **validated** (the protocol below), **auditable** (every headline number has an
 interval, every map element links to its papers), **open-reproducible** (frozen OpenAlex
@@ -133,7 +133,7 @@ Headline claims rest on it plus V1, because flow, wilden and flow-open are all i
 
 ## Stage order
 
-Revised 2026-12-10 by the strategy review (pending sign-off of D1–D7 in
+Revised 2026-12-10 by the strategy review and signed off on 2026-12-23 (D1–D7 in
 `strategy/README.md`; bold rows are new). Each stage file has a section "Added by the
 strategy review" with its share of the new scope.
 
@@ -175,7 +175,8 @@ Total about 35–40 sessions (30–34 before the strategy review).
 | Review agent | At stage end, one fresh Opus agent gets the code and outputs (not the conclusions) and tries to break each decision. Answers go under "Adversarial review". |
 | End of session | Ledger, register and cards updated; `pytest -q` and `ruff check src tests scripts` green; a commit; result-changing decisions listed for sign-off. |
 
-**Kickoff prompt** (replace Sx):
+**Kickoff prompt** for the method stages (replace Sx). S0b changes no method and has its own
+prompt in `stages/S0b.md`.
 
 > Methods review, stage Sx. Read docs/methods-review/README.md, stages/Sx.md, the Sx part
 > of inventory/ and the literature notes it lists. Read the code of every method in scope
@@ -197,7 +198,7 @@ Total about 35–40 sessions (30–34 before the strategy review).
 
 ## Release criteria (S12b)
 
-Revised 2026-12-10 (strategy report, release-criteria table; pending sign-off of D1).
+Revised 2026-12-10 (strategy report, release-criteria table); signed off 2026-12-23.
 
 1. Every in-scope `register.yaml` entry is decided, with a complete card, all applicable
    test tiers and verified citations.

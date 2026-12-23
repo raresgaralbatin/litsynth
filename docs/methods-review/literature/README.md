@@ -61,7 +61,7 @@ section/page locator>
 | L106 | S1 | Elmagarmid et al. (2006). Duplicate Record Detection: A Survey. *IEEE Transactions on Knowledge and Data Engineering* | doi:10.1109/tkde.2007.250581 | ✓ on disk |
 | L107 | S1 | Page et al. (2021). The PRISMA 2020 statement: An updated guideline for reporting systematic reviews. *BMJ 372:n71 (also reprinted in other journals)* | doi:10.1136/bmj.n71 | ✓ on disk |
 | L108 | S1 | Rethlefsen et al. (2021). PRISMA-S: an extension to the PRISMA Statement for Reporting Literature Searches in Systematic Reviews. *Systematic Reviews* | doi:10.1186/s13643-020-01542-z | ✓ on disk |
-| L201 | S2 | Denny & Spirling (2018). Text Preprocessing For Unsupervised Learning: Why It Matters, When It Misleads, And What To Do About It. *Political Analysis* | doi:10.1017/pan.2017.44 | **you supply** |
+| L201 | S2 | Denny & Spirling (2018). Text Preprocessing For Unsupervised Learning: Why It Matters, When It Misleads, And What To Do About It. *Political Analysis* | doi:10.1017/pan.2017.44 | ✓ on disk (author version, 27 Sep 2017) |
 | L202 | S2 | Schofield & Mimno (2016). Comparing Apples to Apple: The Effects of Stemmers on Topic Models. *Transactions of the Association for Computational Linguistics* | doi:10.1162/tacl_a_00099 | ✓ on disk |
 | L203 | S2 | Schofield et al. (2017). Pulling Out the Stops: Rethinking Stopword Removal for Topic Models. *Conference of the European Chapter of the Association for Computational Linguistics* | doi:10.18653/v1/e17-2069 | ✓ on disk |
 | L204 | S2 | Maier et al. (2018). Applying LDA Topic Modeling in Communication Research: Toward a Valid and Reliable Methodology. *Communication Methods and Measures* | doi:10.1080/19312458.2018.1430754 | ✓ on disk |
@@ -76,7 +76,7 @@ section/page locator>
 | L307 | S3 | Tan & D'Souza (2025). Toward Purpose-oriented Topic Model Evaluation enabled by Large Language Models. *International Journal on Digital Libraries 26(4) (arXiv:2509.07142)* | arXiv:2509.07142 | ✓ on disk |
 | L308 | S3 | Yang et al. (2024). LLM Reading Tea Leaves: Automatically Evaluating Topic Models with Large Language Models. *TACL, forthcoming (arXiv:2406.09008)* | arXiv:2406.09008 | ✓ on disk |
 | L309 | S3 | Li et al. (2025). Large Language Models Struggle to Describe the Haystack without Human Help: Human-in-the-loop Evaluation of Topic Models. *ACL 2025 (arXiv:2502.14748)* | arXiv:2502.14748 | ✓ on disk |
-| L310 | S3 | Ying et al. (2021). Topics, Concepts, and Measurement: A Crowdsourced Procedure for Validating Topics as Measures. *Political Analysis* | doi:10.1017/pan.2021.33 | **you supply** |
+| L310 | S3 | Ying et al. (2021). Topics, Concepts, and Measurement: A Crowdsourced Procedure for Validating Topics as Measures. *Political Analysis* | doi:10.1017/pan.2021.33 | ✓ on disk (author manuscript, 29 Aug 2021) |
 | L311 | S3 | Bernhard-Harrer et al. (2025). Beyond standardization: a comprehensive review of topic modeling validation methods for computational social science research. *Political Science Research and Methods* | doi:10.1017/psrm.2025.10008 | ✓ on disk |
 | L312 | S3 | Chang et al. (2009). Reading Tea Leaves: How Humans Interpret Topic Models. *neural information processing systems* |  | ✓ on disk |
 | L313 | S3 | Greene et al. (2014). How Many Topics? Stability Analysis for Topic Models. *Lecture notes in computer science* | doi:10.1007/978-3-662-44848-9_32 | ✓ on disk |
@@ -175,47 +175,46 @@ section/page locator>
 | L1207 | S12 | MacIver et al. (2019). Hypothesis: A new approach to property-based testing. *The Journal of Open Source Software* | doi:10.21105/joss.01891 | ✓ on disk |
 | L1208 | S12 | JOSS review criteria, https://joss.readthedocs.io/en/latest/review_criteria.html (web page) | — | web |
 
-### Added by the strategy review (2026-12-10, pending sign-off)
+### Added by the strategy review (2026-12-10, signed off 2026-12-23)
 
-These come from the strategy research notes (`../strategy/research_notes/`) and are **not
-yet resolved** against OpenAlex or arXiv. S0b resolves them, fetches the open ones and
-lists the rest under "To supply". Titles in brackets are descriptions, not verified
-titles.
+Resolved on 2026-12-23 against OpenAlex (title, year, first author, DOI); the two RAISE
+documents against their OSF project. Same acceptance rule for PDFs as above.
 
-| ID | Stage | Work | Identifier | Status |
+| ID | Stage | Work | DOI / id | Status |
 |---|---|---|---|---|
-| L109 | S1 | [Data-quality review of OpenAlex, 2025] | arXiv:2512.16434 | to resolve |
-| L110 | S1 | [CWTS Leiden Ranking Open Edition: methodology, 2025] (web) | leidenmadtrics.nl | web |
-| L617 | S6 | Huang et al. (2022). [Evaluation of dimension-reduction methods for visualisation] | PMC9296444 | to resolve |
-| L813 | S8 | Cassotti et al. (2023). XL-LEXEME. *ACL* (short) | aclanthology 2023.acl-short.135 | to resolve |
-| L915 | S9 | Ahlgren et al. (2020). [Enhanced direct citation vs other relatedness measures, PubMed] *QSS* | — | to resolve |
-| L916 | S7, S9 | Xie & Waltman (2025). [Topic-model vs citation-based partitions] | arXiv:2309.06160 | to resolve |
-| L917 | S9 | Gläser, Glänzel & Scharnhorst (2017). [Same data, different results?] *Scientometrics* 111 | — | to resolve |
-| L918 | S9 | [CWTS cluster stability by resampling; a citable source to be found in S9] | — | to resolve |
-| L1005 | S10 | Kataoka et al. (2025). [Data extraction for systematic reviews with GPT-4o and o3] *Research Synthesis Methods* | — | to resolve |
-| L1006 | S10 | Gartlehner et al. (2025). [LLM-assisted data extraction] *Annals of Internal Medicine* | — | to resolve |
-| L1107 | S11 | Asai et al. OpenScholar (arXiv 2024; *Nature* 2026) | arXiv:2411.14199 | to resolve |
-| L1108 | S11 | [Deterministic citation checking for LLM outputs, 2026] | arXiv:2604.03173 | to resolve |
-| L1209 | SC | [GLOBAL reporting guideline for bibliometric analyses, 2026] | arXiv:2610.38748 | to resolve |
-| L1210 | SC | Montazeri et al. (2023). [BIBLIO, preliminary reporting guideline] *Systematic Reviews* | — | to resolve |
-| L1211 | SC | [Joint Cochrane–Campbell–JBI–CEE position statement on AI in evidence synthesis, 2025] | PMC12594113 | to resolve |
-| L1212 | SC | [RAISE: responsible AI in evidence synthesis, 2025] | — | to resolve |
-| L1213 | SC, S12a | Anthropic. [Writing effective tools for agents] (web) | anthropic.com/engineering | web |
+| L109 | S1 | Borrego & Urbano (2025). OpenAlex: Features, advantages and limitations of an open database for retrieving and analysing scholarly outputs. *arXiv* | doi:10.48550/arxiv.2512.16434 | ✓ on disk |
+| L110 | S1 | [CWTS Leiden Ranking Open Edition: methodology, 2025] (web page) | leidenmadtrics.nl | web |
+| L617 | S6 | Huang et al. (2022). Towards a comprehensive evaluation of dimension reduction methods for transcriptomic data visualization. *Communications Biology* (the strategy notes name the wrong journal) | doi:10.1038/s42003-022-03628-x | ✓ on disk |
+| L813 | S8 | Cassotti et al. (2023). XL-LEXEME: WiC Pretrained Model for Cross-Lingual LEXical sEMantic changE. *ACL (short papers)* | doi:10.18653/v1/2023.acl-short.135 | ✓ on disk |
+| L915 | S9 | Ahlgren et al. (2020). Enhancing direct citations: A comparison of relatedness measures for community detection in a large set of PubMed publications. *Quantitative Science Studies* | doi:10.1162/qss_a_00027 | ✓ on disk |
+| L916 | S7, S9 | Xie & Waltman (2025). A comparison of citation-based clustering and topic modeling for science mapping. *Scientometrics* | doi:10.1007/s11192-025-05324-z | ✓ on disk (arXiv version, 2309.06160) |
+| L917 | S9 | Gläser et al. (2017). Same data—different results? Towards a comparative approach to the identification of thematic structures in science. *Scientometrics* | doi:10.1007/s11192-017-2296-z | **you supply** (open access) |
+| L918 | S9 | [CWTS cluster stability by resampling.] Leads: van Eck's CWTS slides on cluster stability; arXiv:2505.18180 | — | to resolve in S9 |
+| L1005 | S10 | Kataoka et al. (2025). Automating the data extraction process for systematic reviews using GPT-4o and o3. *Research Synthesis Methods* | doi:10.1017/rsm.2025.10030 | ✓ on disk |
+| L1006 | S10 | Gartlehner et al. (2025). Artificial Intelligence–Assisted Data Extraction With a Large Language Model: A Study Within Reviews. *Annals of Internal Medicine* | doi:10.7326/annals-25-00739 | ✓ on disk (medRxiv preprint, 21 Mar 2025; check numbers against the published version) |
+| L1107 | S11 | Asai et al. (2026). Synthesizing scientific literature with retrieval-augmented language models (OpenScholar). *Nature* | doi:10.1038/s41586-025-10072-4 | ✓ on disk |
+| L1108 | S11 | Rao et al. (2026). Detecting and Correcting Reference Hallucinations in Commercial LLMs and Deep Research Agents. *arXiv* | doi:10.48550/arxiv.2604.03173 | ✓ on disk |
+| L1209 | SC | Ng et al. (2026). Guidance List for repOrting Bibliometric AnaLyses (GLOBAL): A Reporting Guideline Informed by a Two-Round Modified Delphi Study. *arXiv* | doi:10.48550/arxiv.2610.38748 | ✓ on disk |
+| L1210 | SC | Montazeri et al. (2023). Preliminary guideline for reporting bibliometric reviews of the biomedical literature (BIBLIO): a minimum requirements. *Systematic Reviews* | doi:10.1186/s13643-023-02410-2 | ✓ on disk |
+| L1211 | SC | Flemyng et al. (2025). Position statement on artificial intelligence (AI) use in evidence synthesis across Cochrane, the Campbell Collaboration, JBI and the Collaboration for Environmental Evidence 2025. *Environmental Evidence* (also in the three other organisations' journals) | doi:10.1186/s13750-025-00374-5 | ✓ on disk |
+| L1212 | SC, S10 | Thomas et al. (2026). Responsible use of AI in evidence SynthEsis (RAISE 2026) 1: Living recommendations for practice. Version 4, 23 Sep 2026, draft for consultation (the strategy notes used v2) | osf.io/fwaud | ✓ on disk |
+| L1213 | SC, S12a | Anthropic. [Writing effective tools for agents] (web page) | anthropic.com/engineering | web |
 | L1214 | S0b, S12b | JOSS (2026). [Preparing JOSS for a generative AI future] (blog, 5 Jan 2026) | blog.joss.theoj.org | web |
-| L1215 | S12b | Malviya Thakur et al. (2026). [Sustainability of scientific open-source projects] (optional) | arXiv:2606.20966 | to resolve |
-| L1216 | S12a | Howison & Bullard (2016). [Software in the scientific literature] *JASIST* 67(9) (optional) | — | to resolve |
+| L1215 | S12b | Malviya Thakur et al. (2026). Beyond the Grave: An Empirical Study of Dormancy and Revival in Scientific Open-Source Software. *arXiv* | doi:10.48550/arxiv.2606.20966 | ✓ on disk |
+| L1216 | S12a | Howison & Bullard (2016). Software in the scientific literature: Problems with seeing, finding, and using software mentioned in the biology literature. *JASIST* 67(9) | doi:10.1002/asi.23538 | optional |
+| L1217 | SC, S10 | Thomas et al. (2026). RAISE 2: Living guidance for building and evaluating AI evidence synthesis tools. Version 4, 25 Aug 2026, draft for consultation (added 2026-12-23) | osf.io/fwaud | ✓ on disk |
 
 ## To supply
 
-Save each as `docs/reference/methods/<ID>.pdf` (via TUM access). On 2026-12-10 the user
-supplied 24 files; each was renamed only after its title was found on its first pages.
+Save each as `docs/reference/methods/<ID>.pdf`. **Nothing is missing for S0b, S1 or S2a.**
 
-| ID | Stage | Work | DOI |
+| ID | Needed before | Work | Where |
 |---|---|---|---|
-| L201 | S2 | Denny & Spirling (2018). Text Preprocessing For Unsupervised Learning: Why It Matters, When It Misleads, And What To Do About It. *Political Analysis* | doi:10.1017/pan.2017.44 |
-| L310 | S3 | Ying et al. (2021). Topics, Concepts, and Measurement: A Crowdsourced Procedure for Validating Topics as Measures. *Political Analysis* | doi:10.1017/pan.2021.33 |
-| L322 | S3 | Simonsohn et al. (2020). Specification curve analysis. *Nature Human Behaviour* | doi:10.1038/s41562-020-0912-z |
-| L508 | S5 | Roberts et al. (2016). Navigating the Local Modes of Big Data: The Case of Topic Models. *Computational Social Science* | doi:10.1017/cbo9781316257340.004 |
+| L322 | S3 | Simonsohn et al. (2020). Specification curve analysis. *Nature Human Behaviour* 4, 1208–1214. Only the 2015 working paper is open. A publisher correction exists (doi:10.1038/s41562-020-00974-w). | doi:10.1038/s41562-020-0912-z, via TUM access |
+| L508 | S5 | Roberts et al. (2016). Navigating the Local Modes of Big Data: The Case of Topic Models | Free copy on Brandon Stewart's page, "Copy available here": https://bstewart.scholar.princeton.edu/publications/navigating-local-modes-big-data-case-topic-models (the site blocks scripts) |
+| L917 | S9 | Gläser et al. (2017). Same data—different results? | Open access: https://doi.org/10.1007/s11192-017-2296-z (the site blocks scripts) |
 
-Needed before S2/S3 start: L201, L310, L322.
-Optional items still missing: none.
+Optional: L1216, and the published version of L1006 (doi:10.7326/annals-25-00739).
+
+History: on 2026-12-10 the user supplied 24 files; each was renamed only after its title
+was found on its first pages. On 2026-12-23 open copies were found for 17 more.
