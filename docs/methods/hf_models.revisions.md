@@ -17,7 +17,7 @@ nothing in the output would show why.
 | Model | Used for | Pinned commit | Date |
 |---|---|---|---|
 | `allenai-specter` | BERTopic embeddings, Q&A queries | `2c68eec` | 2025-03-06 |
-| `all-MiniLM-L6-v2` | fallback for both | `1110a24` | 2026-06-01 |
+| `all-MiniLM-L6-v2` | fallback of the Q&A query encoder; for BERTopic no longer used since 2026-12-24 | `1110a24` | 2026-06-01 |
 | `ms-marco-MiniLM-L-6-v2` | Q&A reranking | `233902d` | 2026-08-09 |
 
 The package passes the pin at every load: BERTopic (`bertopic_model.py:394`), the Q&A query encoder
@@ -49,15 +49,15 @@ experiment.
 **Keep** the commit ids in one file. Results change: no. Archiving the weights is worth deciding
 again for the release (S12b), when long-term access starts to matter.
 
-The decision depends on closing the gaps below.
+The remaining gaps are closed where the code is reworked anyway: the scripts in S3, the Q&A part in S11.
 
 ## Known limits
 
 Found by the adversarial review of 2026-12-24 (`../methods-review/stages/S0.md`, objections O1, O6
 and O8). None of them affects the results of the two reported runs.
 
-- The pin protects the choice of version, not the choice of model. If SPECTER cannot be loaded, for
-  any reason, BERTopic continues with MiniLM and only logs a warning (O1).
+- Fixed on 2026-12-24: if SPECTER could not be loaded, for any reason, BERTopic continued with
+  MiniLM and only logged a warning (O1). The run now stops.
 - Six scripts in `scripts/tuning`, `scripts/benchmarks` and `scripts/robustness` load models
   without the pin (O6).
 - The Q&A part accepts stored vectors by document count and the first ten ids, and does not
@@ -70,7 +70,7 @@ and O8). None of them affects the results of the two reported runs.
 | Tier | Test | Gap |
 |---|---|---|
 | Correctness | `test_hf_models.py`: short names, full commit ids only, no file means no pins | |
-| Invariants | `test_every_configured_model_is_pinned`; `test_bertopic_model.py::TestEmbeddingCacheIdentity`: another model or revision is not reused | No test fails if a loader stops passing the pin |
+| Invariants | `test_every_configured_model_is_pinned`; `test_bertopic_model.py::TestEmbeddingCacheIdentity`: another model or revision is not reused; `TestEncoderLoading`: BERTopic loads the configured model at its pinned commit or stops | The same test for the Q&A loaders (S11) |
 | Known structure | Not applicable: nothing is estimated | |
 | Regression | `test_reported_embedding_pin_matches_run_id_constant` | |
 

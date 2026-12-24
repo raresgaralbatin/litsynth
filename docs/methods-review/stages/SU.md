@@ -46,6 +46,24 @@ they would run on old versions and might have to be repeated.
 - The before/after report covers both studies and every track.
 - The reported runs still reproduce from the tag `project-study-final` with its lock file.
 
+## Added on 2026-12-24 (S0 review and the goal of v1.0)
+
+Objection numbers (O6 and so on) refer to the review table in `S0.md`.
+
+- **Control runs need a separate output folder.** The two reported run folders are read-only since
+  2026-12-24, and a run writes into the folder of its id.
+- **SPECTER check, open from S0.** The reported runs did not record the commit of the model. Encode
+  some abstracts with the pinned commit and compare them with the stored vectors. This downloads the
+  model, which the control runs need anyway.
+- **Versions on record.** The input list from S1 always names the library versions. Decide here
+  whether they also change the run id.
+- **Measure time and memory** before and after the upgrade, next to the results.
+
+## Ideas and exploration
+<!-- Filled in before the pre-registration (README, "Goal and mandate of every stage"). First what
+was looked at: literature, other tools, user needs, what one would build today from nothing. Then one
+line per idea: idea | answer (adopt / candidate / moved to Sx / ET / rejected) | reason. -->
+
 ## Pre-registration
 <!-- Committed on its own, before any comparison runs (README, decision protocol step 4). -->
 

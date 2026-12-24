@@ -58,6 +58,8 @@ methods:
   - {id: corpus.coverage_report, stage: S1, name: "Per-run coverage report: abstracts, matched vs raw references, by year and publisher", code: [], config: [], new: true}
   - {id: corpus.licence_tags, stage: S1, name: "Licence tag per field (open, Scopus, WoS, Semantic Scholar API) for shareable bundles", code: [], config: [], new: true}
   - {id: corpus.wilden_open, stage: S1, name: "wilden-open: open rebuild of the Wilden study from OpenAlex", code: [], config: [], new: true}
+  - {id: ingestion.run_inputs, stage: S1, name: "Readable list of run inputs per run and per stage; run id as its hash; comparison of two lists (litsynth diff)", code: [], config: [], new: true}
+  - {id: corpus.open_test, stage: S1, name: "Small open corpus frozen in the repository, run end to end in CI", code: [], config: [], new: true}
 
   # S2a / S2b: preprocessing
   - {id: preprocessing.text_unit, stage: S2b, name: "Text unit (title + abstract; title-only papers)", code: [src/litsynth/preprocessing/pipeline.py], config: [config/flow.yaml], inventory: "data_bibliometrics.md#C1"}
@@ -86,6 +88,7 @@ methods:
   - {id: figure.evaluation_plots, stage: S3, name: "Evaluation figures", code: [src/litsynth/visualization/evaluation_plots.py], config: [], inventory: "evaluation_llm_rag_scripts.md#1"}
 
   - {id: evaluation.uncertainty_conventions, stage: S3, name: "Uncertainty conventions for outputs (value, interval, method, draws, resampling unit)", code: [], config: [], new: true}
+  - {id: evaluation.resource_targets, stage: S3, name: "Time and memory targets per corpus size on a 16 GB laptop", code: [], config: [], new: true}
 
   # SC: output contracts (strategy review 2026-12-10)
   - {id: contracts.output_schemas, stage: SC, name: "JSON Schemas for methods_manifest, provenance records, uncertainty fields and the CLI envelope", code: [], config: [], new: true}
@@ -94,6 +97,7 @@ methods:
   - {id: provenance.element_links, stage: SC, name: "Provenance records: map element to papers to sentence offsets", code: [], config: [], new: true}
   - {id: exports.formats, stage: SC, name: "Exports: VOSviewer JSON, GEXF/GraphML, Pajek, tidy CSV, BibTeX/RIS", code: [], config: [], new: true}
   - {id: pipeline.methods_manifest, stage: SC, name: "Per-run methods_manifest.json for agents (register snapshot, parameters, versions, stability)", code: [], config: [], new: true}
+  - {id: uncertainty.structure_vs_null, stage: SC, name: "Headline structure of each track next to the same measure on a null model, as a field users see", code: [], config: [], new: true}
 
   # S4: Track A, co-occurrence network (Leximancer replacement)
   - {id: track_a.frequency_floors, stage: S4, name: "Concept frequency floors (absolute and per cent of documents)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A1"}
@@ -158,6 +162,7 @@ methods:
   - {id: synthesis.robust_themes, stage: S7, name: "Themes found by two or more methods (alignment graph)", code: [], config: [], new: true}
   - {id: synthesis.text_vs_citation, stage: S7, name: "Text-citation crosswalk as user-facing output (agreement, null, interval) and vs Wilden A3 (V9)", code: [scripts/replication/compare_wilden_text.py, scripts/replication/compare_wilden_sources.py], config: [], inventory: "evaluation_llm_rag_scripts.md#5"}
   - {id: synthesis.open_vs_licensed, stage: S7, name: "Agreement report between the open and licensed runs of flow and wilden", code: [], config: [], new: true}
+  - {id: synthesis.tool_comparison, stage: S7, name: "Comparison with other tools on corpora with known answers (designed in S3), losses included", code: [], config: [], new: true}
   - {id: replication.wilden_published, stage: S7, name: "Comparison with Wilden's published trends and figures", code: [scripts/replication/compare_wilden_to_published.py, scripts/replication/wilden_keyword_frequencies.py, scripts/replication/wilden_source_decision.py], config: [], inventory: "evaluation_llm_rag_scripts.md#5"}
   - {id: analysis.compare_runs, stage: S7, name: "Comparing two runs", code: [scripts/analysis/compare_runs.py], config: [], inventory: "evaluation_llm_rag_scripts.md#5"}
 
@@ -196,6 +201,7 @@ methods:
   - {id: reports.generator, stage: S12a, name: "litsynth report: methods paragraph, GLOBAL and BIBLIO checklists, curation flow, AI-use disclosure, data statement", code: [], config: [], new: true}
   - {id: exports.bundles, stage: S12a, name: "Licence-aware shareable bundle (no licence-restricted field; DOI lists, not EIDs)", code: [], config: [], new: true}
   - {id: dashboard.run_explorer, stage: S12a, name: "Read-only run explorer and hosted demo of a precomputed open run", code: [], config: [], new: true}
+  - {id: interfaces.researcher_edits, stage: S12a, name: "Edits by the researcher (rename, merge or drop a topic) as a replayable file beside the untouched run", code: [], config: [], new: true}
 
   # S12b: joint robustness and release
   - {id: robustness.specification_curve, stage: S12b, name: "Joint robustness check published as a specification curve of the headline findings", code: [], config: [], new: true}

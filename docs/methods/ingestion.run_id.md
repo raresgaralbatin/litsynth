@@ -49,22 +49,28 @@ experiment.
 
 ## Proposed decision
 
-**Keep** the digest of the inputs with the methods version. Results change: no. It is the only
-candidate that is stable across machines and still separates settings.
+**Keep** the principle, an id computed from the inputs plus the methods version, and keep the two
+reported ids. Results change: no. It is the only candidate that is stable across machines and still
+separates settings.
 
-Library versions belong in `run_summary.json`, not in the id: they have to be on record, but an
-upgrade that changes nothing should not split one run into two. Stage SU compares the results before
-and after its upgrade; if they change, the methods version goes up. The code commit belongs in
-`run_summary.json` too.
+The present form has gaps (below) and nobody can read from an id what went into it. Stage S1
+therefore designs its successor, a readable list of inputs whose hash is the id
+(`ingestion.run_inputs`), with these gaps as its requirements. Until then the present form stays as
+it is: patching it first would change the scheme twice.
 
-The decision depends on closing the gaps below, because today the id promises more than it keeps.
+Library versions and the code commit have to be on record in every run. Whether versions also belong in
+the id is open: an upgrade that changes nothing should not split one run into two. Stage SU compares
+the results before and after its upgrade and decides.
 
 ## Known limits
 
 Found by the adversarial review of 2026-12-24 (`../methods-review/stages/S0.md`, objections O1 to
 O5, O8 and O9). None of them affects the results of the two reported runs.
 
-- If the BERTopic encoder cannot be loaded, a smaller model is used under the same id (O1).
+- Fixed on 2026-12-24: if the BERTopic encoder could not be loaded, a smaller model was used under
+  the same id (O1). The run now stops.
+- Fixed on 2026-12-24: a checkout with Windows line endings changed the ids, because the stop lists
+  are hashed as bytes (O9). `.gitattributes` prevents the conversion.
 - The temporal and diachronic settings and the dataset name are not in the id, although those
   stages write into the run folder and overwrite it (O2).
 - BERTopic filters the topic words of every corpus with the flow stop list, which is not part of
@@ -72,15 +78,14 @@ O5, O8 and O9). None of them affects the results of the two reported runs.
 - The parts are joined without separators. Moving the last words of one stop list to the top of
   the next gives the same id (O4).
 - The bibliometrics id is a separate digest and ignores the methods version (O5).
-- A checkout with Windows line endings changes the ids, because the stop lists are hashed as bytes
-  and the repository has no `.gitattributes` (O9).
+- Library versions are not recorded (O8).
 
 ## Tests
 
 | Tier | Test | Gap |
 |---|---|---|
 | Correctness | `test_wos.py::TestComputeRunId::test_run_id_matches_expected_hash` rebuilds the digest from its parts | |
-| Invariants | `TestComputeRunId`, `TestRunIdSeedAndModel` (`test_wos.py`), `tests/ingestion/test_base.py`: each part changes the id, a comment in a model YAML does not | Moving text between two parts |
+| Invariants | `TestComputeRunId`, `TestRunIdSeedAndModel` (`test_wos.py`), `tests/ingestion/test_base.py`: each part changes the id, a comment in a model YAML does not; `test_datasets.py`: no Windows line endings in the files hashed as bytes | Moving text between two parts |
 | Known structure | Not applicable: nothing is estimated | |
 | Regression | `test_datasets.py::test_final_run_ids_reproduce` pins both reported ids | Skipped without the corpora, so also in CI: a changed model YAML passes there |
 

@@ -16,7 +16,7 @@ item is in the strategy report (capability table, rows 11–17) and in
 | E5 | **Construct–relationship networks** and evidence maps (constructs, hypotheses, mediators, moderators) | 79% recall for constructs, but 39% for full hypotheses (HICSS 2025) | Gold set of coded abstracts in the target field |
 | E6 | **Text-based novelty**, link-prediction gap candidates; disruption index only with guard-rails | Disruption trends are contested (Nature 2026 comment and reply); the index is biased by reference-list growth | Within-corpus comparison only; never a headline |
 | E7 | **Full-text enrichment** (derived features only, never redistributed text) | Licences; GROBID-style parsing quality; legal review | Licence tags from S1 |
-| E8 | **GUI that builds runs** | Adoption needs it (biblioshiny pattern), but it rests on stable interfaces | S12a API and contracts frozen |
+| E8 | **GUI that builds runs** | Adoption needs it (biblioshiny pattern), but it rests on stable interfaces. S12a looks at it again after the first pilot users | S12a API and contracts frozen |
 | E9 | **Zotero/RIS input and OSF protocol export** | Convenience, after the core | Round-trip tests |
 
 The deferrals agreed in D4 (alternative topic models; local and key-route main paths;

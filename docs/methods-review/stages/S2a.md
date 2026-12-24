@@ -37,6 +37,11 @@ Source: `../strategy/README.md` and the strategy report's programme table.
 - **The parse cache stores token and sentence character offsets.** Sentence-level
   provenance (concept → sentences) then costs no extra parsing.
 
+## Ideas and exploration
+<!-- Filled in before the pre-registration (README, "Goal and mandate of every stage"). First what
+was looked at: literature, other tools, user needs, what one would build today from nothing. Then one
+line per idea: idea | answer (adopt / candidate / moved to Sx / ET / rejected) | reason. -->
+
 ## Method cards in scope
 <!-- One line per register.yaml id: id | card file | status (draft / decided). -->
 

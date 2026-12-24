@@ -42,6 +42,23 @@ report, section "Retrofitting contracts in S12 would reopen every track").
 - **Tests:** schema validation in CI; a hand-computable fixture run (V1-style toy corpus)
   whose manifest, provenance and uncertainty files are checked field by field.
 
+### Added on 2026-12-24 (S0 review and the goal of v1.0)
+
+Objection numbers (O8 and so on) refer to the review table in `S0.md`.
+
+- **Input list.** A schema for the list of run inputs that S1 designs, and for the output of
+  `litsynth diff`.
+- **State of every stage in the manifest:** done, skipped or failed, with time and peak memory. Today
+  a failed temporal, diachronic or paper-index stage is only logged, and the run still ends with
+  "PIPELINE COMPLETE" (`pipeline/runner.py`, `_guarded`; O10).
+- **"Is there structure at all?"** as a field users see: the headline structure of each track next to
+  the same measure on a null model (V3), so that a corpus without clear topics is reported as such.
+
+## Ideas and exploration
+<!-- Filled in before the pre-registration (README, "Goal and mandate of every stage"). First what
+was looked at: literature, other tools, user needs, what one would build today from nothing. Then one
+line per idea: idea | answer (adopt / candidate / moved to Sx / ET / rejected) | reason. -->
+
 ## Method cards in scope
 <!-- contracts.output_schemas, contracts.reporting_map, uncertainty.element_stability,
 provenance.element_links, pipeline.methods_manifest, exports.formats. -->

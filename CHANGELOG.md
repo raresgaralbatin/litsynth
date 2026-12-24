@@ -9,6 +9,19 @@
 - The review protocol has a fixed session report and an id convention for experiments.
 - First two method cards, `ingestion.run_id` and `hf_models.revisions` (stage S0), with the
   objections of an adversarial review. The decisions are proposed, not signed off.
+- Every stage now starts with an exploration step and logs its ideas ("Goal and mandate of every
+  stage" in `docs/methods-review/README.md`).
+- New in the plan: a readable list of run inputs with `litsynth diff` (S1), a small open corpus run in
+  CI (S1), a comparison with other tools on corpora with known answers (S3, S7), time and memory
+  targets (S3), a flag for corpora without clear structure (SC), replayable edits by the researcher
+  (S12a), and a PyPI package with a tutorial from 0.4.0 on.
+
+### Fixed
+- If the BERTopic encoder cannot be loaded, the run stops. Before, it continued with a smaller model
+  under the same run id and logged only a warning.
+- The evaluation tests no longer write into the folder of a real run.
+- `.gitattributes` keeps Git from converting the line endings of files that are part of the run id.
+- Documentation and docstrings that promised more than the run id covers. No reported result changes.
 
 ## 0.3.0 (2026-12-24): first public pre-release
 

@@ -57,6 +57,44 @@ capabilities and the stages that build them are in `strategy/README.md`.
 run ids or in a separate derived folder, so the golden hashes in `baseline/` stay valid.
 Every stage after SC emits the output contracts that SC defines, as part of its gate.
 
+## Goal and mandate of every stage (user, 2026-12-24)
+
+**The goal is the best tool of its kind.** Four things have to be true at v1.0:
+
+- a researcher gets from a question to a report without help from the authors;
+- every number can be checked, down to the papers and sentences behind it;
+- the methods are the best that can be shown to work at the time of the release;
+- the comparison with other tools is public, including the parts where litsynth loses.
+
+This is an aim, not a claim. What litsynth says about itself follows from the decision protocol and
+from the comparison designed in S3 and run in S7.
+
+**The mandate.** The existing code is a starting point, not a constraint, and the findings listed in
+a stage file are the minimum, not the scope. Every stage has the freedom, and the duty, to look
+further:
+
+1. **Explore before deciding.** Read the literature of the last two years, other software (also from
+   other fields), and what users of such tools ask for or complain about. Ask what one would build
+   today, starting from nothing.
+2. **Use every resource there is:** literature search (OpenAlex, Consensus), web search, the source
+   code and documentation of other tools, the playbook's agents, both corpora, open data and
+   experiments. If a larger effort would help, such as a workflow with many agents, propose it.
+3. **Question the stage itself.** Is this step needed? Is it in the right place? Would another
+   design make it unnecessary?
+4. **Look beyond the stage.** An improvement that belongs elsewhere goes into that stage's file.
+5. **Answer every idea in writing,** under "Ideas and exploration" in the stage file: adopt,
+   candidate in the pre-registration, moved to Sx, after v1.0 (ET), or rejected, each with a reason
+   in one line. The gate fails while the section is blank.
+6. **Recommend.** The session report brings the ideas to the user, the most valuable first.
+
+**The limits stay.**
+
+- The decision protocol holds. Looking at data to find ideas is allowed, but such a result is marked
+  exploratory, never decides anything, and is named in the pre-registration as already seen.
+- The sealed corpus stays sealed, and the reported runs stay reproducible.
+- Paid LLM jobs, large downloads and long or heavy computations need the user's yes first.
+- An idea that adds a session or changes a goal of v1.0 is the user's decision.
+
 ## Decision protocol (every method step)
 
 Each method step, analytic figures included, gets a **method card** (`docs/methods/<id>.md`)
@@ -143,17 +181,17 @@ strategy review" with its share of the new scope.
 |---|---|---|---|
 | S0 | Setup, environment, baseline, ledger, licence, literature intake | 1–2 (done) | Tobias (licence) |
 | **S0b** | **Go public: history audit, public repository, CI, community files, AGENTS.md, pre-release 0.3** | **1** | — |
-| S1 | Data: retrieval, curation, ingestion, OpenAlex (identifier-first schema, frozen inputs, coverage report, corpus recipes, wilden-open), sealed corpus | 4 | Domain expert: borderline sample |
+| S1 | Data: retrieval, curation, ingestion, OpenAlex (identifier-first schema, frozen inputs, coverage report, corpus recipes, wilden-open), sealed corpus, run identity, open test corpus | 4 | Domain expert: borderline sample |
 | **SU** | **Dependency upgrade: newer packages and Python 3.14, with a before/after comparison of the results** (added 2026-12-24) | **1–2** | — |
 | S2a | Preprocessing: defects, parse cache with sentence offsets, harness | 1 | — |
-| S3 | Yardstick, statistics, uncertainty conventions, validation kit V1–V7, LLM judge | 3–4 | Domain expert + 2nd rater: calibration |
+| S3 | Yardstick, statistics, uncertainty conventions, validation kit V1–V7, LLM judge, design of the comparison with other tools | 3–4 | Domain expert + 2nd rater: calibration |
 | **SC** | **Output contracts: JSON Schemas for manifest, provenance, uncertainty and CLI envelope; reporting-guideline field map; export formats** | **1–2** | — |
 | S2b | Preprocessing decisions (multiverse, judged with S3) | 1–2 | — |
 | S4 | Track A: co-occurrence (+ stability, sentence provenance, exports) | 2–3 | — |
 | S5 | Track C: NMF / LDA / LSA (+ stability, provenance) | 1–2 | — |
 | S6 | Track B: BERTopic and encoders (alternative models deferred, D4) | 2–3 | — |
 | S9 | Bibliometrics (before S7, which needs its clusters; + cross-criterion relatedness, stability, exports) | 3–4 | Tobias informed |
-| S7 | Cross-method synthesis, text–citation crosswalk, open-vs-licensed agreement, replication and analysis scripts | 1–2 | Domain expert + 2nd rater: blind topic review |
+| S7 | Cross-method synthesis, text–citation crosswalk, open-vs-licensed agreement, comparison with other tools, replication and analysis scripts | 1–2 | Domain expert + 2nd rater: blind topic review |
 | S8 | Temporal and diachronic (+ usage-level change candidate, intervals) | 2 | Domain expert: drift plausibility |
 | S10 | LLM layer as a logged annotation layer (Track D, labels, narratives, AI-use disclosure) | 1–2 | Domain expert: coding sample |
 | S11 | RAG / Q&A (+ citation resolution check, retrieval for MCP) | 1–2 | Domain expert: query set |
@@ -162,7 +200,9 @@ strategy review" with its share of the new scope.
 | **SR** | **Release track, alongside: pre-releases after S1, S6 and S9; pilot users; changelog** | **—** | pilot users, when the user decides |
 | **ET** | **Extensions after v1.0 (E1–E9), each through the protocol and a local gold set** | **—** | Domain expert (E2), when the user decides |
 
-Total about 36–42 sessions (30–34 before the strategy review).
+Total about 36–42 sessions (30–34 before the strategy review). The additions of 2026-12-24 (each
+stage file lists its share) and the exploration step are not in this estimate. Each stage gives a new
+one when it starts.
 
 ## S0b in short
 
@@ -200,11 +240,14 @@ S0b made the repository public and changed no method and no result. It has no st
 
 > Methods review, stage Sx. Read docs/methods-review/README.md, stages/Sx.md, the Sx part
 > of inventory/ and the literature notes it lists. Read the code of every method in scope
-> in full. Then, in plan mode: (1) draft the method cards (purpose, current state,
-> candidate set); (2) pre-register the experiments: primary endpoint, guardrails and
-> margins, SESOI, Holm family, tie rule, transparency rubric, compute budget; (3) list any
-> literature still missing as one full list and stop until I confirm the PDFs are in
-> docs/reference/methods/. No claim without file:line or a verified source.
+> in full. Then, in plan mode: (1) explore, following "Goal and mandate of every stage": recent
+> literature, other tools, user needs, and what you would build today from nothing. Use every
+> resource you have. Log each idea with an answer, and tell me which ones you recommend and what
+> they cost; (2) draft the method cards (purpose, current state, candidate set); (3) pre-register
+> the experiments: primary endpoint, guardrails and margins, SESOI, Holm family, tie rule,
+> transparency rubric, compute budget; (4) list any literature still missing as one full list and
+> stop until I confirm the PDFs are in docs/reference/methods/. No claim without file:line or a
+> verified source.
 
 **Session report.** Every session ends with this report, in this order. No part is left out;
 "none" is an answer.
@@ -214,6 +257,9 @@ S0b made the repository public and changed no method and no result. It has no st
 > **Not done.** What was planned but is unfinished, skipped or failed, and why.
 >
 > **Risks and doubts.** What could be wrong, how likely that is, and what would show it.
+>
+> **Ideas.** New ideas for this stage and for others, the most valuable first, with the answer each
+> one got.
 >
 > **Decisions for the user.** Everything that waits for sign-off, each with a recommendation.
 >
@@ -231,6 +277,7 @@ cannot judge whether a decision is right; that is what the review agent and the 
 
 - Every in-scope `register.yaml` entry has a decision, a complete card, tests in each
   applicable tier, and verified citations.
+- Every idea in "Ideas and exploration" has an answer.
 - The pre-registration commit is older than the experiment commits.
 - `pytest -q` and `ruff check src tests scripts` pass.
 - Every result change has a before/after report.

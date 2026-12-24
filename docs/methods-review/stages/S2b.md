@@ -24,6 +24,11 @@ Source: `../strategy/README.md` and the strategy report's programme table.
 - **The algorithmic, corpus-general stop-list procedure is a v1.0 must-have.**
   Hand-made stop and keep lists cannot serve any researcher's corpus.
 
+## Ideas and exploration
+<!-- Filled in before the pre-registration (README, "Goal and mandate of every stage"). First what
+was looked at: literature, other tools, user needs, what one would build today from nothing. Then one
+line per idea: idea | answer (adopt / candidate / moved to Sx / ET / rejected) | reason. -->
+
 ## Method cards in scope
 <!-- One line per register.yaml id: id | card file | status (draft / decided). -->
 
