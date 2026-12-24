@@ -121,6 +121,39 @@ def test_sign_off_needs_a_date(gate) -> None:
     assert failures == ["section 'Sign-off' names no date (YYYY-MM-DD)"]
 
 
+def test_every_given_needs_an_answer(gate) -> None:
+    table = (
+        "Some introduction.\n\n"
+        "| # | Given | Look at instead | Answer |\n|---|---|---|---|\n"
+        "| G1 | One word list | None at all | Replaced, see Decisions |\n"
+        "| G2 | Nouns only | All words | |\n"
+    )
+    assert gate.check_answers({gate.GIVENS: table}) == ["given without answer: G2: Nouns only"]
+    assert gate.check_answers(SECTIONS) == []
+
+
+def test_every_candidate_needs_an_outcome(gate) -> None:
+    """The section may hold two tables, the search log and the candidates; both are read."""
+    text = (
+        "| Round | Place | New |\n|---|---|---|\n| 1 | OpenAlex | 2 |\n\n"
+        "| Candidate | Source | Kind | Outcome |\n|---|---|---|---|\n"
+        "| Method A | L601 | Clustering | Left after round 1 |\n"
+        "| Method B | L614 | Neural | |\n"
+    )
+    assert gate.check_answers({gate.CANDIDATES: text}) == [
+        "candidate without outcome: Method B: L614"
+    ]
+
+
+def test_every_open_stage_lists_what_it_takes_as_given(gate) -> None:
+    """Each stage that explores also questions its own starting points (README, "Nothing is given")."""
+    for path in sorted(STAGE_DIR.glob("*.md")):
+        sections = gate.read_sections(path.read_text(encoding="utf-8"))
+        if "Ideas and exploration" in sections:
+            assert "| G1 |" in sections.get(gate.GIVENS, ""), path.name
+            assert path.stem == "SB" or gate.CANDIDATES in sections, path.name
+
+
 @pytest.mark.parametrize(
     ("changes", "expected"),
     [
@@ -202,13 +235,8 @@ def test_stages_marked_done_pass_the_gate(gate) -> None:
     done = [
         p.stem
         for p in sorted(STAGE_DIR.glob("*.md"))
-        if p.stem != "S0" and gate.is_marked_done(p.read_text(encoding="utf-8"))
+        if gate.is_marked_done(p.read_text(encoding="utf-8"))
     ]
+    assert "S0" in done  # signed off on 2026-12-24; without it the test could pass on nothing
     failures = {stage: gate.check_stage(PROJECT_ROOT, stage).failures for stage in done}
     assert {stage: found for stage, found in failures.items() if found} == {}
-
-
-@pytest.mark.xfail(strict=True, reason="S0: sign-off and two methods still open")
-def test_s0_passes_the_gate(gate) -> None:
-    """S0 set up the ledger before this gate existed; strict, so the mark goes once it passes."""
-    assert gate.check_stage(PROJECT_ROOT, "S0").failures == []

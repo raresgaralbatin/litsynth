@@ -7,6 +7,29 @@
   sign-off, a decision and a card for every method, and every experiment pre-registered in an
   earlier commit of its own. A test applies it to every stage marked done.
 - The review protocol has a fixed session report and an id convention for experiments.
+- First two method cards, `ingestion.run_id` and `hf_models.revisions` (stage S0), with the
+  objections of an adversarial review. Both are kept. Stage S0 was signed off on 2026-12-24.
+- Every stage now starts with an exploration step and logs its ideas ("Goal and mandate of every
+  stage" in `docs/methods-review/README.md`).
+- Nothing in the present design is taken as given any more. Every stage file lists what it takes for
+  granted, and the gate fails until each point has an answer. On a tie, the current default no longer
+  wins. Finished stages can be reopened. Defects are repaired after the choice of method, not before.
+- New stage SB (blueprint) before S1 and three structure checkpoints. S5 is now an open contest of every
+  kind of method that finds themes, and S6 takes the best further. This reverses decision D4, which
+  had put the alternatives to BERTopic off until after v1.0.
+- The search for alternatives has no upper limit, and every candidate that can be run is tested. The
+  gate fails while a candidate found has no outcome. S3 plans the statistics for many candidates.
+- New in the plan: a readable list of run inputs with `litsynth diff` (S1), a small open corpus run in
+  CI (S1), a comparison with other tools on corpora with known answers (S3, S7), time and memory
+  targets (S3), a flag for corpora without clear structure (SC), replayable edits by the researcher
+  (S12a), and a PyPI package with a tutorial from 0.4.0 on.
+
+### Fixed
+- If the BERTopic encoder cannot be loaded, the run stops. Before, it continued with a smaller model
+  under the same run id and logged only a warning.
+- The evaluation tests no longer write into the folder of a real run.
+- `.gitattributes` keeps Git from converting the line endings of files that are part of the run id.
+- Documentation and docstrings that promised more than the run id covers. No reported result changes.
 
 ## 0.3.0 (2026-12-24): first public pre-release
 

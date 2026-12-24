@@ -1,7 +1,8 @@
 """The full text-mining pipeline for one dataset.
 
-Stages (each skips itself when its artefacts already exist, so an interrupted
-run resumes where it stopped):
+Stages. 2 and 3 are skipped when their artefacts already exist, so an interrupted run
+resumes where it stopped. 4 to 6 and the run summary are always written again. A failure
+in 4 to 6 is logged and the run goes on:
 
   1   Ingestion          source adapter → canonical ``Paper`` records
   2   Preprocessing      spaCy + gensim Phrases → ``ProcessedCorpus`` (cached)
@@ -12,9 +13,11 @@ run resumes where it stopped):
   5   Diachronic drift   year-windowed PPMI neighbourhoods of central terms
   6   Paper index        per-method paper tables + cross-method table
 
-All outputs go to ``data/outputs/{run_id}/``. The run_id is a digest of every
-input that can change a result (see ``DataLoader._digest_run_inputs``), so a
-changed parameter never overwrites an earlier run.
+All outputs go to ``data/outputs/{run_id}/``. The run_id is a digest of the corpus,
+the stop lists, the preprocessing settings and the model settings (see
+``DataLoader._digest_run_inputs``), so a change to one of them starts a new folder.
+The settings of stages 4 and 5 are not part of it: changing them overwrites the
+earlier output of those two stages.
 """
 
 from __future__ import annotations

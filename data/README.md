@@ -15,6 +15,7 @@ data/
 ├── curation/<study>/    curation logs and hand-made curation inputs
 ├── processed/           caches of the pipeline (Paper records, tokens)
 ├── outputs/<run_id>/    one directory per run; outputs/bibliometrics/<dataset>_<id>/
+├── archive/             read-only copy of the two reported runs
 ├── benchmark/           benchmark results (scripts/benchmarks/)
 ├── tuning/              hyperparameter grids (scripts/tuning/)
 └── logs/                logs of long script runs

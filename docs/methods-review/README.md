@@ -2,7 +2,7 @@
 
 This folder records the methods review that takes litsynth from the project-study code
 (tag `v0.2-pre-review`) to a published v1.0. Every method step, from corpus curation to
-Q&A, must be shown to be purposeful, the best of a pre-registered set of candidates,
+Q&A, must be shown to be purposeful, the best of all candidates that could be found and run,
 validated, and fully tested. The goal is a tool paper and then a methods paper, possibly
 with domain experts as co-authors. Since the strategy review of 2026-12-10
 (`strategy/`), the review also builds what makes the tool worth using: uncertainty,
@@ -26,8 +26,9 @@ transcript, carries the state from one session to the next.
 ## Decisions already taken (2026-12-10)
 
 1. The tool comes first, then a paper. The review is held to the methods-paper bar.
-2. **One full pass.** Each stage is taken to full depth (correctness and best-option
-   comparison) before the next starts. The tool is released at the end (S12b); public pre-releases come earlier (SR).
+2. **One full pass, with a way back.** Each stage is taken to full depth (correctness and
+   best-option comparison) before the next starts. A later finding can reopen it ("Going back"
+   below, added 2026-12-24). The tool is released at the end (S12b); public pre-releases come earlier (SR).
 3. Better methods may change results, and new defaults get new run ids. The project-study
    runs `65fb1dd7b268` (flow) and `f8c3cb7fbe18` (wilden) stay reproducible from tag
    `project-study-final`.
@@ -57,6 +58,130 @@ capabilities and the stages that build them are in `strategy/README.md`.
 run ids or in a separate derived folder, so the golden hashes in `baseline/` stay valid.
 Every stage after SC emits the output contracts that SC defines, as part of its gate.
 
+## Goal and mandate of every stage (user, 2026-12-24)
+
+**The goal is the best tool of its kind.** Four things have to be true at v1.0:
+
+- a researcher gets from a question to a report without help from the authors;
+- every number can be checked, down to the papers and sentences behind it;
+- the methods are the best that can be shown to work at the time of the release;
+- the comparison with other tools is public, including the parts where litsynth loses.
+
+This is an aim, not a claim. What litsynth says about itself follows from the decision protocol and
+from the comparison designed in S3 and run in S7.
+
+**The mandate.** The existing code is a starting point, not a constraint, and the findings listed in
+a stage file are the minimum, not the scope. Every stage has the freedom, and the duty, to look
+further:
+
+1. **Explore before deciding.** Read the literature without a limit in time, other software (also from
+   other fields), and what users of such tools ask for or complain about. Ask what one would build
+   today, starting from nothing.
+2. **Use every resource there is:** literature search (OpenAlex, Consensus), web search, the source
+   code and documentation of other tools, the playbook's agents, both corpora, open data and
+   experiments. If a larger effort would help, such as a workflow with many agents, propose it.
+3. **Question the stage itself.** Is this step needed? Is it in the right place? Would another
+   design make it unnecessary?
+4. **Look beyond the stage.** An improvement that belongs elsewhere goes into that stage's file.
+5. **Answer every idea in writing,** under "Ideas and exploration" in the stage file: adopt,
+   candidate in the pre-registration, moved to Sx, after v1.0 (ET), or rejected, each with a reason
+   in one line. The gate fails while the section is blank.
+6. **Recommend.** The session report brings the ideas to the user, the most valuable first.
+
+**The limits stay.**
+
+- The decision protocol holds. Looking at data to find ideas is allowed, but such a result is marked
+  exploratory, never decides anything, and is named in the pre-registration as already seen.
+- The sealed corpus stays sealed, and the reported runs stay reproducible.
+- Paid LLM jobs, large downloads and long or heavy computations need the user's yes first.
+- An idea that adds a session or changes a goal of v1.0 is the user's decision.
+
+## Nothing is given (user, 2026-12-24)
+
+v1.0 is designed as if from scratch. What the project study used is one candidate among others. That
+holds for every method, library, setting and file format, and for the division into parts.
+
+1. **Start from the question, not from the module.** Which question of a reader does this part answer,
+   and what would one build for it today? A part without a question goes. A question without a part
+   gets one.
+2. **Answer the givens.** Each stage file lists what is "Taken as given today", with leads to other
+   ways. The stage adds what is missing and answers every row. The gate fails while an answer is blank.
+3. **Search everything, test everything that runs.** There is no upper limit on the number of
+   candidates. The rules are in "Exhaustive search and testing" below. The set always contains what we
+   have, the simplest thing that could work, leaving the step out, and own designs.
+4. **Own designs compete in every stage, on the same terms:** the same data, the same tuning effort. Because we
+   would be judging our own work, an own design has to beat the best existing option by at least the
+   smallest effect size of interest. On a tie, the existing one is used.
+5. **What we have gets no bonus.** On a tie the simpler option wins, not the present one.
+6. **Choose first, repair later.** A defect in a part that may be replaced is written down, not fixed
+   (defect policy below).
+7. **Old results bind the tag, not the new code.** The reported runs are reproduced from the tag
+   `project-study-final` with its lock file. A test that pins an old output is retired by the decision
+   that replaces the part, and the before/after report says so.
+8. **Built for other people's questions.** Every stage delivers three things: defaults that work on a
+   corpus we have not seen; the settings worth changing, each with its range, when to change it and
+   what happens then; and, where it makes sense, a way to plug in another method. A setting that nobody
+   should touch is not offered.
+
+### Exhaustive search and testing (user, 2026-12-24)
+
+**Search until nothing new turns up.**
+
+- Places: OpenAlex, Consensus, the web, surveys and benchmarks, GitHub, the package indexes of Python and
+  R, Hugging Face, other fields with the same problem, and the citations of every hit in both directions.
+  Old methods count as much as new ones.
+- The search ends when two rounds in a row, with other words and other places, bring no new candidate.
+- A second search by a fresh agent, which does not see the first list, follows. The overlap of the two
+  lists shows how much is probably still missing. If each list holds much that the other lacks, the search goes on.
+- Every candidate found gets a row in the table "Search and candidates" of the stage file. The gate fails
+  while a row has no outcome.
+
+**Test every candidate that can be run.**
+
+- Not a reason to leave one out: that it is old, unknown, slow, unfashionable, hard to install, or likely
+  to lose. A licence that forbids shipping it is not one either: it is then the mark to beat.
+- The only reason is that it cannot be run: no code and no description to rebuild it from, no access, or
+  it still fails after a documented attempt. The row says which.
+- Round 1 takes every candidate, with its documented defaults and with the same tuning effort. Later rounds
+  add seeds, settings and corpora. A candidate leaves only by the pre-registered rule, on its results,
+  never because the list is long. All that the rule cannot tell from the best go on to the end.
+- Settings are searched as widely as the methods. The full grid is run where it can be computed. Where the
+  combinations are too many, every value and every pair of values occurs at least once, a search goes on
+  around the best ones, and the report says which share of the grid was run.
+- A candidate found late is added to the pre-registration by a commit of its own and goes through the same
+  rounds.
+- If the laptop is not enough, the stage proposes other computers, with time and price, instead of a
+  shorter list. Only open and artificial corpora may leave the machine, never licensed records.
+
+**Many candidates need stricter statistics.** The more methods compete, the easier one wins by luck. S3
+works out how many corpora are needed for the number of candidates, and the winner is measured again on fresh
+corpora that played no part in the choice.
+
+**What we may say afterwards:** "the best of the N methods that could be found and run by this date",
+with the full list published, the ones that could not be run included.
+
+### Structure, going back, and what still binds
+
+**Structure.** SB, one short session before S1, drafts the parts and what passes between them, and
+settles only what S1 needs. Each stage then designs its own part and may move, split or merge code. Three
+checkpoints (C1 after S3, C2 after S6, C3 after S8; described in `stages/SB.md`) ask whether the
+structure still fits. The public interface is fixed only in S12a.
+
+**Going back.** Any stage can reopen an earlier decision, its own or another's.
+
+- The finding goes into the section "Going back" of the stage that owns the decision, with its evidence.
+- Unless it blocks the work, it waits for the next checkpoint, so that the review does not go in circles.
+- If the stage is reopened, its status line says "reopened" and the method loses its decision in the
+  register. The new question gets its own pre-registration, and the stored experiment is run again with
+  the new candidate.
+- Every later decision that rests on the old one is listed, and either repeated or marked as not
+  affected, with the reason.
+
+**What still binds.** The decision protocol and the statistics below. Reproducible, transparent, no
+silent fallback: these are what the tool is for. LLM features stay opt-in and logged, and no default
+needs a paid service. Licences and privacy. The default has to run on a laptop (targets in S3). That
+limits what becomes the default, not what is tested: a heavier winner becomes an option.
+
 ## Decision protocol (every method step)
 
 Each method step, analytic figures included, gets a **method card** (`docs/methods/<id>.md`)
@@ -66,22 +191,24 @@ and an entry in `docs/methods/register.yaml`.
    is removed.
 2. **Current state.** file:line, and every parameter with its source: config key,
    hard-coded literal, or library default.
-3. **Candidate set.** Canonical work plus 2024–26 literature, and always "remove it". The
-   claim is "best among this pre-registered set", never "best available".
+3. **Candidate set.** Every candidate that the exhaustive search found and that can be run, own
+   designs included, and always "remove it". The claim is "best of the candidates found and run by
+   this date", never "best available".
 4. **Pre-registration**, written into `stages/Sx.md` and **committed on its own before
    anything runs**, so the git history proves the order. It fixes:
    - one primary endpoint;
    - guardrail criteria, each with a non-inferiority margin;
    - the smallest effect size of interest (SESOI); equivalence claims use TOST;
    - the Holm family (the primary-endpoint comparisons within that decision);
-   - the tie rule: the simpler option, or the current default, wins;
+   - the tie rule: the simpler option wins; being the current default is no argument;
    - the transparency rubric;
-   - the compute budget.
+   - the rule by which a candidate leaves between rounds;
+   - the compute plan: expected time, where it runs, cost. It is an estimate, not a cap.
 5. **Evidence.** Literature notes and experiments. Every number traces to a manifest in
    `data/experiments/<id>/`. The id is `<stage>_<name>` (for example `S1_dedup`), the
    pre-registration names it, and its `manifest.json` records `started_at` (ISO 8601 with a
    time zone), so a script can compare the two times.
-6. **Decision.** Keep, change the default, expose as an option, or remove, with the rule
+6. **Decision.** Keep, change the default, replace, expose as an option, or remove, with the rule
    that decided it. Result-changing decisions go to the user for sign-off.
 7. **Tests in four tiers:**
    1. correctness on hand-computable cases;
@@ -91,13 +218,16 @@ and an entry in `docs/methods/register.yaml`.
 8. **Documentation.** Each config comment states the value, the reason and the evidence
    file. Each citation is verified and logged in `REFERENCES.md`.
 
-**Defect policy.** A fix that leaves results at the reported settings unchanged goes in
-at once, with a regression test, and is logged under "Defect fixes" in the stage file.
-Fixes that change results are decided in their stage, through the protocol above.
+**Defect policy** (revised 2026-12-24). A defect is written into the stage that owns the part, and is
+fixed there once the part is known to stay. It is fixed at once only if it could silently falsify the
+evidence that decisions rest on, lose data, or stop a stage from working. Such a fix leaves the results
+at the reported settings unchanged, comes with a regression test, and is logged under "Defect fixes".
+Fixes that change results are always decided in their stage, through the protocol above.
 
 ## Statistical conventions
 
-- **Two phases.** Screen with 10 seeds on subsamples; confirm the top 3 with 30 seeds.
+- **Rounds.** All candidates with 10 seeds on subsamples; then 30 seeds for every candidate that the
+  pre-registered rule cannot tell from the best, however many these are.
 - **Resampling** is subsampling without replacement. Never bootstrap texts: duplicates
   inflate co-occurrence counts and phrase detection.
 - **Topic comparisons** are K-matched or report K. No single weighted composite score.
@@ -105,7 +235,8 @@ Fixes that change results are decided in their stage, through the protocol above
   semi-synthetic corpora as the datasets.
 - **Outliers.** BERTopic's −1 counts as its own class in every AMI and ARI, and coverage
   is reported separately.
-- **Multiverse.** Run a random sample of specifications, not the full grid.
+- **Multiverse.** The full grid where it can be computed; otherwise every pair of values at least once,
+  and the share that was run is reported.
 - **Never tune and evaluate on the same metric and data.** Never compare c_v across
   different K without K matching.
 
@@ -137,24 +268,30 @@ Headline claims rest on it plus V1, because flow, wilden and flow-open are all i
 
 Revised 2026-12-10 by the strategy review and signed off on 2026-12-23 (D1–D7 in
 `strategy/README.md`; bold rows are new). Each stage file has a section "Added by the
-strategy review" with its share of the new scope.
+strategy review" with its share of the new scope. Revised again on 2026-12-24: SB and the checkpoints
+are new, S4 to S6 are named after the question they answer, and S5 is an open contest. SB may change
+the order once more. The user signed this revision off the same day.
 
 | # | Stage | Sessions | People |
 |---|---|---|---|
 | S0 | Setup, environment, baseline, ledger, licence, literature intake | 1–2 (done) | Tobias (licence) |
 | **S0b** | **Go public: history audit, public repository, CI, community files, AGENTS.md, pre-release 0.3** | **1** | — |
-| S1 | Data: retrieval, curation, ingestion, OpenAlex (identifier-first schema, frozen inputs, coverage report, corpus recipes, wilden-open), sealed corpus | 4 | Domain expert: borderline sample |
+| **SB** | **Blueprint: users and their questions, the parts and what passes between them, what is settled and what stays open** | **1** | — |
+| S1 | Data: retrieval, curation, ingestion, OpenAlex (identifier-first schema, frozen inputs, coverage report, corpus recipes, wilden-open), sealed corpus, run identity, open test corpus | 4 | Domain expert: borderline sample |
 | **SU** | **Dependency upgrade: newer packages and Python 3.14, with a before/after comparison of the results** (added 2026-12-24) | **1–2** | — |
 | S2a | Preprocessing: defects, parse cache with sentence offsets, harness | 1 | — |
-| S3 | Yardstick, statistics, uncertainty conventions, validation kit V1–V7, LLM judge | 3–4 | Domain expert + 2nd rater: calibration |
+| S3 | Yardstick, statistics, uncertainty conventions, validation kit V1–V7, LLM judge, design of the comparison with other tools | 3–4 | Domain expert + 2nd rater: calibration |
+| **C1** | **Structure checkpoint** (`stages/SB.md`) | **part of one** | — |
 | **SC** | **Output contracts: JSON Schemas for manifest, provenance, uncertainty and CLI envelope; reporting-guideline field map; export formats** | **1–2** | — |
-| S2b | Preprocessing decisions (multiverse, judged with S3) | 1–2 | — |
-| S4 | Track A: co-occurrence (+ stability, sentence provenance, exports) | 2–3 | — |
-| S5 | Track C: NMF / LDA / LSA (+ stability, provenance) | 1–2 | — |
-| S6 | Track B: BERTopic and encoders (alternative models deferred, D4) | 2–3 | — |
+| S2b | Preprocessing decisions (multiverse, judged with S3); provisional until C2 | 1–2 | — |
+| S4 | Concept map: which concepts belong together (today Track A, co-occurrence) | 2–3 | — |
+| S5 | Themes, part 1: open contest of every method that can be found and run (today's Tracks B and C included), own designs too | 2–3 or more | — |
+| S6 | Themes, part 2: all that are left after S5, in depth, with encoders, settings, stability and labels | 2–3 | — |
+| **C2** | **Structure checkpoint; the preprocessing is confirmed or reopened** | **part of one** | — |
 | S9 | Bibliometrics (before S7, which needs its clusters; + cross-criterion relatedness, stability, exports) | 3–4 | Tobias informed |
-| S7 | Cross-method synthesis, text–citation crosswalk, open-vs-licensed agreement, replication and analysis scripts | 1–2 | Domain expert + 2nd rater: blind topic review |
+| S7 | Cross-method synthesis, text–citation crosswalk, open-vs-licensed agreement, comparison with other tools, replication and analysis scripts | 1–2 | Domain expert + 2nd rater: blind topic review |
 | S8 | Temporal and diachronic (+ usage-level change candidate, intervals) | 2 | Domain expert: drift plausibility |
+| **C3** | **Structure checkpoint** | **part of one** | — |
 | S10 | LLM layer as a logged annotation layer (Track D, labels, narratives, AI-use disclosure) | 1–2 | Domain expert: coding sample |
 | S11 | RAG / Q&A (+ citation resolution check, retrieval for MCP) | 1–2 | Domain expert: query set |
 | **S12a** | **Interfaces: JSON CLI, Python API, read-only MCP, `litsynth report`, exports, licence-aware bundles, run explorer, hosted demo, orchestration** | **2** | — |
@@ -162,7 +299,10 @@ strategy review" with its share of the new scope.
 | **SR** | **Release track, alongside: pre-releases after S1, S6 and S9; pilot users; changelog** | **—** | pilot users, when the user decides |
 | **ET** | **Extensions after v1.0 (E1–E9), each through the protocol and a local gold set** | **—** | Domain expert (E2), when the user decides |
 
-Total about 36–42 sessions (30–34 before the strategy review).
+At least 39–46 sessions: 36–42 before 2026-12-24, plus SB (1), the wider S5 (1) and the three
+checkpoints (1–2). Not included, and not small: the exhaustive search and testing in every stage, the
+other additions of 2026-12-24 (each stage file lists its share) and reopened stages. How much they add
+depends on how many candidates the searches find, so each stage gives its own estimate after its search.
 
 ## S0b in short
 
@@ -186,13 +326,14 @@ S0b made the repository public and changed no method and no result. It has no st
 
 | Setting | Recommendation |
 |---|---|
-| Scope | One stage, or one part of a multi-session stage. Always a new session. |
+| Scope | One stage, or one part of a multi-session stage. Always a new session. A stage with several sessions starts with a list of its parts, each with its own result. |
 | Model | Opus for the main thread; fast mode off. |
 | Effort | high by default; xhigh for S3, S4, S6, S8, S9. |
 | Start | Plan mode with the kickoff prompt below. The pre-registration gets its own commit before anything runs. |
 | After approval | Accept edits on one branch per stage (`s1-data`, `su-upgrade`, ...), merged into `main` through a pull request with green CI, by a merge commit: a squash would erase the order of pre-registration and experiments. Long runs go to the background. Claude never pushes. |
 | Literature | One Sonnet agent per paper, using the note template in `literature/README.md`, in waves of ≤ 8. For more papers, ask for a workflow. |
-| Code agents | ≤ 2 Explore agents, only for wide scopes. Small lookups inline. |
+| Exhaustive search | A workflow with many agents, one per place or family of methods, then the independent second search. The kickoff prompt asks for it. |
+| Code agents | ≤ 2 Explore agents, only for wide scopes. Small lookups inline. This limits reading our own code, not the search. |
 | Review agent | At stage end, one fresh Opus agent gets the code and outputs (not the conclusions) and tries to break each decision. Answers go under "Adversarial review". |
 | End of session | Ledger, register and cards updated; `pytest -q` and `ruff check src tests scripts` green; a commit; result-changing decisions listed for sign-off; the session report below. |
 
@@ -200,11 +341,17 @@ S0b made the repository public and changed no method and no result. It has no st
 
 > Methods review, stage Sx. Read docs/methods-review/README.md, stages/Sx.md, the Sx part
 > of inventory/ and the literature notes it lists. Read the code of every method in scope
-> in full. Then, in plan mode: (1) draft the method cards (purpose, current state,
-> candidate set); (2) pre-register the experiments: primary endpoint, guardrails and
-> margins, SESOI, Holm family, tie rule, transparency rubric, compute budget; (3) list any
-> literature still missing as one full list and stop until I confirm the PDFs are in
-> docs/reference/methods/. No claim without file:line or a verified source.
+> in full. Then, in plan mode: (1) explore, following "Goal and mandate of every stage" and "Nothing
+> is given": recent literature, other tools, user needs, and what you would build today from nothing,
+> own designs included. Use every resource you have. Use a workflow with many agents for the search and
+> follow "Exhaustive search and testing": no limit on the number of candidates, every one that can be run
+> gets tested, and every one gets a row in "Search and candidates". Answer the table "Taken as given today" and add
+> to it. Log each idea with an answer, and tell me which ones you recommend, what they cost, and which
+> earlier decision they would reopen; (2) draft the method cards (purpose, current state, candidate set); (3) pre-register
+> the experiments: primary endpoint, guardrails and margins, SESOI, Holm family, tie rule,
+> transparency rubric, the rule by which candidates leave, compute plan; (4) list any literature still missing as one full list and
+> stop until I confirm the PDFs are in docs/reference/methods/. No claim without file:line or a
+> verified source.
 
 **Session report.** Every session ends with this report, in this order. No part is left out;
 "none" is an answer.
@@ -215,6 +362,9 @@ S0b made the repository public and changed no method and no result. It has no st
 >
 > **Risks and doubts.** What could be wrong, how likely that is, and what would show it.
 >
+> **Ideas.** New ideas for this stage and for others, the most valuable first, with the answer each
+> one got.
+>
 > **Decisions for the user.** Everything that waits for sign-off, each with a recommendation.
 >
 > **Next step.** Where the next session starts.
@@ -224,13 +374,17 @@ S0b made the repository public and changed no method and no result. It has no st
 ## Gate at the end of every stage
 
 `python scripts/review/check_stage.py Sx` checks the parts of this gate that leave a trace in
-files and in the git history: no blank section, a dated sign-off, a decision and a card for every
+files and in the git history: no blank section, an answer to every given, a dated sign-off, a decision and a card for every
 method, and every experiment pre-registered in an earlier commit of its own. A test applies it to
 each stage whose status line says "done", so CI fails if a stage is closed too early. The script
 cannot judge whether a decision is right; that is what the review agent and the user are for.
 
 - Every in-scope `register.yaml` entry has a decision, a complete card, tests in each
   applicable tier, and verified citations.
+- Every idea in "Ideas and exploration" and every row of "Taken as given today" has an answer.
+- The search is logged and ended by its own rule, the second search was independent, and every candidate
+  found was run or could not be run, with the reason.
+- The settings a user can change are documented: range, when to change it, what happens then.
 - The pre-registration commit is older than the experiment commits.
 - `pytest -q` and `ruff check src tests scripts` pass.
 - Every result change has a before/after report.

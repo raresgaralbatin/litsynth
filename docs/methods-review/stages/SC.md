@@ -42,6 +42,41 @@ report, section "Retrofitting contracts in S12 would reopen every track").
 - **Tests:** schema validation in CI; a hand-computable fixture run (V1-style toy corpus)
   whose manifest, provenance and uncertainty files are checked field by field.
 
+### Added on 2026-12-24 (S0 review and the goal of v1.0)
+
+Objection numbers (O8 and so on) refer to the review table in `S0.md`.
+
+- **Input list.** A schema for the list of run inputs that S1 designs, and for the output of
+  `litsynth diff`.
+- **State of every stage in the manifest:** done, skipped or failed, with time and peak memory. Today
+  a failed temporal, diachronic or paper-index stage is only logged, and the run still ends with
+  "PIPELINE COMPLETE" (`pipeline/runner.py`, `_guarded`; O10).
+- **"Is there structure at all?"** as a field users see: the headline structure of each track next to
+  the same measure on a null model (V3), so that a corpus without clear topics is reported as such.
+
+## Taken as given today
+<!-- README, "Nothing is given". The list is a start: add what else the code or this file takes for
+granted. Leads are starting points for a search, not checked. The gate fails while an answer is
+missing. -->
+
+| # | Given | Look at instead (leads, unchecked) | Answer |
+|---|---|---|---|
+| G1 | Our own JSON formats | Existing standards such as RO-Crate, W3C PROV and Frictionless data packages, alone or as a base | |
+| G2 | One format per track | One common form for themes from any method, decided in SB | |
+| G3 | The reporting guidelines on the list are the right ones | What journals and reviewers in different fields ask for today | |
+
+## Ideas and exploration
+<!-- Filled in before the pre-registration (README, "Goal and mandate of every stage"). First what
+was looked at: literature, other tools, user needs, what one would build today from nothing. Then one
+line per idea: idea | answer (adopt / candidate / moved to Sx / ET / rejected) | reason. -->
+
+## Search and candidates
+<!-- README, "Exhaustive search and testing". First the search log: round | place | words | date | new
+candidates; then the overlap with the independent second search. Then one row per candidate found, with
+no upper limit. Outcome: result of the last round it reached, or why it cannot be run.
+| Candidate | Source | Kind | Outcome |
+|---|---|---|---| -->
+
 ## Method cards in scope
 <!-- contracts.output_schemas, contracts.reporting_map, uncertainty.element_stability,
 provenance.element_links, pipeline.methods_manifest, exports.formats. -->
@@ -64,6 +99,10 @@ design guidance for agents. -->
 
 ## Adversarial review
 <!-- The stage-end review agent's objections and the answers. -->
+
+## Going back
+<!-- A later finding that could change a decision of this stage: date | what | evidence | outcome. -->
+None yet.
 
 ## Sign-off
 <!-- Date, what was signed off, by whom. -->

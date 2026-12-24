@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from litsynth.datasets import dataset_choices, get_dataset, load_registry
-from litsynth.paths import PROJECT_ROOT
+from litsynth.paths import CONFIG_DIR, PROJECT_ROOT
 
 # The final runs reported in the project study. If one of these changes, a config
 # file, stop list or corpus changed: that is a new run, not a regression to "fix"
@@ -69,3 +69,11 @@ def test_final_run_ids_reproduce(name: str) -> None:
     if not ds.data.exists():
         pytest.skip(f"corpus not on disk: {ds.data} (data/ is not versioned)")
     assert ds.run_id() == FINAL_RUN_IDS[name]
+
+
+def test_inputs_hashed_as_bytes_have_unix_line_endings() -> None:
+    """The run id hashes these files byte by byte, so a checkout that converts line endings
+    would change every id. `.gitattributes` switches the conversion off for them."""
+    files = [*(CONFIG_DIR / "sources").glob("*.yaml"), *(CONFIG_DIR / "stopwords").rglob("*.txt")]
+    assert files
+    assert [str(f) for f in files if b"\r" in f.read_bytes()] == []

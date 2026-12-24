@@ -16,8 +16,8 @@ Public pre-releases build that history while the review runs.
 | Release | After | Contents |
 |---|---|---|
 | 0.3.0 | S0b | Public repository, CI, community files, licence, pinned models |
-| 0.4.0 | S1 | OpenAlex path, identifier-first schema, coverage report, corpus recipes |
-| 0.5.0 | S6 | Tracks A–C with stability and provenance outputs |
+| 0.4.0 | S1 | OpenAlex path, identifier-first schema, coverage report, corpus recipes; `pip install litsynth` and a tutorial on open data, so that people outside the project can use it |
+| 0.5.0 | C2 | Concept map and themes with stability and provenance outputs |
 | 0.6.0 | S9 | Bibliometrics with cross-criterion relatedness and exports |
 | 1.0.0 | S12b | Release criteria 1–15 met |
 
@@ -26,7 +26,9 @@ methods that are still under review; the README says which stages are done.
 
 ## Pilot users
 
-Two or three outside researchers run the open-data tutorial and file issues. Who and
+Two or three outside researchers run the open-data tutorial and file issues. From 0.4.0 on this is
+possible, and early feedback can still change the design. Each pilot gets one task, from a question
+to a report without help, and the log says where they got stuck. Who and
 when is the user's decision. The domain expert's group and other university chairs are candidates, to be
 approached only when the user says so.
 

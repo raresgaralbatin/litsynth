@@ -46,6 +46,41 @@ they would run on old versions and might have to be repeated.
 - The before/after report covers both studies and every track.
 - The reported runs still reproduce from the tag `project-study-final` with its lock file.
 
+## Added on 2026-12-24 (S0 review and the goal of v1.0)
+
+Objection numbers (O6 and so on) refer to the review table in `S0.md`.
+
+- **Control runs need a separate output folder.** The two reported run folders are read-only since
+  2026-12-24, and a run writes into the folder of its id.
+- **SPECTER check, open from S0.** The reported runs did not record the commit of the model. Encode
+  some abstracts with the pinned commit and compare them with the stored vectors. This downloads the
+  model, which the control runs need anyway.
+- **Versions on record.** The input list from S1 always names the library versions. Decide here
+  whether they also change the run id.
+- **Measure time and memory** before and after the upgrade, next to the results.
+
+## Taken as given today
+<!-- README, "Nothing is given". The list is a start: add what else the code or this file takes for
+granted. Leads are starting points for a search, not checked. The gate fails while an answer is
+missing. -->
+
+| # | Given | Look at instead (leads, unchecked) | Answer |
+|---|---|---|---|
+| G1 | Every package in use today is still needed | Drop it, replace it, or write the few lines ourselves. Spend no effort on a package whose stage may drop it | |
+| G2 | pip with hand-kept lock files per platform | One lock file for all platforms, for example with uv or pixi | |
+
+## Ideas and exploration
+<!-- Filled in before the pre-registration (README, "Goal and mandate of every stage"). First what
+was looked at: literature, other tools, user needs, what one would build today from nothing. Then one
+line per idea: idea | answer (adopt / candidate / moved to Sx / ET / rejected) | reason. -->
+
+## Search and candidates
+<!-- README, "Exhaustive search and testing". First the search log: round | place | words | date | new
+candidates; then the overlap with the independent second search. Then one row per candidate found, with
+no upper limit. Outcome: result of the last round it reached, or why it cannot be run.
+| Candidate | Source | Kind | Outcome |
+|---|---|---|---| -->
+
 ## Pre-registration
 <!-- Committed on its own, before any comparison runs (README, decision protocol step 4). -->
 
@@ -57,6 +92,10 @@ they would run on old versions and might have to be repeated.
 
 ## Adversarial review
 <!-- The stage-end review agent's objections and the answers. -->
+
+## Going back
+<!-- A later finding that could change a decision of this stage: date | what | evidence | outcome. -->
+None yet.
 
 ## Sign-off
 <!-- Date, what was signed off, by whom. -->

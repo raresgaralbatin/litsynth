@@ -42,15 +42,18 @@ A run id is a digest of the corpus and of these inputs
 
 All other files (temporal, diachronic, evaluation, experiments, RAG, LLM,
 curation, bibliometrics) do not enter the run id: they configure steps that read
-a finished run, or steps before and beside it.
+a finished run, or steps before and beside it. The temporal and diachronic stages
+write into the run folder all the same, so a changed `temporal.yaml` or
+`diachronic.yaml` overwrites their earlier output under the same id.
 
 `reproducibility.random_seed` in `<study>.yaml` (used by UMAP in BERTopic, the
 NMF, LDA and LSA initialisation and Leiden) enters the run id when it is not 42,
 the seed of the reported runs. The spaCy model enters it when `spacy_model` is
 not installed and a model from `spacy_fallback_models` is loaded instead.
-`hf_models.yaml` pins every Hugging Face model to a hub commit (download, cache
-check and loading all use it); the BERTopic encoder's commit enters the run id
-when it differs from the one the reported runs used. `METHODS_VERSION` counts
+`hf_models.yaml` pins every Hugging Face model to a hub commit (the download, the
+cache check and every load in the package use it); the BERTopic encoder's commit
+enters the run id when it differs from the one the reported runs used. If that
+encoder cannot be loaded, the run stops. `METHODS_VERSION` counts
 result-changing changes to method code made by the methods review
 (`docs/methods-review/`) and enters the run id once it is not 0. All four rules
 leave the reported run ids unchanged.

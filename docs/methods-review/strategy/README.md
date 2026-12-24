@@ -2,7 +2,8 @@
 
 Status: **signed off by the user on 2026-12-23**: D1–D7 as recommended below, and the
 revised stage order. One condition was added to D2 the same day, after the sign-off (see
-D2). Nothing here changes a result: result-changing choices are still decided in their stage, through the
+D2), and D4 was reversed on 2026-12-24 (see D4). Nothing here changes a result:
+result-changing choices are still decided in their stage, through the
 protocol in `../README.md`.
 
 | Path | Holds |
@@ -63,7 +64,8 @@ S0 (done) → **S0b** → S1 → S2a → S3 → **SC** → S2b → S4 → S5 →
 S11 → **S12a** → **S12b**. **SR** (release track) runs alongside throughout, and **ET**
 (extensions) follows v1.0. The estimate grows from about 30–34 sessions to about 35–40
 with the deferrals in D4 (37–42 without them). The table in `../README.md` gives the
-details. On 2026-12-24 **SU** (dependency upgrade) was added between S1 and S2a.
+details. On 2026-12-24 **SU** (dependency upgrade) was added between S1 and S2a, **SB** (blueprint)
+before S1, and three structure checkpoints. The table in `../README.md` is the current order.
 
 ## Decisions (signed off 2026-12-23)
 
@@ -72,7 +74,7 @@ details. On 2026-12-24 **SU** (dependency upgrade) was added between S1 and S2a.
 | D1 | Adopt the position and the v1.0 definition: validated, auditable, open-reproducible, agent-readable. Frontier items wait for v1.x/v2 behind gold sets. | **Yes** | It is the gap the research documents, and it reuses what the review builds anyway |
 | D2 | **Go public now** (S0b), so that JOSS's six-month public-history rule (January 2026) is met at release | **Yes, as a new public repository holding only the `methods-review` lineage, after its history is cleaned** | Cheapest high-value step: the clock runs during S1–S12 instead of after v1.0. The history is cleaned in a separate clone first. |
 | D3 | Change the `Paper` schema: a typed identifier map (DOI, OpenAlex, S2, EID, UT), references as resolved ids or raw strings, a licence tag per field. This amends design principle 1. | **Yes, in S1** | Needed for OpenAlex, deduplication and shareable bundles |
-| D4 | Defer to v1.x: the alternative topic models (FASTopic, CTM, TopicGPT-style), local and key-route main paths, and optionally dynamic BERTopic. This narrows "one full pass". | **Yes.** Dynamic BERTopic was left open; it is decided in S8 | Pays for the added scope; the programme critique already proposed it |
+| D4 | Defer to v1.x: the alternative topic models (FASTopic, CTM, TopicGPT-style), local and key-route main paths, and optionally dynamic BERTopic. This narrows "one full pass". | **Yes** on 2026-12-23. **Reversed by the user on 2026-12-24:** no method is given, so all of them compete in S5, S8 and S9. Only what wins is built | The deferral paid for the added scope, but it would have kept BERTopic without a contest |
 | D5 | leidenalg and python-igraph (GPL): keep them as required dependencies, or move them to a `litsynth[leiden]` extra | **Keep required** (the report proposes the extra) | Leiden is the default of two tracks; an MIT-clean core that cannot run its own defaults is worse. GPL duties apply only to bundles such as the Docker image, as the README already says. In either case, never fall back silently to Louvain. |
 | D6 | A read-only MCP server over finished runs in v1.0 (the critique proposed deferring it) | **Yes** | Thin wrapper once SC's contracts exist; no science-mapping MCP server exists yet |
 | D7 | gensim (LGPL, no push since November 2025, broken by SciPy 1.13 once): own NPMI phrase scoring (S2b) and own coherence (S3) become pre-registered candidates. Dropping gensim would amend the tech stack in CLAUDE.md. | **Heads-up only**; decided in S2b/S3 | Dependency risk, but only evidence can justify a swap |
@@ -94,7 +96,8 @@ details. On 2026-12-24 **SU** (dependency upgrade) was added between S1 and S2a.
 
 ## What stays fixed
 
-All standing rules and the decision protocol stay:
+These are rules of work, not choices of method. Methods, libraries and structure are open ("Nothing is
+given" in `../README.md`). All standing rules and the decision protocol stay:
 - pre-registration before experiments;
 - never tuning and evaluating on the same metric and data;
 - no composite score;

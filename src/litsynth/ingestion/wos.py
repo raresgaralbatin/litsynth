@@ -49,9 +49,7 @@ class WoSLoader(DataLoader):
     # ------------------------------------------------------------------
 
     def compute_run_id(self, path: Path, config_path: Path) -> str:
-        """Stable 12-char run identifier based on config + data file content.
-
-        run_id = sha256(config_yaml_bytes + source_file_bytes)[:12]
+        """Stable 12-char run identifier; the digest is defined in ``_digest_run_inputs``.
 
         Accepts either a single file or a directory of .txt files (WoS plain-
         text export, often split into 1000-record chunks). For a directory,

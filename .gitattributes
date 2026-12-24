@@ -1,0 +1,4 @@
+# The run id hashes these files byte by byte (docs/architecture.md, "Run identity").
+# "-text" stops Git from converting their line endings, which would change every run id.
+config/sources/*.yaml -text
+config/stopwords/** -text

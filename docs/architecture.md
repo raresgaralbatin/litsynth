@@ -20,6 +20,9 @@ flowchart LR
     corpus --> bib["Bibliometrics<br/>coupling · co-citation · main path"]
 ```
 
+This page describes the present code. The methods review questions all of it, the structure included
+([methods-review/README.md](methods-review/README.md), "Nothing is given").
+
 ## Design principles
 
 1. **One schema between ingestion and analysis.** Every source adapter maps its
@@ -162,14 +165,21 @@ The id identifies the inputs, and the code only through `METHODS_VERSION`
 (`src/litsynth/methods.py`). The methods review (`docs/methods-review/`) bumps it
 with every decision that changes results through code rather than configuration,
 and `docs/methods/register.yaml` records the same number. Any other code change
-leaves the id as it is. Every pipeline stage skips itself when its outputs
-already exist, so after such a change write to a fresh directory instead of
-re-running into an existing one.
+leaves the id as it is. Preprocessing and Tracks A to C are skipped when their outputs
+already exist, so after such a change write to a fresh directory instead of re-running
+into an existing one.
+
+The id does not cover everything yet. The temporal and diachronic settings are not in
+it, and both stages overwrite their folder on every run. BERTopic filters the topic words
+of every corpus with the flow stop list, which is not part of another study's id. The
+library versions are not recorded. Stage S1 of the methods review redesigns the id with
+these gaps in view (`docs/methods-review/stages/S0.md`, objections O2 to O6).
 
 Hugging Face models are pinned to hub commits in `config/hf_models.yaml`.
-`litsynth models download`, the cache check and every load use the pinned
-commit, and the BERTopic embedding cache is reused only for the configured
-model at that commit.
+`litsynth models download`, the cache check and every load in the package use the
+pinned commit, and the BERTopic embedding cache is reused only for the configured
+model at that commit. If that model cannot be loaded, the run stops. Six scripts under
+`scripts/` still load models without the pin.
 
 ## Configuration layout
 
