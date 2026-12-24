@@ -17,9 +17,10 @@ embeddings:
   # graph contrastive learning. 768-dim embeddings that capture semantic similarity
   # between scientific papers. Ideal for our corpus of academic abstracts.
   model_name: "allenai-specter"
-  # Fallback if SPECTER is unavailable (e.g., no internet, HuggingFace down).
-  # all-MiniLM-L6-v2: general-purpose 384-dim model, smaller and faster but
-  # not domain-specific to academic text.
+  # Not used since 2026-12-24: if SPECTER cannot be loaded, the run stops instead of
+  # continuing with another model under the same run id. The key and its value stay
+  # because the values in this file are part of the reported run ids. Stage S6 of the
+  # methods review decides whether it goes (docs/methods-review/stages/S6.md).
   fallback_model: "all-MiniLM-L6-v2"
   batch_size: 32
   # Cache embeddings to avoid recomputing the most expensive step.

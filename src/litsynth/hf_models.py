@@ -1,21 +1,22 @@
 """Hugging Face models the pipeline needs: list them, check the cache, download them.
 
-The analysis code never downloads at run time on purpose: the RAG path sets
-``HF_HUB_OFFLINE=1`` (see ``litsynth._fork_safety``) so a query never stalls on
-the network, and a run must not depend on what a model hub serves that day.
-Models are therefore fetched once, explicitly, with ``litsynth models download``.
+Fetch the models once, explicitly, with ``litsynth models download``. The Q&A part and
+the dashboard set ``HF_HUB_OFFLINE=1`` (see ``litsynth._fork_safety``), so they never
+download. The BERTopic stage does not: with a network connection it fetches a missing
+model, at its pinned commit.
 
 The list is read from configuration, not hard-coded, so a model swapped in a
 YAML file is picked up here automatically:
 
 - ``config/models/<study>/bertopic.yaml``: ``embeddings.model_name`` and
-  ``embeddings.fallback_model`` (bi-encoders that embed the corpus).
+  ``embeddings.fallback_model`` (bi-encoders; only the first embeds the corpus).
 - ``config/rag.yaml``: ``retrieval.dense.model`` / ``fallback_model`` (query
   encoder) and ``retrieval.rerank.model`` (cross-encoder reranker).
 
-Each model is pinned to a hub commit in ``config/hf_models.yaml``, so a download,
-a cache check and every load use the same weights however the repository changes
-later (pins added 2026-12-10, methods review S0).
+Each model is pinned to a hub commit in ``config/hf_models.yaml``, so a download, a
+cache check and every load in the package use the same weights however the repository
+changes later (pins added 2026-12-10, methods review S0). Six scripts under ``scripts/``
+still load models without the pin; stage S3 ports them.
 """
 
 from __future__ import annotations

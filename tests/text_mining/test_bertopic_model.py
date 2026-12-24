@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -255,6 +257,49 @@ class TestEmbeddingCacheIdentity:
         self._edit_meta(meta_path, revision=None)
         model._get_embeddings(self.TEXTS, self.UIDS)
         assert encoder.calls == 1
+
+
+class TestEncoderLoading:
+    """Only the configured encoder is ever loaded, at its pinned commit; a failure stops
+    the run (methods review S0, objection O1). No model download needed."""
+
+    def _patch_hub(self, monkeypatch, refuse: set[str]) -> list[tuple[str, str | None]]:
+        """Replace SentenceTransformer by a stub that records loads and refuses some models."""
+        loads: list[tuple[str, str | None]] = []
+
+        def stub(name: str, revision: str | None = None) -> tuple[str, str | None]:
+            loads.append((name, revision))
+            if name in refuse:
+                raise OSError("not in the local cache")
+            return name, revision
+
+        monkeypatch.setitem(
+            sys.modules, "sentence_transformers", SimpleNamespace(SentenceTransformer=stub))
+        return loads
+
+    @pytest.mark.parametrize("study", ["flow", "wilden"])
+    def test_loads_the_configured_model_at_its_pinned_commit(
+        self, study: str, test_settings, monkeypatch
+    ) -> None:
+        from litsynth.hf_models import revision_for
+
+        config = yaml.safe_load(
+            (CONFIG_DIR / "models" / study / "bertopic.yaml").read_text(encoding="utf-8"))
+        loads = self._patch_hub(monkeypatch, refuse=set())
+        name, _ = BERTopicModel(config, test_settings)._load_encoder()
+        assert name == "allenai-specter"
+        assert revision_for("allenai-specter") is not None
+        assert loads == [("allenai-specter", revision_for("allenai-specter"))]
+
+    def test_failed_load_stops_instead_of_using_another_model(
+        self, bt_config: dict, test_settings, monkeypatch
+    ) -> None:
+        loads = self._patch_hub(monkeypatch, refuse={"allenai-specter"})
+        with pytest.raises(RuntimeError, match="litsynth models download") as err:
+            BERTopicModel(bt_config, test_settings)._load_encoder()
+        assert "allenai-specter" in str(err.value)
+        assert isinstance(err.value.__cause__, OSError)
+        assert [name for name, _ in loads] == ["allenai-specter"]    # MiniLM never tried
 
 
 # ---------------------------------------------------------------------------

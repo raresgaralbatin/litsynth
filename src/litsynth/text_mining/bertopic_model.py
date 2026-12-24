@@ -63,6 +63,8 @@ class EmbeddingSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     model_name: str = "allenai-specter"
+    # Not used since 2026-12-24: a failed load stops the run (see _load_encoder). The key
+    # stays because the values of bertopic.yaml are part of the reported run ids; S6 decides.
     fallback_model: str = "all-MiniLM-L6-v2"
     batch_size: int = 32
     cache_path: str = "data/processed/embeddings_specter.npy"
@@ -380,33 +382,31 @@ class BERTopicModel:
         return embeddings, model_name
 
     def _load_encoder(self) -> tuple[str, Any]:
-        """Load sentence-transformer model with fallback.
+        """Load the configured sentence-transformer at its pinned commit, or stop.
+
+        There is no fallback. The run id names the configured model, so topics made with
+        another one would be stored under the wrong id (methods review S0, objection O1).
 
         Returns:
             Tuple of (model_name, SentenceTransformer instance).
+
+        Raises:
+            RuntimeError: if the configured model cannot be loaded, whatever the cause.
         """
         from sentence_transformers import SentenceTransformer
 
-        cfg_emb = self.config.embeddings
-        for name in [cfg_emb.model_name, cfg_emb.fallback_model]:
-            try:
-                # Pinned hub commit (config/hf_models.yaml); None loads the cached main.
-                model = SentenceTransformer(name, revision=revision_for(name))
-                if name != cfg_emb.model_name:
-                    logger.warning(
-                        "Primary model %r unavailable, using fallback: %s",
-                        cfg_emb.model_name, name,
-                    )
-                else:
-                    logger.info("  Loaded sentence-transformer model: %s", name)
-                return name, model
-            except Exception:
-                continue
-
-        raise RuntimeError(
-            f"No sentence-transformer model available. "
-            f"Tried: {cfg_emb.model_name}, {cfg_emb.fallback_model}"
-        )
+        name = self.config.embeddings.model_name
+        try:
+            # Pinned hub commit (config/hf_models.yaml); None loads the cached main.
+            model = SentenceTransformer(name, revision=revision_for(name))
+        except Exception as exc:
+            raise RuntimeError(
+                f"The embedding model {name!r} could not be loaded ({exc}). Fetch it with "
+                f"`litsynth models download`, or set another embeddings.model_name in the "
+                f"study's bertopic.yaml, which gives the run its own id."
+            ) from exc
+        logger.info("  Loaded sentence-transformer model: %s", name)
+        return name, model
 
     # ------------------------------------------------------------------
     # Step 2 — UMAP

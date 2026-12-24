@@ -349,9 +349,12 @@ class DataLoader(ABC):
             model). The pins file is looked up two levels above the model-config
             directory (config/models/<study> -> config/).
 
-        Every model parameter lives in the model YAMLs (the in-code per-dataset
-        BERTopic override of the early runs was removed), so nothing that
-        changes a result escapes the digest.
+        Every parameter of Tracks A to C lives in the model YAMLs (the in-code
+        per-dataset BERTopic override of the early runs was removed). Known to be
+        missing from the digest: the settings of the temporal and diachronic
+        stages, the flow stop list that BERTopic applies to every corpus, the
+        library versions, and any code change without a new METHODS_VERSION
+        (docs/methods-review/stages/S0.md, O2, O3 and O8; stage S1 redesigns the id).
         """
         paths = self.settings.paths
         parts: list[bytes] = [config_path.read_bytes(), file_bytes]
