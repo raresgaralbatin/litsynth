@@ -270,7 +270,7 @@ Revised 2026-12-10 by the strategy review and signed off on 2026-12-23 (D1–D7 
 `strategy/README.md`; bold rows are new). Each stage file has a section "Added by the
 strategy review" with its share of the new scope. Revised again on 2026-12-24: SB and the checkpoints
 are new, S4 to S6 are named after the question they answer, and S5 is an open contest. SB may change
-the order once more.
+the order once more. The user signed this revision off the same day.
 
 | # | Stage | Sessions | People |
 |---|---|---|---|

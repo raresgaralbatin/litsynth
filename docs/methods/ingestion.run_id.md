@@ -1,6 +1,6 @@
 # ingestion.run_id: content-addressed run id
 
-Stage S0. Status: carded, decision proposed, not signed off. Line numbers refer to commit 8cba422.
+Stage S0. Status: decided (keep), signed off 2026-12-24. Line numbers refer to commit 8cba422.
 
 ## Purpose
 
@@ -47,7 +47,7 @@ experiment.
 | Time stamp or random id | Never collides | Says nothing about the inputs; the same run gets a new id each time |
 | Remove it, name folders by hand | Simplest | Nothing prevents overwriting |
 
-## Proposed decision
+## Decision
 
 **Keep** the principle, an id computed from the inputs plus the methods version, and keep the two
 reported ids. Results change: no. It is the only candidate that is stable across machines and still

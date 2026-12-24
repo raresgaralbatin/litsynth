@@ -8,7 +8,7 @@
   earlier commit of its own. A test applies it to every stage marked done.
 - The review protocol has a fixed session report and an id convention for experiments.
 - First two method cards, `ingestion.run_id` and `hf_models.revisions` (stage S0), with the
-  objections of an adversarial review. The decisions are proposed, not signed off.
+  objections of an adversarial review. Both are kept. Stage S0 was signed off on 2026-12-24.
 - Every stage now starts with an exploration step and logs its ideas ("Goal and mandate of every
   stage" in `docs/methods-review/README.md`).
 - Nothing in the present design is taken as given any more. Every stage file lists what it takes for

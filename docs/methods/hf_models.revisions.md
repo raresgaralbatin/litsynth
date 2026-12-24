@@ -1,6 +1,6 @@
 # hf_models.revisions: pinned Hugging Face models
 
-Stage S0. Status: carded, decision proposed, not signed off. Line numbers refer to commit 8cba422.
+Stage S0. Status: decided (keep), signed off 2026-12-24. Line numbers refer to commit 8cba422.
 
 ## Purpose
 
@@ -44,7 +44,7 @@ experiment.
 | Checksum of the weight files | Proves the bytes, whatever the source | Does not say where to get them |
 | Remove it: use a model without weights (TF-IDF) | No dependency | A different method; belongs to stage S6 |
 
-## Proposed decision
+## Decision
 
 **Keep** the commit ids in one file. Results change: no. Archiving the weights is worth deciding
 again for the release (S12b), when long-term access starts to matter.

@@ -235,13 +235,8 @@ def test_stages_marked_done_pass_the_gate(gate) -> None:
     done = [
         p.stem
         for p in sorted(STAGE_DIR.glob("*.md"))
-        if p.stem != "S0" and gate.is_marked_done(p.read_text(encoding="utf-8"))
+        if gate.is_marked_done(p.read_text(encoding="utf-8"))
     ]
+    assert "S0" in done  # signed off on 2026-12-24; without it the test could pass on nothing
     failures = {stage: gate.check_stage(PROJECT_ROOT, stage).failures for stage in done}
     assert {stage: found for stage, found in failures.items() if found} == {}
-
-
-@pytest.mark.xfail(strict=True, reason="S0: sign-off and two methods still open")
-def test_s0_passes_the_gate(gate) -> None:
-    """S0 set up the ledger before this gate existed; strict, so the mark goes once it passes."""
-    assert gate.check_stage(PROJECT_ROOT, "S0").failures == []

@@ -33,8 +33,8 @@ defaults:
 
 methods:
   # S0: infrastructure that defines what a run is
-  - {id: ingestion.run_id, stage: S0, name: "Content-addressed run id (digest of corpus, configs, stop lists, model YAMLs)", code: [src/litsynth/ingestion/base.py], config: [config/sources/, config/stopwords/, config/models/], inventory: "data_bibliometrics.md#B2", status: carded, card: docs/methods/ingestion.run_id.md}
-  - {id: hf_models.revisions, stage: S0, name: "Hugging Face model download and revision pinning", code: [src/litsynth/hf_models.py], config: [config/hf_models.yaml], inventory: "programme_critique.md", status: carded, card: docs/methods/hf_models.revisions.md}
+  - {id: ingestion.run_id, stage: S0, name: "Content-addressed run id (digest of corpus, configs, stop lists, model YAMLs)", code: [src/litsynth/ingestion/base.py], config: [config/sources/, config/stopwords/, config/models/], inventory: "data_bibliometrics.md#B2", status: decided, decision: keep, results_change: false, card: docs/methods/ingestion.run_id.md}
+  - {id: hf_models.revisions, stage: S0, name: "Hugging Face model download and revision pinning", code: [src/litsynth/hf_models.py], config: [config/hf_models.yaml], inventory: "programme_critique.md", status: decided, decision: keep, results_change: false, card: docs/methods/hf_models.revisions.md}
 
   # SB: blueprint
   - {id: architecture.blueprint, stage: SB, name: "Users and their questions, the parts of the tool and what passes between them", code: [], config: [], new: true}
