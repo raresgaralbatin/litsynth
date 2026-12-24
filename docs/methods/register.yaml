@@ -33,8 +33,8 @@ defaults:
 
 methods:
   # S0: infrastructure that defines what a run is
-  - {id: ingestion.run_id, stage: S0, name: "Content-addressed run id (digest of corpus, configs, stop lists, model YAMLs)", code: [src/litsynth/ingestion/base.py], config: [config/sources/, config/stopwords/, config/models/], inventory: "data_bibliometrics.md#B2"}
-  - {id: hf_models.revisions, stage: S0, name: "Hugging Face model download and revision pinning", code: [src/litsynth/hf_models.py], config: [], inventory: "programme_critique.md"}
+  - {id: ingestion.run_id, stage: S0, name: "Content-addressed run id (digest of corpus, configs, stop lists, model YAMLs)", code: [src/litsynth/ingestion/base.py], config: [config/sources/, config/stopwords/, config/models/], inventory: "data_bibliometrics.md#B2", status: carded, card: docs/methods/ingestion.run_id.md}
+  - {id: hf_models.revisions, stage: S0, name: "Hugging Face model download and revision pinning", code: [src/litsynth/hf_models.py], config: [config/hf_models.yaml], inventory: "programme_critique.md", status: carded, card: docs/methods/hf_models.revisions.md}
 
   # S1: data (retrieval, curation, ingestion)
   - {id: curation.citation_check, stage: S1, name: "Decide whether a record cites the focal work (surname edit distance, swapped name, work title)", code: [src/litsynth/curation/citations.py, src/litsynth/curation/text.py], config: [config/curation/flow.yaml, config/curation/flow_work_titles.txt], inventory: "data_bibliometrics.md#A1"}
