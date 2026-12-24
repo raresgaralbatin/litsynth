@@ -72,6 +72,11 @@ The reported runs are `65fb1dd7b268` (flow) and `f8c3cb7fbe18` (wilden).
 - spaCy for tokenization, not NLTK. Parquet, `.npy` and JSON for storage, never pickle.
 - LLM features are opt-in, log model and prompt version, and use the Batch API for bulk work.
 
+## Commits
+
+- Never add an agent or AI tool as author or co-author (no `Co-Authored-By` line). The use of AI is
+  stated in [CONTRIBUTING.md](CONTRIBUTING.md#ai-assistance) and in the pull request.
+
 ## Data
 
 Bibliographic exports are licensed (Scopus, Web of Science). Never commit anything from

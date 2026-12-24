@@ -35,6 +35,10 @@ names the method, your proposal and the evidence for it.
 AI tools are allowed. Say in the pull request where you used them. You are responsible for the
 change: understand it, test it, and check every reference against its source.
 
+Do not list an AI tool as an author or co-author, also not in a `Co-Authored-By` line: authors are
+the people who answer for the work. Parts of litsynth's own code and documentation were written
+with the help of Claude (Anthropic).
+
 ## Licence
 
 Contributions are published under the [MIT licence](LICENSE).
