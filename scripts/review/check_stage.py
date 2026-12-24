@@ -9,8 +9,8 @@ For each stage it reads the stage file, the method register and the experiment f
 
 1. Sections. Pre-registration, Evidence, Decisions, Adversarial review and Sign-off exist,
    and every section of the file holds text besides the template comment. "None" plus a
-   reason is text. The sign-off names a date. Every row of the table "Taken as given today"
-   has an answer.
+   reason is text. The sign-off names a date. Every row of the tables "Taken as given today"
+   and "Search and candidates" has its last column filled in.
 2. Register. Every method of the stage is decided, says whether results change, and has a
    card file.
 3. Experiments. A stage owns the folders ``data/experiments/<stage>_<name>/``. Each has a
@@ -54,6 +54,7 @@ PREREGISTRATION = "Pre-registration"
 EVIDENCE = "Evidence"
 SIGN_OFF = "Sign-off"
 GIVENS = "Taken as given today"
+CANDIDATES = "Search and candidates"
 REQUIRED_SECTIONS = (PREREGISTRATION, EVIDENCE, "Decisions", "Adversarial review", SIGN_OFF)
 
 
@@ -101,15 +102,21 @@ def check_sections(sections: dict[str, str]) -> list[str]:
     return failures
 
 
-def check_givens(sections: dict[str, str]) -> list[str]:
-    """Every row of the givens table has an answer in its last column."""
+def unanswered_rows(text: str) -> list[str]:
+    """First two cells of every table row whose last cell is blank; header lines are never blank."""
     rows = [
-        [cell.strip() for cell in line.strip().strip("|").split("|")]
-        for line in sections.get(GIVENS, "").splitlines()
+        [cell.strip() for cell in line.strip().removeprefix("|").removesuffix("|").split("|")]
+        for line in text.splitlines()
         if line.lstrip().startswith("|")
     ]
-    # The first two lines of a Markdown table are its header and the separator.
-    return [f"given {row[0]} has no answer: {row[1]}" for row in rows[2:] if not row[-1]]
+    return [": ".join(row[:2]) for row in rows if not row[-1]]
+
+
+def check_answers(sections: dict[str, str]) -> list[str]:
+    """Every given has an answer and every candidate an outcome."""
+    failures = [f"given without answer: {r}" for r in unanswered_rows(sections.get(GIVENS, ""))]
+    candidates = unanswered_rows(sections.get(CANDIDATES, ""))
+    return failures + [f"candidate without outcome: {r}" for r in candidates]
 
 
 def check_register(root: Path, stage: str) -> list[str]:
@@ -209,7 +216,7 @@ def check_stage(root: Path, stage: str) -> GateReport:
     """Run every check for one stage; raises FileNotFoundError if it has no stage file."""
     sections = read_sections((root / STAGE_DIR / f"{stage}.md").read_text(encoding="utf-8"))
     report = GateReport(
-        stage, check_sections(sections) + check_givens(sections) + check_register(root, stage)
+        stage, check_sections(sections) + check_answers(sections) + check_register(root, stage)
     )
     if (root / EXPERIMENT_DIR).is_dir():
         report.failures += check_experiments(root, stage, sections)

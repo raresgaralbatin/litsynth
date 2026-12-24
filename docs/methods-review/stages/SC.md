@@ -70,6 +70,13 @@ missing. -->
 was looked at: literature, other tools, user needs, what one would build today from nothing. Then one
 line per idea: idea | answer (adopt / candidate / moved to Sx / ET / rejected) | reason. -->
 
+## Search and candidates
+<!-- README, "Exhaustive search and testing". First the search log: round | place | words | date | new
+candidates; then the overlap with the independent second search. Then one row per candidate found, with
+no upper limit. Outcome: result of the last round it reached, or why it cannot be run.
+| Candidate | Source | Kind | Outcome |
+|---|---|---|---| -->
+
 ## Method cards in scope
 <!-- contracts.output_schemas, contracts.reporting_map, uncertainty.element_stability,
 provenance.element_links, pipeline.methods_manifest, exports.formats. -->

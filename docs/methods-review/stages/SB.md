@@ -59,10 +59,10 @@ None yet. One line each: date, checkpoint, what changed, which stage was reopene
 > Methods review, stage SB (blueprint). Read docs/methods-review/README.md, stages/SB.md, the strategy
 > review (strategy/README.md), docs/architecture.md and the "Taken as given today" table of every stage
 > file. Then, in plan mode: (1) explore: what users of review and science-mapping tools need and
-> complain about, how the best tools in this and in other fields are built, and what you would build
-> today from nothing; (2) answer the questions of SB, marking each decision as settled or open;
-> (3) show me two or three different structures with their strengths and weaknesses, and recommend one;
-> (4) after my choice, write blueprint.md and adjust the stage order. No code and no choice of methods.
+> complain about, how the tools in this and in other fields are built, and what you would build
+> today from nothing. Use a workflow with many agents and search until nothing new turns up; (2) answer
+> the questions of SB, marking each decision as settled or open; (3) show me every structure that is
+> worth considering, with strengths and weaknesses, and recommend one; (4) after my choice, write blueprint.md and adjust the stage order. No code and no choice of methods.
 > No claim without file:line or a verified source.
 
 ## Taken as given today

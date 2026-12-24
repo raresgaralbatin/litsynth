@@ -128,8 +128,21 @@ def test_every_given_needs_an_answer(gate) -> None:
         "| G1 | One word list | None at all | Replaced, see Decisions |\n"
         "| G2 | Nouns only | All words | |\n"
     )
-    assert gate.check_givens({gate.GIVENS: table}) == ["given G2 has no answer: Nouns only"]
-    assert gate.check_givens(SECTIONS) == []
+    assert gate.check_answers({gate.GIVENS: table}) == ["given without answer: G2: Nouns only"]
+    assert gate.check_answers(SECTIONS) == []
+
+
+def test_every_candidate_needs_an_outcome(gate) -> None:
+    """The section may hold two tables, the search log and the candidates; both are read."""
+    text = (
+        "| Round | Place | New |\n|---|---|---|\n| 1 | OpenAlex | 2 |\n\n"
+        "| Candidate | Source | Kind | Outcome |\n|---|---|---|---|\n"
+        "| Method A | L601 | Clustering | Left after round 1 |\n"
+        "| Method B | L614 | Neural | |\n"
+    )
+    assert gate.check_answers({gate.CANDIDATES: text}) == [
+        "candidate without outcome: Method B: L614"
+    ]
 
 
 def test_every_open_stage_lists_what_it_takes_as_given(gate) -> None:
@@ -138,6 +151,7 @@ def test_every_open_stage_lists_what_it_takes_as_given(gate) -> None:
         sections = gate.read_sections(path.read_text(encoding="utf-8"))
         if "Ideas and exploration" in sections:
             assert "| G1 |" in sections.get(gate.GIVENS, ""), path.name
+            assert path.stem == "SB" or gate.CANDIDATES in sections, path.name
 
 
 @pytest.mark.parametrize(
