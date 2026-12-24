@@ -54,6 +54,17 @@ Objection numbers (O8 and so on) refer to the review table in `S0.md`.
 - **"Is there structure at all?"** as a field users see: the headline structure of each track next to
   the same measure on a null model (V3), so that a corpus without clear topics is reported as such.
 
+## Taken as given today
+<!-- README, "Nothing is given". The list is a start: add what else the code or this file takes for
+granted. Leads are starting points for a search, not checked. The gate fails while an answer is
+missing. -->
+
+| # | Given | Look at instead (leads, unchecked) | Answer |
+|---|---|---|---|
+| G1 | Our own JSON formats | Existing standards such as RO-Crate, W3C PROV and Frictionless data packages, alone or as a base | |
+| G2 | One format per track | One common form for themes from any method, decided in SB | |
+| G3 | The reporting guidelines on the list are the right ones | What journals and reviewers in different fields ask for today | |
+
 ## Ideas and exploration
 <!-- Filled in before the pre-registration (README, "Goal and mandate of every stage"). First what
 was looked at: literature, other tools, user needs, what one would build today from nothing. Then one
@@ -81,6 +92,10 @@ design guidance for agents. -->
 
 ## Adversarial review
 <!-- The stage-end review agent's objections and the answers. -->
+
+## Going back
+<!-- A later finding that could change a decision of this stage: date | what | evidence | outcome. -->
+None yet.
 
 ## Sign-off
 <!-- Date, what was signed off, by whom. -->

@@ -11,6 +11,12 @@
   objections of an adversarial review. The decisions are proposed, not signed off.
 - Every stage now starts with an exploration step and logs its ideas ("Goal and mandate of every
   stage" in `docs/methods-review/README.md`).
+- Nothing in the present design is taken as given any more. Every stage file lists what it takes for
+  granted, and the gate fails until each point has an answer. On a tie, the current default no longer
+  wins. Finished stages can be reopened. Defects are repaired after the choice of method, not before.
+- New stage SB (blueprint) before S1 and three structure checkpoints. S5 is now an open contest of every
+  kind of method that finds themes, and S6 takes the finalists further. This reverses decision D4, which
+  had put the alternatives to BERTopic off until after v1.0.
 - New in the plan: a readable list of run inputs with `litsynth diff` (S1), a small open corpus run in
   CI (S1), a comparison with other tools on corpora with known answers (S3, S7), time and memory
   targets (S3), a flag for corpora without clear structure (SC), replayable edits by the researcher

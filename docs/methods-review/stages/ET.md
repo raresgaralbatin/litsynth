@@ -19,6 +19,8 @@ item is in the strategy report (capability table, rows 11–17) and in
 | E8 | **GUI that builds runs** | Adoption needs it (biblioshiny pattern), but it rests on stable interfaces. S12a looks at it again after the first pilot users | S12a API and contracts frozen |
 | E9 | **Zotero/RIS input and OSF protocol export** | Convenience, after the core | Round-trip tests |
 
-The deferrals agreed in D4 (alternative topic models; local and key-route main paths;
-optionally dynamic BERTopic) are also candidates for v1.x and are listed in their stage
-files.
+D4, which deferred the alternative topic models and the local and key-route main paths to v1.x, was
+reversed on 2026-12-24: they compete in S5 and S9. TopicGPT-style models (E4) take part in S5 as well.
+
+**This list is not closed.** A stage may propose to move an item into v1.0 if its exploration shows that
+the tool needs it. The gate in the table then applies there. The user decides.

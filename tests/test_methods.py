@@ -20,11 +20,11 @@ INVENTORY = PROJECT_ROOT / "docs" / "methods-review" / "inventory"
 STAGE_FILES = PROJECT_ROOT / "docs" / "methods-review" / "stages"
 # Stage order revised by the strategy review (docs/methods-review/strategy/README.md):
 # S0b and SC are new, S12 split into S12a (interfaces) and S12b (release).
-# SU (dependency upgrade) was added on 2026-12-24.
-STAGES = {"S0", "S0b", "S1", "SU", "S2a", "S2b", "S3", "SC", "S4", "S5", "S6", "S7", "S8", "S9",
+# SU (dependency upgrade) and SB (blueprint) were added on 2026-12-24.
+STAGES = {"S0", "S0b", "SB", "S1", "SU", "S2a", "S2b", "S3", "SC", "S4", "S5", "S6", "S7", "S8", "S9",
           "S10", "S11", "S12a", "S12b"}
 STATUSES = {"inventoried", "carded", "pre-registered", "decided"}
-DECISIONS = {None, "keep", "change-default", "option", "remove"}
+DECISIONS = {None, "keep", "change-default", "replace", "option", "remove"}
 
 pytestmark = pytest.mark.skipif(not REGISTER.exists(), reason="register not in this checkout")
 

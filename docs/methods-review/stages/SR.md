@@ -17,7 +17,7 @@ Public pre-releases build that history while the review runs.
 |---|---|---|
 | 0.3.0 | S0b | Public repository, CI, community files, licence, pinned models |
 | 0.4.0 | S1 | OpenAlex path, identifier-first schema, coverage report, corpus recipes; `pip install litsynth` and a tutorial on open data, so that people outside the project can use it |
-| 0.5.0 | S6 | Tracks A–C with stability and provenance outputs |
+| 0.5.0 | C2 | Concept map and themes with stability and provenance outputs |
 | 0.6.0 | S9 | Bibliometrics with cross-criterion relatedness and exports |
 | 1.0.0 | S12b | Release criteria 1–15 met |
 

@@ -59,6 +59,16 @@ Objection numbers (O6 and so on) refer to the review table in `S0.md`.
   whether they also change the run id.
 - **Measure time and memory** before and after the upgrade, next to the results.
 
+## Taken as given today
+<!-- README, "Nothing is given". The list is a start: add what else the code or this file takes for
+granted. Leads are starting points for a search, not checked. The gate fails while an answer is
+missing. -->
+
+| # | Given | Look at instead (leads, unchecked) | Answer |
+|---|---|---|---|
+| G1 | Every package in use today is still needed | Drop it, replace it, or write the few lines ourselves. Spend no effort on a package whose stage may drop it | |
+| G2 | pip with hand-kept lock files per platform | One lock file for all platforms, for example with uv or pixi | |
+
 ## Ideas and exploration
 <!-- Filled in before the pre-registration (README, "Goal and mandate of every stage"). First what
 was looked at: literature, other tools, user needs, what one would build today from nothing. Then one
@@ -75,6 +85,10 @@ line per idea: idea | answer (adopt / candidate / moved to Sx / ET / rejected) |
 
 ## Adversarial review
 <!-- The stage-end review agent's objections and the answers. -->
+
+## Going back
+<!-- A later finding that could change a decision of this stage: date | what | evidence | outcome. -->
+None yet.
 
 ## Sign-off
 <!-- Date, what was signed off, by whom. -->

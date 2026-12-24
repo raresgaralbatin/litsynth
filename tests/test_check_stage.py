@@ -121,6 +121,25 @@ def test_sign_off_needs_a_date(gate) -> None:
     assert failures == ["section 'Sign-off' names no date (YYYY-MM-DD)"]
 
 
+def test_every_given_needs_an_answer(gate) -> None:
+    table = (
+        "Some introduction.\n\n"
+        "| # | Given | Look at instead | Answer |\n|---|---|---|---|\n"
+        "| G1 | One word list | None at all | Replaced, see Decisions |\n"
+        "| G2 | Nouns only | All words | |\n"
+    )
+    assert gate.check_givens({gate.GIVENS: table}) == ["given G2 has no answer: Nouns only"]
+    assert gate.check_givens(SECTIONS) == []
+
+
+def test_every_open_stage_lists_what_it_takes_as_given(gate) -> None:
+    """Each stage that explores also questions its own starting points (README, "Nothing is given")."""
+    for path in sorted(STAGE_DIR.glob("*.md")):
+        sections = gate.read_sections(path.read_text(encoding="utf-8"))
+        if "Ideas and exploration" in sections:
+            assert "| G1 |" in sections.get(gate.GIVENS, ""), path.name
+
+
 @pytest.mark.parametrize(
     ("changes", "expected"),
     [

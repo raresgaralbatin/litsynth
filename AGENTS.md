@@ -20,6 +20,10 @@ litsynth datasets                             # registered corpora and their run
 
 ## Design principles
 
+These describe the present code. The methods review may replace any method, library or structure
+("Nothing is given" in [docs/methods-review/README.md](docs/methods-review/README.md)). Outside a review
+stage, keep to them. Principles 3, 6 and 7 are the purpose of the tool and stay.
+
 1. **Schema first.** The `Paper` model (`src/litsynth/ingestion/base.py`) is the only
    contract between ingestion and analysis. Every adapter maps to it, every module reads from it.
 2. **Config-driven.** Hyperparameters live in YAML under `config/`, never in code. Each value
@@ -45,8 +49,8 @@ The reported runs are `65fb1dd7b268` (flow) and `f8c3cb7fbe18` (wilden).
 - Results change only through the methods review
   ([docs/methods-review/README.md](docs/methods-review/README.md)): the experiment is
   pre-registered in its own commit, and a new default gets a new run id and a before/after
-  report. A fix that leaves the reported results unchanged can go in at once, with a
-  regression test.
+  report. A defect is noted in the stage that owns the part. It is fixed at once only if it could
+  silently falsify evidence, lose data or block work, with a regression test.
 
 ## Methods and evidence
 

@@ -20,6 +20,9 @@ flowchart LR
     corpus --> bib["Bibliometrics<br/>coupling · co-citation · main path"]
 ```
 
+This page describes the present code. The methods review questions all of it, the structure included
+([methods-review/README.md](methods-review/README.md), "Nothing is given").
+
 ## Design principles
 
 1. **One schema between ingestion and analysis.** Every source adapter maps its

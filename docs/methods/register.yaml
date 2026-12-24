@@ -18,7 +18,7 @@
 #   inventory   evidence entry in docs/methods-review/inventory/
 #   new         true for steps the review adds (they have no inventory entry)
 #   status      inventoried | carded | pre-registered | decided
-#   decision    null | keep | change-default | option | remove
+#   decision    null | keep | change-default | replace | option | remove
 #   results_change  null | true | false (true needs a before/after report and sign-off)
 #   card        null | docs/methods/<id>.md
 
@@ -35,6 +35,9 @@ methods:
   # S0: infrastructure that defines what a run is
   - {id: ingestion.run_id, stage: S0, name: "Content-addressed run id (digest of corpus, configs, stop lists, model YAMLs)", code: [src/litsynth/ingestion/base.py], config: [config/sources/, config/stopwords/, config/models/], inventory: "data_bibliometrics.md#B2", status: carded, card: docs/methods/ingestion.run_id.md}
   - {id: hf_models.revisions, stage: S0, name: "Hugging Face model download and revision pinning", code: [src/litsynth/hf_models.py], config: [config/hf_models.yaml], inventory: "programme_critique.md", status: carded, card: docs/methods/hf_models.revisions.md}
+
+  # SB: blueprint
+  - {id: architecture.blueprint, stage: SB, name: "Users and their questions, the parts of the tool and what passes between them", code: [], config: [], new: true}
 
   # S1: data (retrieval, curation, ingestion)
   - {id: curation.citation_check, stage: S1, name: "Decide whether a record cites the focal work (surname edit distance, swapped name, work title)", code: [src/litsynth/curation/citations.py, src/litsynth/curation/text.py], config: [config/curation/flow.yaml, config/curation/flow_work_titles.txt], inventory: "data_bibliometrics.md#A1"}
@@ -97,9 +100,10 @@ methods:
   - {id: provenance.element_links, stage: SC, name: "Provenance records: map element to papers to sentence offsets", code: [], config: [], new: true}
   - {id: exports.formats, stage: SC, name: "Exports: VOSviewer JSON, GEXF/GraphML, Pajek, tidy CSV, BibTeX/RIS", code: [], config: [], new: true}
   - {id: pipeline.methods_manifest, stage: SC, name: "Per-run methods_manifest.json for agents (register snapshot, parameters, versions, stability)", code: [], config: [], new: true}
+  - {id: contracts.theme_result, stage: SC, name: "One result form for every method that assigns papers to themes, so that methods can be exchanged", code: [], config: [], new: true}
   - {id: uncertainty.structure_vs_null, stage: SC, name: "Headline structure of each track next to the same measure on a null model, as a field users see", code: [], config: [], new: true}
 
-  # S4: Track A, co-occurrence network (Leximancer replacement)
+  # S4: concept map (today Track A, co-occurrence network)
   - {id: track_a.frequency_floors, stage: S4, name: "Concept frequency floors (absolute and per cent of documents)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A1"}
   - {id: track_a.concept_extraction, stage: S4, name: "Concept extraction from noun chunks", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A2"}
   - {id: track_a.concept_stop_list, stage: S4, name: "Concept stop list (exact, part, contains)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/stopwords/], inventory: "text_mining.md#A3"}
@@ -116,7 +120,8 @@ methods:
   - {id: track_a.concept_neighbours, stage: S4, name: "Second-order concept similarity (neighbours)", code: [src/litsynth/text_mining/cooccurrence.py], config: [config/models/flow/cooccurrence.yaml], inventory: "text_mining.md#A15"}
   - {id: figure.concept_network, stage: S4, name: "Concept network figure and persistence", code: [src/litsynth/text_mining/cooccurrence.py, scripts/figures/rerender_cooccurrence_viz.py, scripts/figures/cooccurrence_tables.py], config: [], inventory: "text_mining.md#A16"}
 
-  # S5: Track C, classical topic models
+  # S5: themes, part 1: open contest of every kind of method (today Tracks B and C)
+  - {id: themes.contest, stage: S5, name: "Which method finds the themes: screening of all kinds, own designs included", code: [scripts/benchmarks/], config: [], new: true}
   - {id: track_c.tfidf, stage: S5, name: "Document-term matrix (TF-IDF / counts; df limits)", code: [src/litsynth/text_mining/classical.py, src/litsynth/ordering.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D2"}
   - {id: track_c.lsa, stage: S5, name: "LSA (truncated SVD)", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D3"}
   - {id: track_c.lda, stage: S5, name: "LDA (online variational Bayes, priors)", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D4"}
@@ -124,7 +129,7 @@ methods:
   - {id: track_c.k_selection, stage: S5, name: "Choosing the number of topics K", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D6"}
   - {id: track_c.compare_all, stage: S5, name: "Within-track comparison of LSA, LDA, NMF", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D7"}
 
-  # S6: Track B, BERTopic and alternatives
+  # S6: themes, part 2: the finalists in depth (entries describe today's BERTopic track)
   - {id: track_b.input_text, stage: S6, name: "Text given to the encoder (title and abstract join)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C1"}
   - {id: track_b.embeddings, stage: S6, name: "Document encoder and embedding cache", code: [src/litsynth/text_mining/bertopic_model.py, src/litsynth/hf_models.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C2"}
   - {id: track_b.umap, stage: S6, name: "UMAP reduction (and the double fit)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C3,C5"}
@@ -133,7 +138,6 @@ methods:
   - {id: track_b.representation, stage: S6, name: "Topic word representation (MMR diversity)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C8"}
   - {id: track_b.outliers, stage: S6, name: "Outlier handling (keep -1 or reassign)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C9"}
   - {id: track_b.labels, stage: S6, name: "Topic labels (c-TF-IDF name; optional LLM label)", code: [src/litsynth/text_mining/bertopic_model.py], config: [config/models/flow/bertopic.yaml], inventory: "text_mining.md#C10"}
-  - {id: track_b.alternatives, stage: S6, name: "Alternative topic models (FASTopic, clustering without c-TF-IDF, CTM, LLM-based)", code: [scripts/benchmarks/], config: [], new: true}
   - {id: figure.topic_plots, stage: S6, name: "Topic figures (dendrogram linkage, intertopic map, 2-D UMAP)", code: [src/litsynth/visualization/topic_plots.py, scripts/figures/regenerate_bertopic_plots.py, scripts/figures/regenerate_classical_plots.py], config: [], inventory: "programme_critique.md"}
 
   # S9: bibliometrics
@@ -201,7 +205,10 @@ methods:
   - {id: reports.generator, stage: S12a, name: "litsynth report: methods paragraph, GLOBAL and BIBLIO checklists, curation flow, AI-use disclosure, data statement", code: [], config: [], new: true}
   - {id: exports.bundles, stage: S12a, name: "Licence-aware shareable bundle (no licence-restricted field; DOI lists, not EIDs)", code: [], config: [], new: true}
   - {id: dashboard.run_explorer, stage: S12a, name: "Read-only run explorer and hosted demo of a precomputed open run", code: [], config: [], new: true}
+  - {id: interfaces.settings_guide, stage: S12a, name: "Presets per use case, checked settings, and a guide to when to change which", code: [], config: [], new: true}
+  - {id: architecture.package_layout, stage: S12a, name: "Package layout and internal interfaces, final form before the public API is fixed", code: [], config: [], new: true}
   - {id: interfaces.researcher_edits, stage: S12a, name: "Edits by the researcher (rename, merge or drop a topic) as a replayable file beside the untouched run", code: [], config: [], new: true}
 
   # S12b: joint robustness and release
+  - {id: release.freshness_check, stage: S12b, name: "Repeat each stage's search from its date on; reopen what is no longer the best", code: [], config: [], new: true}
   - {id: robustness.specification_curve, stage: S12b, name: "Joint robustness check published as a specification curve of the headline findings", code: [], config: [], new: true}
