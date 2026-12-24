@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (2026-12-23): first public pre-release
+## 0.3.0 (2026-12-24): first public pre-release
 
 The first release of the public repository, and the start of the staged methods review
 toward v1.0 (`docs/methods-review/`). The reported run ids are unchanged.

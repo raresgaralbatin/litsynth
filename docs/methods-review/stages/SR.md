@@ -35,4 +35,4 @@ approached only when the user says so.
 
 | Date | Release or feedback | What changed or was learned |
 |---|---|---|
-| 2026-12-23 | 0.3.0 | First public pre-release (S0b); no method or result changes |
+| 2026-12-24 | 0.3.0 | Repository made public; first public pre-release (S0b); no method or result changes. The six months of public history that JOSS asks for count from this day, so the earliest submission is 24 June 2027 |
