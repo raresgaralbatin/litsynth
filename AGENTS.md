@@ -63,6 +63,9 @@ The reported runs are `65fb1dd7b268` (flow) and `f8c3cb7fbe18` (wilden).
 - Type hints everywhere, a docstring on every public class and method, `pathlib.Path` for files.
 - Pydantic v2 for external data and settings, dataclasses for internal results.
 - Every stochastic step takes a seed from the configuration.
+- Rank values with `platform_stable` (`src/litsynth/ordering.py`) before `argsort` or a pandas sort on
+  one column. The default sort orders ties differently on Intel/AMD and on Apple silicon, and so
+  does the `max_features` option of scikit-learn's vectorizers.
 - Paths come from `litsynth.paths`. Column names of a source go in `config/sources/`.
 - Tests mirror `src/litsynth/` and never download models: use the `requires_model` marker.
 - Notebooks call the package and contain no logic. Commit them without outputs.

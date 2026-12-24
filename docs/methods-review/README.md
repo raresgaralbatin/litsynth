@@ -174,6 +174,8 @@ S0b made the repository public and changed no method and no result. It has no st
 - **Added.** CI on Linux and macOS with Python 3.12 and 3.13, `requirements/lock-linux.txt` and
   `lock-macos-py313.txt`, CONTRIBUTING, GOVERNANCE, a code of conduct, issue templates and
   `AGENTS.md`. Python 3.14 waits for an upgrade of the locked environment.
+- **Fixed.** Rankings with tied values depended on the processor. Every platform now gives the order
+  of the reported runs (`src/litsynth/ordering.py`).
 
 ## Session playbook
 
