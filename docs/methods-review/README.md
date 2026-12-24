@@ -78,7 +78,9 @@ and an entry in `docs/methods/register.yaml`.
    - the transparency rubric;
    - the compute budget.
 5. **Evidence.** Literature notes and experiments. Every number traces to a manifest in
-   `data/experiments/<id>/`.
+   `data/experiments/<id>/`. The id is `<stage>_<name>` (for example `S1_dedup`), the
+   pre-registration names it, and its `manifest.json` records `started_at` (ISO 8601 with a
+   time zone), so a script can compare the two times.
 6. **Decision.** Keep, change the default, expose as an option, or remove, with the rule
    that decided it. Result-changing decisions go to the user for sign-off.
 7. **Tests in four tiers:**
@@ -188,11 +190,11 @@ S0b made the repository public and changed no method and no result. It has no st
 | Model | Opus for the main thread; fast mode off. |
 | Effort | high by default; xhigh for S3, S4, S6, S8, S9. |
 | Start | Plan mode with the kickoff prompt below. The pre-registration gets its own commit before anything runs. |
-| After approval | Accept edits on one branch per stage (`s1-data`, `su-upgrade`, ...), merged into `main` through a pull request with green CI. Long runs go to the background. Claude never pushes. |
+| After approval | Accept edits on one branch per stage (`s1-data`, `su-upgrade`, ...), merged into `main` through a pull request with green CI, by a merge commit: a squash would erase the order of pre-registration and experiments. Long runs go to the background. Claude never pushes. |
 | Literature | One Sonnet agent per paper, using the note template in `literature/README.md`, in waves of ≤ 8. For more papers, ask for a workflow. |
 | Code agents | ≤ 2 Explore agents, only for wide scopes. Small lookups inline. |
 | Review agent | At stage end, one fresh Opus agent gets the code and outputs (not the conclusions) and tries to break each decision. Answers go under "Adversarial review". |
-| End of session | Ledger, register and cards updated; `pytest -q` and `ruff check src tests scripts` green; a commit; result-changing decisions listed for sign-off. |
+| End of session | Ledger, register and cards updated; `pytest -q` and `ruff check src tests scripts` green; a commit; result-changing decisions listed for sign-off; the session report below. |
 
 **Kickoff prompt** for the method stages (replace Sx).
 
@@ -204,7 +206,28 @@ S0b made the repository public and changed no method and no result. It has no st
 > literature still missing as one full list and stop until I confirm the PDFs are in
 > docs/reference/methods/. No claim without file:line or a verified source.
 
+**Session report.** Every session ends with this report, in this order. No part is left out;
+"none" is an answer.
+
+> **Done.** What changed, each item with its evidence: commit, test output, experiment id or file.
+>
+> **Not done.** What was planned but is unfinished, skipped or failed, and why.
+>
+> **Risks and doubts.** What could be wrong, how likely that is, and what would show it.
+>
+> **Decisions for the user.** Everything that waits for sign-off, each with a recommendation.
+>
+> **Next step.** Where the next session starts.
+>
+> **Gate.** The output of `python scripts/review/check_stage.py Sx`.
+
 ## Gate at the end of every stage
+
+`python scripts/review/check_stage.py Sx` checks the parts of this gate that leave a trace in
+files and in the git history: no blank section, a dated sign-off, a decision and a card for every
+method, and every experiment pre-registered in an earlier commit of its own. A test applies it to
+each stage whose status line says "done", so CI fails if a stage is closed too early. The script
+cannot judge whether a decision is right; that is what the review agent and the user are for.
 
 - Every in-scope `register.yaml` entry has a decision, a complete card, tests in each
   applicable tier, and verified citations.
