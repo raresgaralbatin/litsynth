@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Methods review
+- `scripts/review/check_stage.py` checks the gate of a review stage: no blank section, a dated
+  sign-off, a decision and a card for every method, and every experiment pre-registered in an
+  earlier commit of its own. A test applies it to every stage marked done.
+- The review protocol has a fixed session report and an id convention for experiments.
+
 ## 0.3.0 (2026-12-24): first public pre-release
 
 The first release of the public repository, and the start of the staged methods review

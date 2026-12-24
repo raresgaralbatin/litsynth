@@ -49,6 +49,9 @@ stub for the same reason.
   as tables, floats to 1e-9) and the flow corpus, whose CSVs must match the
   recorded SHA-256 hashes byte for byte (about a minute, skipped without the
   corpus, left out by `make test-fast`).
+- **Stage gate.** `tests/test_check_stage.py` fails if a methods-review stage is marked done
+  while its gate is open (`scripts/review/check_stage.py`). The order of pre-registration and
+  experiment is checked only where `data/experiments/` exists, so not in CI.
 - **BERTopic determinism.** `test_refit_topic_count_within_bounds` refits at
   the same seed and requires the topic count to stay within 3. It does not
   demand equality: c-TF-IDF tie-breaking and outlier reassignment keep a small

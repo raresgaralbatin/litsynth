@@ -30,6 +30,7 @@ script documents its method, inputs and outputs in its module docstring;
 | | `benchmark_tokenizers.py` | Tokeniser × classical-model ablation |
 | | `run_bertopic_variant.py`, `run_cooccurrence_variant.py`, `run_nmf_gensim_simple.py` | Single variants written next to a run, for side-by-side comparison |
 | | `_scispacy_tokenize.py` | Helper for the tokeniser benchmark, run inside the separate scispaCy environment (`requirements/lock-scispacy.txt`) |
+| **review** | `check_stage.py` | Check whether a methods-review stage meets its gate (`docs/methods-review/README.md`) |
 | **figures** | `report_figures_ch8.py`, `plot_curation_funnel.py` | Static figures of the project report |
 | | `cooccurrence_tables.py` | Community tables of a run |
 | | `regenerate_bertopic_plots.py`, `regenerate_classical_plots.py`, `rerender_cooccurrence_viz.py` | Redraw a run's figures without refitting |
