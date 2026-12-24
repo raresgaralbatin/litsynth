@@ -2,6 +2,7 @@
 
 Status: not started. Findings below are copied from the approved plan (2026-12-10);
 file:line references refer to tag v0.2-pre-review and are re-verified when the stage starts.
+The stage runs in the environment that SU settles.
 
 ## Findings to verify and decide
 

@@ -63,7 +63,7 @@ S0 (done) → **S0b** → S1 → S2a → S3 → **SC** → S2b → S4 → S5 →
 S11 → **S12a** → **S12b**. **SR** (release track) runs alongside throughout, and **ET**
 (extensions) follows v1.0. The estimate grows from about 30–34 sessions to about 35–40
 with the deferrals in D4 (37–42 without them). The table in `../README.md` gives the
-details.
+details. On 2026-12-24 **SU** (dependency upgrade) was added between S1 and S2a.
 
 ## Decisions (signed off 2026-12-23)
 

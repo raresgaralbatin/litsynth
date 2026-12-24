@@ -33,6 +33,7 @@ toward v1.0 (`docs/methods-review/`). The reported run ids are unchanged.
   and a revised stage order with new stages S0b (go public), SC (output contracts),
   S12a (interfaces) and S12b (release), signed off 2026-12-23. The register gains the
   corresponding steps.
+- New stage SU before S2a: dependency upgrade and Python 3.14, with a before/after comparison.
 
 ## 0.2.0 (unreleased): one package for both halves
 

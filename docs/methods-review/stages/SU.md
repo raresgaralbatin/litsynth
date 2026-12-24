@@ -1,0 +1,62 @@
+# SU: Dependency upgrade
+
+Status: not started. Added on 2026-12-24 by the user's decision, between S1 and S2a.
+
+**Why a stage of its own.** The locked environment (`requirements/lock.txt`) is the one of the
+reported 2026 runs, and several of its packages have newer releases. New versions can move
+results: a spaCy release can change tokens, and a new numerical or topic-modelling release can
+change topics. The experiments start in S2a, so the environment is settled before them. Otherwise
+they would run on old versions and might have to be repeated.
+
+## Findings to verify and decide
+
+- **The run id contains no package versions** (`DataLoader._digest_run_inputs`,
+  `src/litsynth/ingestion/base.py`). A result that moves because of an upgrade would be written
+  under the reported id. Decide how the environment enters the id. Candidate: a part that is
+  appended only when the environment differs from the one of the reported runs, as
+  `methods_version` and `embedding_revision` already do.
+- **Python 3.14.** `pyproject.toml` allows 3.12 and 3.13. hdbscan 0.8.42 (locked) has no wheel for
+  3.14, 0.8.44 has one. curated-tokenizers 0.0.9 (locked, needed by spacy-curated-transformers) has
+  none for 3.13. Check every other package.
+- **gensim** is locked to a git commit, not to a release. Decide between a release, the commit and
+  the removal that S2b and S3 consider (D7 in `../strategy/README.md`).
+- **scispaCy** needs older versions and keeps its own file (`requirements/lock-scispacy.txt`).
+- **S1 outputs** were made in the old environment. Repeat them in the new one and compare.
+
+## Plan
+
+1. **Inventory.** For every direct dependency: locked version, newest version, supported Python
+   versions, and the release notes that can affect a result.
+2. **Second environment.** Build the new one beside the old one. The old one stays, so the
+   reported runs can still be reproduced.
+3. **Control.** Run both studies in the old environment first and compare them with
+   `../baseline/golden_sha256_<run_id>.txt`. The differences found here are the noise floor.
+4. **Upgrade in groups,** so that a change can be traced to its cause: numerical packages, spaCy,
+   the topic-modelling packages, everything else. After each group: the tests, then both studies.
+5. **Compare per track.** Byte-identical files where the track is deterministic; otherwise tokens,
+   vocabulary, cluster agreement and top words. The margins are pre-registered.
+6. **Decide per package:** upgrade, or hold back with a written reason. An upgrade that moves results
+   gets new run ids, a before/after report and the user's sign-off.
+7. **Roll out.** All lock files, `requires-python`, the CI matrix, the Docker image and the docs.
+
+## Done when
+
+- Tests and CI pass on every supported Python version, on Linux and macOS.
+- Every direct dependency has a line in the inventory with its decision.
+- The before/after report covers both studies and every track.
+- The reported runs still reproduce from the tag `project-study-final` with its lock file.
+
+## Pre-registration
+<!-- Committed on its own, before any comparison runs (README, decision protocol step 4). -->
+
+## Evidence
+<!-- Experiment ids (data/experiments/<id>/manifest.json) and the inventory. -->
+
+## Decisions
+<!-- Per package: upgrade / hold back, the reason, and whether results change. -->
+
+## Adversarial review
+<!-- The stage-end review agent's objections and the answers. -->
+
+## Sign-off
+<!-- Date, what was signed off, by whom. -->

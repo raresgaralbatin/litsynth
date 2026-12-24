@@ -142,6 +142,7 @@ strategy review" with its share of the new scope.
 | S0 | Setup, environment, baseline, ledger, licence, literature intake | 1–2 (done) | Tobias (licence) |
 | **S0b** | **Go public: history audit, public repository, CI, community files, AGENTS.md, pre-release 0.3** | **1** | — |
 | S1 | Data: retrieval, curation, ingestion, OpenAlex (identifier-first schema, frozen inputs, coverage report, corpus recipes, wilden-open), sealed corpus | 4 | Domain expert: borderline sample |
+| **SU** | **Dependency upgrade: newer packages and Python 3.14, with a before/after comparison of the results** (added 2026-12-24) | **1–2** | — |
 | S2a | Preprocessing: defects, parse cache with sentence offsets, harness | 1 | — |
 | S3 | Yardstick, statistics, uncertainty conventions, validation kit V1–V7, LLM judge | 3–4 | Domain expert + 2nd rater: calibration |
 | **SC** | **Output contracts: JSON Schemas for manifest, provenance, uncertainty and CLI envelope; reporting-guideline field map; export formats** | **1–2** | — |
@@ -159,7 +160,7 @@ strategy review" with its share of the new scope.
 | **SR** | **Release track, alongside: pre-releases after S1, S6 and S9; pilot users; changelog** | **—** | pilot users, when the user decides |
 | **ET** | **Extensions after v1.0 (E1–E9), each through the protocol and a local gold set** | **—** | Domain expert (E2), when the user decides |
 
-Total about 35–40 sessions (30–34 before the strategy review).
+Total about 36–42 sessions (30–34 before the strategy review).
 
 ## S0b in short
 
@@ -168,12 +169,14 @@ S0b made the repository public and changed no method and no result. It has no st
 - **History.** This repository starts from a cleaned copy of the private development history.
   Stored notebook outputs, private working notes, local paths and the names of people who had
   not been asked were removed from every commit; a few sentences and commit messages were
-  reworded. The number of commits, their dates and their authors are unchanged, their ids are not.
+  reworded. Lines naming an AI tool as co-author were removed from the messages; the use of AI is
+  stated in [CONTRIBUTING.md](../../CONTRIBUTING.md#ai-assistance) instead. The number of commits,
+  their dates and their authors are unchanged, their ids are not.
 - **Reproducibility.** `src/` and `config/` are byte-identical to the private repository at the
   tags `project-study-final` and `v0.2-pre-review`, so the reported run ids still follow from them.
 - **Added.** CI on Linux and macOS with Python 3.12 and 3.13, `requirements/lock-linux.txt` and
   `lock-macos-py313.txt`, CONTRIBUTING, GOVERNANCE, a code of conduct, issue templates and
-  `AGENTS.md`. Python 3.14 waits for an upgrade of the locked environment.
+  `AGENTS.md`. Python 3.14 waits for the dependency upgrade (stage SU).
 - **Fixed.** Rankings with tied values depended on the processor. Every platform now gives the order
   of the reported runs (`src/litsynth/ordering.py`).
 
