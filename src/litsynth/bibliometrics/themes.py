@@ -11,7 +11,7 @@ from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, CountVectorizer,
 
 from litsynth.bibliometrics.config import ThemeSettings
 from litsynth.bibliometrics.labels import LabelFormatter
-from litsynth.bibliometrics.ordering import platform_stable
+from litsynth.ordering import count_most_frequent_words, platform_stable
 
 log = logging.getLogger(__name__)
 
@@ -20,16 +20,9 @@ def tfidf_top_vocabulary(corpus: list[str], settings: ThemeSettings) -> tuple[cs
     """TF-IDF weights (documents × words) and the words, for the max_features most frequent words."""
     # generic research vocabulary and the corpus's focal terms (config: themes.extra_stop_words)
     stop_words = list(ENGLISH_STOP_WORDS | set(settings.extra_stop_words))
-    counter = CountVectorizer(stop_words=stop_words, max_df=settings.max_df)
-    counts = counter.fit_transform(corpus)
-    words = counter.get_feature_names_out()
-
-    # The same steps as TfidfVectorizer(max_features=...), which cannot be used here: it cuts
-    # the vocabulary with a sort that keeps different tied words on different processors.
-    totals = np.asarray(counts.sum(axis=0)).ravel()
-    most_frequent = platform_stable(-totals).argsort()[:settings.max_features]
-    kept = np.sort(most_frequent)   # back to alphabetical columns
-    return TfidfTransformer().fit_transform(counts[:, kept]), words[kept]
+    counts, words = count_most_frequent_words(
+        corpus, CountVectorizer(stop_words=stop_words, max_df=settings.max_df), settings.max_features)
+    return TfidfTransformer().fit_transform(counts), words
 
 
 def extract_cluster_themes(G, labels: LabelFormatter, settings: ThemeSettings) -> dict:

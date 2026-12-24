@@ -16,7 +16,7 @@ import pandas as pd
 from litsynth.bibliometrics.config import BibliometricsConfig
 from litsynth.bibliometrics.labels import LabelFormatter
 from litsynth.bibliometrics.main_path import count_optimal_paths, splc_path_bounds
-from litsynth.bibliometrics.ordering import platform_stable
+from litsynth.ordering import platform_stable
 
 log = logging.getLogger(__name__)
 

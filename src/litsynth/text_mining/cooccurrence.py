@@ -35,6 +35,8 @@ import pandas as pd
 import scipy.sparse as sp
 from pydantic import BaseModel, ConfigDict
 
+from litsynth.ordering import platform_stable
+
 if TYPE_CHECKING:
     from litsynth.config import Settings
     from litsynth.ingestion.base import ProcessedCorpus
@@ -1414,7 +1416,7 @@ def top_k_neighbours_table(
     for i, c in enumerate(concepts):
         sim = cosine[i].copy()
         sim[i] = -np.inf
-        order = np.argsort(sim)[::-1][:k]
+        order = platform_stable(sim).argsort()[::-1][:k]
         for rank, j in enumerate(order, start=1):
             s = float(sim[j])
             if s <= min_sim:

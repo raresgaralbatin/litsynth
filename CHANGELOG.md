@@ -15,8 +15,9 @@ toward v1.0 (`docs/methods-review/`). The reported run ids are unchanged.
 - Fixed: the Docker build failed because `.dockerignore` left out `LICENSE`.
 - Fixed: no lock file contained Streamlit, so `litsynth dashboard` could not start. Its packages
   are pinned in `requirements/lock-dashboard.txt`, which the Docker image installs too.
-- Fixed: where values tied, cluster labels, representative papers and the order of clusters in the
-  bibliometric tables depended on the processor. Every platform now gives the reported order.
+- Fixed: where values tied, rankings depended on the processor: the vocabulary of the topic models,
+  top words, neighbours, cluster labels and representative papers. Every platform now gives the
+  order of the reported runs (`litsynth.ordering`). No reported result changes.
 
 ### Methods review
 

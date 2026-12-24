@@ -113,7 +113,7 @@ methods:
   - {id: figure.concept_network, stage: S4, name: "Concept network figure and persistence", code: [src/litsynth/text_mining/cooccurrence.py, scripts/figures/rerender_cooccurrence_viz.py, scripts/figures/cooccurrence_tables.py], config: [], inventory: "text_mining.md#A16"}
 
   # S5: Track C, classical topic models
-  - {id: track_c.tfidf, stage: S5, name: "Document-term matrix (TF-IDF / counts; df limits)", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D2"}
+  - {id: track_c.tfidf, stage: S5, name: "Document-term matrix (TF-IDF / counts; df limits)", code: [src/litsynth/text_mining/classical.py, src/litsynth/ordering.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D2"}
   - {id: track_c.lsa, stage: S5, name: "LSA (truncated SVD)", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D3"}
   - {id: track_c.lda, stage: S5, name: "LDA (online variational Bayes, priors)", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D4"}
   - {id: track_c.nmf, stage: S5, name: "NMF (loss, solver, initialisation)", code: [src/litsynth/text_mining/classical.py], config: [config/models/flow/classical.yaml], inventory: "text_mining.md#D1,D5"}
@@ -142,7 +142,7 @@ methods:
   - {id: biblio.thresholds_kcore, stage: S9, name: "Edge thresholds and k-core per period", code: [src/litsynth/bibliometrics/networks.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D4"}
   - {id: biblio.centralities, stage: S9, name: "Centralities (degree, betweenness)", code: [src/litsynth/bibliometrics/networks.py], config: [], inventory: "data_bibliometrics.md#D5"}
   - {id: biblio.leiden, stage: S9, name: "Leiden clustering of coupling networks (resolution, seeds)", code: [src/litsynth/bibliometrics/networks.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D6"}
-  - {id: biblio.themes, stage: S9, name: "Cluster themes and labels (TF-IDF over cluster texts)", code: [src/litsynth/bibliometrics/themes.py, src/litsynth/bibliometrics/labels.py, src/litsynth/bibliometrics/ordering.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D7"}
+  - {id: biblio.themes, stage: S9, name: "Cluster themes and labels (TF-IDF over cluster texts)", code: [src/litsynth/bibliometrics/themes.py, src/litsynth/bibliometrics/labels.py, src/litsynth/ordering.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D7"}
   - {id: biblio.internal_citations, stage: S9, name: "Internal citation network (matching references to corpus papers)", code: [src/litsynth/bibliometrics/main_path.py], config: [config/bibliometrics/flow.yaml], inventory: "data_bibliometrics.md#D8"}
   - {id: biblio.cycles, stage: S9, name: "Breaking cycles in the citation DAG", code: [src/litsynth/bibliometrics/main_path.py], config: [], inventory: "data_bibliometrics.md#D9"}
   - {id: biblio.splc, stage: S9, name: "Search path link count (SPLC) weights", code: [src/litsynth/bibliometrics/main_path.py], config: [], inventory: "data_bibliometrics.md#D10"}

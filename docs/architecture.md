@@ -50,6 +50,7 @@ src/litsynth/
 ├── datasets.py         dataset registry (config/datasets.yaml)
 ├── experiments.py      named experiment variants (config/experiments.yaml)
 ├── hf_models.py        the Hugging Face models named in config/, cache and download
+├── ordering.py         one order for tied values on every platform
 ├── curation/           corpus curation: citation check, journal allow-list,
 │                       abstract and duplicate rules, citation ranking
 ├── ingestion/          Paper schema, DataLoader base, Scopus and WoS adapters,

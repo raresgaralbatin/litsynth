@@ -50,7 +50,7 @@ Comparison metrics:
 
 Vocabulary consistency:
    The TF-IDF matrix uses ProcessedCorpus.tokenized_docs directly. Tokens
-   are joined back to space-separated strings and passed to TfidfVectorizer
+   are joined back to space-separated strings and passed to CountVectorizer
    with a whitespace tokenizer (str.split) — a passthrough that preserves every
    token exactly as preprocessed in Phase 1. Bigrams appear as underscore-joined
    tokens ("flow_experience"), treated as unigram features. Full vocabulary
@@ -80,6 +80,8 @@ import numpy as np
 import pandas as pd
 import scipy.sparse
 from pydantic import BaseModel, ConfigDict
+
+from litsynth.ordering import count_most_frequent_words, platform_stable
 
 if TYPE_CHECKING:
 
@@ -219,7 +221,6 @@ class TFIDFResult:
     matrix: scipy.sparse.csr_matrix      # shape (n_docs, n_features), TF-IDF (NMF, LSA)
     feature_names: list[str]             # vocabulary, same order as matrix columns
     uid_order: list[str]                 # document UIDs, same order as matrix rows
-    vectorizer: Any                      # fitted TfidfVectorizer (sklearn)
     count_matrix: scipy.sparse.csr_matrix | None = None  # raw term counts, same vocabulary/order (LDA)
 
 
@@ -291,12 +292,12 @@ class ClassicalTopicModel:
         """Build TF-IDF matrix from ProcessedCorpus tokenized_docs.
 
         Vocabulary consistency: tokens from ProcessedCorpus are joined with a
-        single space and passed to TfidfVectorizer with tokenizer=str.split.
+        single space and passed to CountVectorizer with tokenizer=str.split.
         This is a passthrough — sklearn's internal tokenization is bypassed
         entirely. The resulting vocabulary is a subset of ProcessedCorpus.vocab
         (bigrams appear as underscore-joined tokens, treated as single features).
         """
-        from sklearn.feature_extraction.text import TfidfVectorizer
+        from sklearn.feature_extraction.text import CountVectorizer, TfidfTransformer
 
         cfg = self.config.tfidf
 
@@ -308,18 +309,23 @@ class ClassicalTopicModel:
         # Whitespace tokenizer: str.split is a passthrough for pre-processed tokens.
         # This bypasses sklearn's default regex tokenizer (which would break
         # underscore-joined bigrams like "flow_experience" into two tokens).
-        vectorizer = TfidfVectorizer(
-            tokenizer=str.split,
-            token_pattern=None,       # must set to None when tokenizer is provided
-            max_df=cfg.max_df,
-            min_df=cfg.min_df,
-            max_features=cfg.max_features,
-            ngram_range=tuple(cfg.ngram_range),
-            sublinear_tf=cfg.sublinear_tf,
+        #
+        # The vocabulary is cut here (max_df, min_df, then the max_features most frequent
+        # words) and not by TfidfVectorizer: many words tie at the cut, and only this way
+        # does every platform keep the same ones (litsynth/ordering.py).
+        counts, words = count_most_frequent_words(
+            texts,
+            CountVectorizer(
+                tokenizer=str.split,
+                token_pattern=None,       # must set to None when tokenizer is provided
+                max_df=cfg.max_df,
+                min_df=cfg.min_df,
+                ngram_range=tuple(cfg.ngram_range),
+            ),
+            cfg.max_features,
         )
-
-        matrix = vectorizer.fit_transform(texts)
-        feature_names: list[str] = vectorizer.get_feature_names_out().tolist()
+        matrix = TfidfTransformer(sublinear_tf=cfg.sublinear_tf).fit_transform(counts)
+        feature_names: list[str] = words.tolist()
 
         # Vocabulary consistency report
         overlap = len(set(feature_names) & set(corpus.vocab))
@@ -342,12 +348,10 @@ class ClassicalTopicModel:
         # LDA is a generative model of counts; NMF and LSA keep the TF-IDF
         # matrix. Fixing the vocabulary to the fitted TF-IDF vocabulary keeps
         # feature_names valid for both matrices.
-        from sklearn.feature_extraction.text import CountVectorizer
-
         count_vectorizer = CountVectorizer(
             tokenizer=str.split,
             token_pattern=None,
-            vocabulary=vectorizer.vocabulary_,
+            vocabulary=feature_names,
             ngram_range=tuple(cfg.ngram_range),
         )
         count_matrix = count_vectorizer.fit_transform(texts).tocsr()
@@ -360,7 +364,6 @@ class ClassicalTopicModel:
             matrix=matrix.tocsr(),
             feature_names=feature_names,
             uid_order=uid_order,
-            vectorizer=vectorizer,
             count_matrix=count_matrix,
         )
 
@@ -953,7 +956,7 @@ class ClassicalTopicModel:
         """Extract top-N words per topic from a topic-word weight matrix."""
         top_words: dict[int, list[str]] = {}
         for topic_idx in range(component_matrix.shape[0]):
-            top_indices = np.argsort(component_matrix[topic_idx])[::-1][:topn]
+            top_indices = platform_stable(component_matrix[topic_idx]).argsort()[::-1][:topn]
             top_words[topic_idx] = [feature_names[i] for i in top_indices]
         return top_words
 
@@ -974,7 +977,7 @@ class ClassicalTopicModel:
         for topic_idx in range(component_matrix.shape[0]):
             row = component_matrix[topic_idx]
             # Rank by absolute value, then keep only those with positive weight
-            abs_sorted_idx = np.argsort(np.abs(row))[::-1]
+            abs_sorted_idx = platform_stable(np.abs(row)).argsort()[::-1]
             positive_idx = [i for i in abs_sorted_idx if row[i] > 0][:topn]
             # Fallback: if all weights are negative (rare), use absolute value ranking
             if not positive_idx:

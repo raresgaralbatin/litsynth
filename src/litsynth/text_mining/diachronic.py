@@ -33,6 +33,8 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from litsynth.ordering import platform_stable
+
 logger = logging.getLogger(__name__)
 
 
@@ -346,7 +348,8 @@ class DiachronicAnalyzer:
                     self_idx = self.concept_idx[term]
                     row_masked = row.copy()
                     row_masked[self_idx] = -1.0  # ensure self isn't returned
-                    top_idx = np.argsort(-row_masked)[: self.settings.top_k_neighbors]
+                    ranked = platform_stable(-row_masked).argsort()
+                    top_idx = ranked[: self.settings.top_k_neighbors]
                     for rank, idx in enumerate(top_idx, start=1):
                         pmi = float(row_masked[idx])
                         if pmi < self.settings.min_pmi or pmi <= 0:

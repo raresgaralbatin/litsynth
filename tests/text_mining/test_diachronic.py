@@ -332,3 +332,20 @@ def test_llm_step_returns_mock_when_disabled(baseline_settings):
     # Disabled => placeholder per term
     assert "flow" in result.narratives
     assert "disabled" in result.narratives["flow"].lower()
+
+
+# ---------------------------------------------------------------------------
+# Tied neighbours
+# ---------------------------------------------------------------------------
+
+def test_tied_neighbours_keep_vocabulary_order(baseline_settings):
+    """Neighbours with equal PPMI are listed in vocabulary order, on every platform."""
+    # "flow" appears once with each other concept, so all three have the same PPMI.
+    concepts = ["zeal", "flow", "apple", "mango", "other"]
+    corpus = _make_corpus([
+        ("p1", 2000, ["flow", "zeal", "apple", "mango"]), ("p2", 2000, ["other"]),
+    ])
+    result = DiachronicAnalyzer(
+        corpus=corpus, cooc_concepts=concepts, settings=baseline_settings, dataset="test",
+    ).analyze()
+    assert result.neighbors["neighbor"].tolist() == ["zeal", "apple", "mango"]

@@ -31,6 +31,7 @@ from litsynth.text_mining.cooccurrence import (
     CooccurrenceResult,
     CooccurrenceSettings,
     save_outputs,
+    top_k_neighbours_table,
 )
 
 # ---------------------------------------------------------------------------
@@ -544,3 +545,12 @@ class TestSaveOutputs:
 
         content = html_path.read_text(encoding="utf-8")
         assert "<html" in content.lower() or "<!DOCTYPE" in content
+
+
+def test_tied_neighbours_fall_alike_on_every_platform() -> None:
+    # Similarities of "a": b 0.5, c 0.5, d 0.9. Best first is d; the tied pair is listed
+    # from the later column, the order of the reported runs.
+    cosine = np.array([[1.0, 0.5, 0.5, 0.9], [0.5, 1.0, 0.0, 0.0],
+                       [0.5, 0.0, 1.0, 0.0], [0.9, 0.0, 0.0, 1.0]])
+    table = top_k_neighbours_table(cosine, ["a", "b", "c", "d"], k=3)
+    assert table.loc[table["concept"] == "a", "neighbour"].tolist() == ["d", "c", "b"]
