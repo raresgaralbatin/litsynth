@@ -16,6 +16,7 @@ import pandas as pd
 from litsynth.bibliometrics.config import BibliometricsConfig
 from litsynth.bibliometrics.labels import LabelFormatter
 from litsynth.bibliometrics.main_path import count_optimal_paths, splc_path_bounds
+from litsynth.bibliometrics.ordering import platform_stable
 
 log = logging.getLogger(__name__)
 
@@ -315,7 +316,8 @@ def cluster_stats(G: nx.Graph) -> tuple[list, bool]:
     for cid, group in nodes.groupby("cluster"):
         cites = pd.to_numeric(group["citations"], errors="coerce").fillna(0)
         years = pd.to_numeric(group["year"], errors="coerce").dropna()
-        reps = group.assign(_cit=cites).sort_values("_cit", ascending=False).head(3)
+        reps = (group.assign(_cit=cites)
+                .sort_values("_cit", ascending=False, key=platform_stable).head(3))
         journals = group["journal"].dropna().value_counts().head(3).index.tolist() if has_journal else []
         stats.append((cid, group, cites, years, reps, journals))
     return stats, has_journal
@@ -349,7 +351,8 @@ def export_cluster_profile(G: nx.Graph, csv_path: str, themes: dict = None, *, f
         )
         rows.append(row)
 
-    pd.DataFrame(rows).sort_values("Size", ascending=False).to_csv(csv_path, index=False)
+    (pd.DataFrame(rows).sort_values("Size", ascending=False, key=platform_stable)
+     .to_csv(csv_path, index=False))
 
 
 def plot_cluster_profile(G: nx.Graph, plot_path: str, themes: dict = None, *,
