@@ -188,7 +188,7 @@ S0b made the repository public and changed no method and no result. It has no st
 | Model | Opus for the main thread; fast mode off. |
 | Effort | high by default; xhigh for S3, S4, S6, S8, S9. |
 | Start | Plan mode with the kickoff prompt below. The pre-registration gets its own commit before anything runs. |
-| After approval | Accept edits on branch `methods-review`. Long runs go to the background. Claude never pushes. |
+| After approval | Accept edits on one branch per stage (`s1-data`, `su-upgrade`, ...), merged into `main` through a pull request with green CI. Long runs go to the background. Claude never pushes. |
 | Literature | One Sonnet agent per paper, using the note template in `literature/README.md`, in waves of ≤ 8. For more papers, ask for a workflow. |
 | Code agents | ≤ 2 Explore agents, only for wide scopes. Small lookups inline. |
 | Review agent | At stage end, one fresh Opus agent gets the code and outputs (not the conclusions) and tries to break each decision. Answers go under "Adversarial review". |
